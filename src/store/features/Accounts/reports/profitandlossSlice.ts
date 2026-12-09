@@ -4,43 +4,41 @@ import { RootState } from "@/store";
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 export interface UnclosedFinancialYear {
-    FinYearName: string;
-    FinYearID: number;
-    FromDate: string;
-    ToDate: string;
+    FinYearName: string;               // "2026-2027"
+    FinYearID: number;                 // 22
+    FromDate: string;                  // "2026-04-01T00:00:00"
+    ToDate: string;                    // "2027-03-31T23:59:52.933"
 }
 
-export interface FetchUnclosedFinancialYearParams {
-    companyId?: number;
-    finYearId?: number;
+export interface FetchUnclosedFinYearParams {
+    companyId?: number;                // default 3
+    finYearId?: number;                // default 22 (header only; the API returns the real one)
 }
 
-export interface PandLGroupItem {
-    AcGroupName: string;
-    NetBalance: number;
-    OpeningStock: number;
-    ClosingStock: number;
-    LinkGroupID: number;
-    MajourGroupID: number;
+export interface FetchProfitAndLossParams {
+    fromDate: string;                  // "YYYY-MM-DD"
+    toDate: string;                    // "YYYY-MM-DD"
+    showStockValue?: boolean;          // default false
+    companyId?: number;                // default 3
+    branchId?: number;                 // default 3
+    groupId?: number;                  // default 0 (all groups)
+    finYearId?: number;                // default: loaded unclosed fin year, else 22
+}
+
+/** Row of GetPLMajor_OR_Link_Groupwise. */
+export interface ProfitAndLossItem {
+    AcGroupID: number;
+    AcGroupName: string | null;
+    NetBalance: number | null;         // can be negative (e.g. STOCK DIFFERENTIAL)
+    MajorGroupID: number;              // 3 = INCOME, 4 = EXPENSE (as seen in captured data)
     MajorGroupName: string | null;
-    CompanyName: string;
-    BranchName: string;
-    LinkGroup: string;
+    CompanyName: string | null;
+    BranchName: string | null;
+    LinkGroupID: number;
+    LinkedGroupExist: number;          // 1 = group has linked groups (drill-down possible)
 }
 
-export interface FetchPandLReportGroupwiseParams {
-    fromDate: string;              // "2024-04-01"
-    toDate: string;                // "2026-07-30"
-    companyId?: number;            // default 1
-    branchId?: number;             // default 1
-    finYearId?: number;            // header only — default 2
-    rMode?: number;                // RMode — default 2
-    rateType?: string;             // RateType — default "PurchaseRate"
-    reportName?: string;           // ReportName — default "PandLreport1"
-    showStockVal?: boolean;        // ShowStockVal — default false
-}
-
-export interface ServerResponse<T> {
+interface ServerResponse<T> {
     Server: {
         Success: boolean;
         Message: string | null;
@@ -55,24 +53,32 @@ export interface ServerResponse<T> {
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface ProfitAndLossState {
+    // Currently open (unclosed) financial year
     unclosedFinYear: UnclosedFinancialYear | null;
     unclosedFinYearLoading: boolean;
     unclosedFinYearError: string | null;
-    pandLGroupwiseList: PandLGroupItem[];
-    pandLGroupwiseLoading: boolean;
-    pandLGroupwiseError: string | null;
+
+    // Report
+    profitAndLossList: ProfitAndLossItem[];
+    profitAndLossLoading: boolean;
+    profitAndLossError: string | null;
 }
 
 const initialState: ProfitAndLossState = {
     unclosedFinYear: null,
     unclosedFinYearLoading: false,
     unclosedFinYearError: null,
-    pandLGroupwiseList: [],
-    pandLGroupwiseLoading: false,
-    pandLGroupwiseError: null,
+
+    profitAndLossList: [],
+    profitAndLossLoading: false,
+    profitAndLossError: null,
 };
 
-// ─── Helper ───────────────────────────────────────────────────────────────────
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+
+const BASE_URL = "https://cocotuft.glitzit.com/service/api";
+
+const NO_TOKEN = "No authentication token found. Please login again.";
 
 interface AuthState {
     userData?: {
@@ -88,103 +94,122 @@ const getCleanToken = (state: RootState): string | null => {
     return token;
 };
 
-// ─── Thunk ────────────────────────────────────────────────────────────────────
+const buildHeaders = (token: string, companyId = 3, finYearId = 22) => ({
+    "Content-Type": "application/json",
+    Authorization: token,
+    "x-company-id": String(companyId),
+    "x-finyear-id": String(finYearId),
+});
 
+const errorMessage = (err: unknown) => (err instanceof Error ? err.message : "Network error");
+
+const getJson = async <T>(url: string, headers: Record<string, string>): Promise<T> => {
+    const response = await fetch(url, { method: "GET", headers });
+    if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+    return response.json();
+};
+
+/** Returns `Server.Data`, or throws the server's message when `Success` is false. */
+const unwrapServer = <T>(json: ServerResponse<T>, fallback: string): T => {
+    if (!json?.Server?.Success) throw new Error(json?.Server?.Message ?? fallback);
+    return json.Server.Data;
+};
+
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+type ThunkConfig = { state: RootState; rejectValue: string };
+
+// ─── Thunks ───────────────────────────────────────────────────────────────────
+
+/**
+ * GET /CommonUtility/GetUnclosedFinancialYear
+ * Returns the open financial year (name, id, from/to dates). Use FromDate / ToDate
+ * (first 10 chars = "YYYY-MM-DD") as the default report range and FinYearID for the
+ * x-finyear-id header.
+ */
 export const fetchUnclosedFinancialYear = createAsyncThunk<
     UnclosedFinancialYear,
-    FetchUnclosedFinancialYearParams | void,
-    { state: RootState; rejectValue: string }
+    FetchUnclosedFinYearParams | void,
+    ThunkConfig
 >(
     "profitAndLoss/fetchUnclosedFinancialYear",
     async (params, { rejectWithValue, getState }) => {
         const token = getCleanToken(getState());
-        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+        if (!token) return rejectWithValue(NO_TOKEN);
 
-        const companyId = params?.companyId ?? 1;
-        const finYearId = params?.finYearId ?? 2;
+        const { companyId = 3, finYearId = 22 } = params ?? {};
 
         try {
-            const response = await fetch(
-                "https://erp.glitzit.com/service/api/CommonUtility/GetUnclosedFinancialYear",
-                {
-                    method: "GET",
-                    headers: {
-                        "Content-Type": "application/json",
-                        Authorization: token,
-                        "x-company-id": String(companyId),
-                        "x-finyear-id": String(finYearId),
-                    },
-                }
+            const json = await getJson<ServerResponse<UnclosedFinancialYear | null>>(
+                `${BASE_URL}/CommonUtility/GetUnclosedFinancialYear`,
+                buildHeaders(token, companyId, finYearId)
             );
 
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
-            const json: ServerResponse<UnclosedFinancialYear> = await response.json();
-
-            if (!json?.Server?.Success) {
-                return rejectWithValue(json?.Server?.Message ?? "Failed to fetch unclosed financial year");
-            }
-
-            return json.Server.Data;
+            const data = unwrapServer(json, "Failed to fetch financial year");
+            if (!data) return rejectWithValue("No open financial year found.");
+            return data;
         } catch (err: unknown) {
-            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+            return rejectWithValue(errorMessage(err));
         }
     }
 );
 
-export const fetchPandLReportGroupwise = createAsyncThunk<
-    PandLGroupItem[],
-    FetchPandLReportGroupwiseParams,
-    { state: RootState; rejectValue: string }
+/**
+ * GET /Voucher/GetPLMajor_OR_Link_Groupwise
+ *     ?ShowStockValue=false&branchId=3&companyId=3&fromDate=YYYY-MM-DD&groupId=0&toDate=YYYY-MM-DD
+ *
+ * Returns one row per account group with its NetBalance, tagged with its major group
+ * (INCOME / EXPENSE).
+ */
+export const fetchProfitAndLoss = createAsyncThunk<
+    ProfitAndLossItem[],
+    FetchProfitAndLossParams,
+    ThunkConfig
 >(
-    "profitAndLoss/fetchPandLReportGroupwise",
+    "profitAndLoss/fetchProfitAndLoss",
     async (params, { rejectWithValue, getState }) => {
-        const token = getCleanToken(getState());
-        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue(NO_TOKEN);
 
-        const companyId = params.companyId ?? 1;
-        const branchId = params.branchId ?? 1;
-        const finYearId = params.finYearId ?? 2;
-        const rMode = params.rMode ?? 2;
-        const rateType = params.rateType ?? "PurchaseRate";
-        const reportName = params.reportName ?? "PandLreport1";
-        const showStockVal = params.showStockVal ?? false;
+        const loadedFinYearId = (state as unknown as { profitAndLoss?: ProfitAndLossState })
+            .profitAndLoss?.unclosedFinYear?.FinYearID;
+
+        const {
+            fromDate,
+            toDate,
+            showStockValue = false,
+            companyId = 3,
+            branchId = 3,
+            groupId = 0,
+            finYearId = loadedFinYearId ?? 22,
+        } = params;
+
+        if (!DATE_RE.test(fromDate) || !DATE_RE.test(toDate)) {
+            return rejectWithValue("Invalid date range.");
+        }
+        if (![companyId, branchId, groupId, finYearId].every(Number.isInteger)) {
+            return rejectWithValue("Invalid company, branch, group or financial year.");
+        }
 
         try {
             const query = new URLSearchParams({
-                RMode: String(rMode),
-                RateType: rateType,
-                ReportName: reportName,
-                ShowStockVal: String(showStockVal),
+                ShowStockValue: String(showStockValue),
                 branchId: String(branchId),
                 companyId: String(companyId),
-                fromDate: params.fromDate,
-                toDate: params.toDate,
+                fromDate,
+                groupId: String(groupId),
+                toDate,
             });
 
-            const url = `https://erp.glitzit.com/service/api/Voucher/GetPandLReportGroupwise?${query.toString()}`;
+            const json = await getJson<ServerResponse<ProfitAndLossItem[]>>(
+                `${BASE_URL}/Voucher/GetPLMajor_OR_Link_Groupwise?${query.toString()}`,
+                buildHeaders(token, companyId, finYearId)
+            );
 
-            const response = await fetch(url, {
-                method: "GET",
-                headers: {
-                    "Content-Type": "application/json",
-                    Authorization: token,
-                    "x-company-id": String(companyId),
-                    "x-finyear-id": String(finYearId),
-                },
-            });
-
-            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
-
-            const json: ServerResponse<PandLGroupItem[]> = await response.json();
-
-            if (!json?.Server?.Success) {
-                return rejectWithValue(json?.Server?.Message ?? "Failed to fetch profit and loss report");
-            }
-
-            return json.Server.Data ?? [];
+            return unwrapServer(json, "Failed to fetch profit and loss") ?? [];
         } catch (err: unknown) {
-            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+            return rejectWithValue(errorMessage(err));
         }
     }
 );
@@ -195,18 +220,15 @@ const profitAndLossSlice = createSlice({
     name: "profitAndLoss",
     initialState,
     reducers: {
-        clearUnclosedFinYear: (state) => {
-            state.unclosedFinYear = null;
-            state.unclosedFinYearError = null;
-        },
-        clearPandLGroupwise: (state) => {
-            state.pandLGroupwiseList = [];
-            state.pandLGroupwiseError = null;
+        clearProfitAndLoss: (state) => {
+            state.profitAndLossList = [];
+            state.profitAndLossError = null;
         },
         clearProfitAndLossState: () => initialState,
     },
     extraReducers: (builder) => {
         builder
+            // Unclosed financial year
             .addCase(fetchUnclosedFinancialYear.pending, (state) => {
                 state.unclosedFinYearLoading = true;
                 state.unclosedFinYearError = null;
@@ -219,24 +241,25 @@ const profitAndLossSlice = createSlice({
                 state.unclosedFinYearLoading = false;
                 state.unclosedFinYearError = action.payload ?? "Unknown error";
             })
-            .addCase(fetchPandLReportGroupwise.pending, (state) => {
-                state.pandLGroupwiseLoading = true;
-                state.pandLGroupwiseError = null;
+
+            // Profit & loss report
+            .addCase(fetchProfitAndLoss.pending, (state) => {
+                state.profitAndLossLoading = true;
+                state.profitAndLossError = null;
             })
-            .addCase(fetchPandLReportGroupwise.fulfilled, (state, action) => {
-                state.pandLGroupwiseLoading = false;
-                state.pandLGroupwiseList = action.payload;
+            .addCase(fetchProfitAndLoss.fulfilled, (state, action) => {
+                state.profitAndLossLoading = false;
+                state.profitAndLossList = action.payload;
             })
-            .addCase(fetchPandLReportGroupwise.rejected, (state, action) => {
-                state.pandLGroupwiseLoading = false;
-                state.pandLGroupwiseError = action.payload ?? "Unknown error";
+            .addCase(fetchProfitAndLoss.rejected, (state, action) => {
+                state.profitAndLossLoading = false;
+                state.profitAndLossError = action.payload ?? "Unknown error";
             });
     },
 });
 
 // ─── Actions & Reducer ────────────────────────────────────────────────────────
 
-export const { clearUnclosedFinYear, clearPandLGroupwise, clearProfitAndLossState } =
-    profitAndLossSlice.actions;
+export const { clearProfitAndLoss, clearProfitAndLossState } = profitAndLossSlice.actions;
 
 export default profitAndLossSlice.reducer;

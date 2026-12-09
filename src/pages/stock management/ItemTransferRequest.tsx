@@ -6,12 +6,12 @@ import { AppDispatch, RootState } from "@/store";
 import { fetchTransferRequests } from "../../store/features/inventory/stockManagement/itemTransferRequestSlice";
 import { type Column } from "react-data-grid";
 import { ArrowLeftRight } from "lucide-react";
+import { toast } from "sonner";
 import CreateItemTransferRequest from "../../components/CreateItemtransferrequest";
 
 import { PageHeader } from "../../common/PageHeader";
 import { PageFilters } from "../../common/PageFilters";
 import { DataTable, FilterHeader, StatusBadge, ActionsCell } from "../../common/DataTable";
-import { Badge } from "@/components/ui/badge";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 
@@ -48,6 +48,7 @@ export default function ItemTransferRequest() {
 
   // ── View toggle
   const [view, setView] = useState<"list" | "create">("list");
+  const [editId, setEditId] = useState<number | null>(null); // null → create mode
 
   // ── Convert YYYY-MM-DD (date input value) → DD-MM-YYYY (API format)
   const toApiDate = (iso: string) => {
@@ -90,7 +91,12 @@ export default function ItemTransferRequest() {
   }, []);
 
   const handleEdit = useCallback((row: ItemTransferRow) => {
-    console.log("Edit", row);
+    if (row.status === "Approved") {
+      toast.error("Approved transfer requests cannot be edited.");
+      return;
+    }
+    setEditId(row.id);
+    setView("create");
   }, []);
 
   const handleDelete = useCallback((row: ItemTransferRow) => {
@@ -112,7 +118,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs font-semibold text-[#004687]">{row.refNo}</span>
+          <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-sky-400">{row.refNo}</span>
         ),
       },
       {
@@ -127,7 +133,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.date}</span>
+          <span className="text-[12px] text-slate-600 dark:text-slate-300">{row.date}</span>
         ),
       },
       {
@@ -142,12 +148,9 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <Badge
-            variant="outline"
-            className="text-[10px] font-semibold text-violet-600 border-violet-200 bg-violet-50 px-2 py-0 h-5"
-          >
+          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-violet-50 text-violet-700 border border-violet-200 dark:bg-violet-400/15 dark:text-violet-300 dark:border-violet-400/30">
             {row.type}
-          </Badge>
+          </span>
         ),
       },
       {
@@ -162,7 +165,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.branchFrom}</span>
+          <span className="text-[12px] text-slate-600 dark:text-slate-300">{row.branchFrom}</span>
         ),
       },
       {
@@ -177,7 +180,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.branchTo}</span>
+          <span className="text-[12px] text-slate-600 dark:text-slate-300">{row.branchTo}</span>
         ),
       },
       {
@@ -192,7 +195,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.storeFrom}</span>
+          <span className="text-[12px] text-slate-600 dark:text-slate-300">{row.storeFrom}</span>
         ),
       },
       {
@@ -207,7 +210,7 @@ export default function ItemTransferRequest() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.storeTo}</span>
+          <span className="text-[12px] text-slate-600 dark:text-slate-300">{row.storeTo}</span>
         ),
       },
       {
@@ -229,7 +232,7 @@ export default function ItemTransferRequest() {
         width: 122,
         renderHeaderCell: () => (
           <div className="flex items-center h-full px-2">
-            <span className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
               Actions
             </span>
           </div>
@@ -247,21 +250,33 @@ export default function ItemTransferRequest() {
     [handleView, handleEdit, handleDelete]
   );
   if (view === "create") {
-    return <CreateItemTransferRequest onBack={() => setView("list")} />;
+    return (
+      <CreateItemTransferRequest
+        key={editId ?? "new"}
+        editId={editId}
+        onBack={() => {
+          setEditId(null);
+          setView("list");
+        }}
+      />
+    );
   }
   return (
-    <div className="flex flex-col h-full bg-slate-50">
+    <>
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <PageHeader
-        title="Item Transfer"
-        subtitle="Inventory · Stock Transfer"
-        icon={<ArrowLeftRight size={15} className="text-white" />}
-        createButtonLabel="New Item Transfer Request"
+        title="ITEM TRANSFER"
+        subtitle="Inventory — Stock Transfer"
+        icon={<ArrowLeftRight size={16} className="text-white" />}
+        createButtonLabel="NEW ITEM TRANSFER REQUEST"
         showCreateButton
-        onCreateClick={() => setView("create")}
+        onCreateClick={() => {
+          setEditId(null);
+          setView("create");
+        }}
       />
 
-      <div className="flex flex-col gap-4 p-4 flex-1 overflow-auto">
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
         {/* ── Filters ──────────────────────────────────────────────────── */}
         <PageFilters
           fromDate={fromDate}
@@ -276,31 +291,29 @@ export default function ItemTransferRequest() {
           onSearch={handleSearch}
         />
 
-        {/* ── Results summary ──────────────────────────────────────────── */}
-        <div className="flex items-center gap-2">
-          <div className="w-1 h-4 rounded-full bg-[#004687]" />
-          <span className="text-xs font-semibold text-slate-600 tracking-wide">
-            Transfer Requests
-          </span>
-          <Badge
-            variant="outline"
-            className="text-[10px] font-medium text-[#004687] border-blue-200 bg-blue-50 px-2 py-0 h-5"
-          >
-            {rows.length} {rows.length === 1 ? "record" : "records"}
-          </Badge>
-        </div>
+        <div className="space-y-3">
+          {/* ── Results summary ──────────────────────────────────────── */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Transfer Requests
+            </p>
+            <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+              {rows.length} {rows.length === 1 ? "record" : "records"}
+            </span>
+          </div>
 
-        {/* ── Data Table ───────────────────────────────────────────────── */}
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="id"
-          loading={transferRequestsLoading}
-          loadingLabel="Fetching transfer requests…"
-          rowHeight={38}
-          headerRowHeight={58}
-        />
+          {/* ── Data Table ───────────────────────────────────────────── */}
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="id"
+            loading={transferRequestsLoading}
+            loadingLabel="Fetching transfer requests…"
+            rowHeight={40}
+            headerRowHeight={60}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

@@ -483,7 +483,7 @@ const SalesOrder = () => {
         onCreateClick={handleCreateNew}
       />
 
-      <div className="min-h-screen bg-slate-50 p-6 space-y-6">
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
         <PageFilters
           fromDate={fromDate}
           setFromDate={setFromDate}

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   Building2,
@@ -62,12 +62,31 @@ import {
   fetchBankStartWith,
   fetchCheckDuplication,
   createNewCompany,
+  fetchGetCompany,
+  updateCompany,
+  clearGetCompany,
   type CreateNewCompanyPayload,
+  type CompanyBankDetail,
+  type CompanyDetails,
+  type UpdateCompanyPayload,
 } from "../store/features/settings/organizationSlice";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (light: #004687, dark: #3091ff — same as BalanceSheet) ─
+const FOCUS_RING =
+  "focus-visible:ring-1 focus-visible:ring-[#004687] dark:focus-visible:ring-[#3091ff]";
+
+const INPUT_CLS = `h-9 text-sm border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 ${FOCUS_RING}`;
+
+const PRIMARY_BTN =
+  "bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white";
+
+const OUTLINE_BTN =
+  "border-[#004687] text-[#004687] hover:text-[#004687] dark:border-[#3091ff] dark:text-[#3091ff] dark:hover:text-[#3091ff] dark:bg-transparent";
+
+const CARD_CLS =
+  "bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm overflow-hidden";
+
+const POPOVER_CLS = "dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200";
 
 // ─── Tabs config ────────────────────────────────────────────────────────────
 type TabKey = "general" | "contact" | "banks" | "extras";
@@ -92,13 +111,10 @@ function FieldShell({
   return (
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
+        <span className="flex h-5 w-5 items-center justify-center rounded-md shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-[#3091ff]/20 dark:text-[#79b8ff]">
           {icon}
         </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {label}
         </label>
       </div>
@@ -122,15 +138,16 @@ function ClearableSelect({
   return (
     <div className="relative">
       <Select value={value || undefined} onValueChange={onChange}>
-        <SelectTrigger
-          className="h-9 text-sm border-slate-200 focus-visible:ring-1 pr-8"
-          style={{ ["--tw-ring-color" as any]: BRAND }}
-        >
+        <SelectTrigger className={cn(INPUT_CLS, "pr-8")}>
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent className={POPOVER_CLS}>
           {options.map((opt) => (
-            <SelectItem key={opt} value={opt}>
+            <SelectItem
+              key={opt}
+              value={opt}
+              className="dark:text-slate-200 dark:focus:bg-slate-800"
+            >
               {opt}
             </SelectItem>
           ))}
@@ -143,7 +160,7 @@ function ClearableSelect({
             e.stopPropagation();
             onChange("");
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
           aria-label={`Clear ${placeholder}`}
         >
           <X size={12} />
@@ -199,26 +216,36 @@ function SearchableSelect({
           <button
             type="button"
             className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-1 cursor-pointer",
-              !displayValue && "text-slate-400"
+              "flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none cursor-pointer dark:border-slate-700 dark:bg-slate-900",
+              FOCUS_RING,
+              displayValue
+                ? "text-slate-900 dark:text-slate-200"
+                : "text-slate-400 dark:text-slate-500"
             )}
-            style={{ ["--tw-ring-color" as any]: BRAND }}
           >
             <span className="truncate">{displayValue || placeholder}</span>
-            <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
+            <ChevronsUpDown size={14} className="shrink-0 text-slate-400 dark:text-slate-400" />
           </button>
         </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+        <PopoverContent
+          className={cn("w-[--radix-popover-trigger-width] p-0", POPOVER_CLS)}
+          align="start"
+        >
           <Command shouldFilter={false}>
             <CommandInput
               placeholder={`Search ${placeholder.replace("Select ", "")}...`}
               onValueChange={handleSearchChange}
+              className="dark:text-slate-200"
             />
             <CommandList>
               {loading && (
-                <div className="py-4 text-center text-xs text-slate-400">Loading...</div>
+                <div className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
+                  Loading...
+                </div>
               )}
-              {!loading && items.length === 0 && <CommandEmpty>No results found.</CommandEmpty>}
+              {!loading && items.length === 0 && (
+                <CommandEmpty className="dark:text-slate-500">No results found.</CommandEmpty>
+              )}
               <CommandGroup>
                 {items.map((item) => (
                   <CommandItem
@@ -228,11 +255,12 @@ function SearchableSelect({
                       onSelect(item);
                       setOpen(false);
                     }}
+                    className="dark:text-slate-300 dark:data-[selected=true]:bg-slate-800"
                   >
                     <Check
                       size={14}
                       className={cn(
-                        "mr-2",
+                        "mr-2 text-[#004687] dark:text-[#79b8ff]",
                         displayValue === item.label ? "opacity-100" : "opacity-0"
                       )}
                     />
@@ -251,7 +279,7 @@ function SearchableSelect({
             e.stopPropagation();
             onClear();
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:text-slate-400 dark:hover:text-slate-200 cursor-pointer"
           aria-label={`Clear ${placeholder}`}
         >
           <X size={12} />
@@ -267,6 +295,8 @@ interface BankRow {
   bankId: string;
   bankLabel: string;
   isDefault: boolean;
+  /** Edit mode: the bank row as returned by GetCompany, kept so untouched fields round-trip */
+  source?: CompanyBankDetail;
 }
 
 let bankRowSeq = 1;
@@ -277,11 +307,13 @@ function nextBankRowId() {
 interface CreateOrganizationProps {
   /** Called when the user clicks "Back" — typically navigates back to the Organisation list. */
   onBack?: () => void;
-  /** Called with the core fields when the user clicks "Submit". */
-  onSubmit?: (data: { name: string; code: string }) => void;
+  /** Called with the core fields (and the CompanyID when known) after a successful save. */
+  onSubmit?: (data: { name: string; code: string; id?: number }) => void;
+  /** When set, the form loads this company and saves with UpdateCompany instead of creating. */
+  companyId?: number;
 }
 
-export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizationProps) {
+export default function CreateOrganization({ onBack, onSubmit, companyId }: CreateOrganizationProps) {
   const dispatch = useDispatch<AppDispatch>();
   const {
     currencyList,
@@ -298,7 +330,15 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
     bankLoading,
     checkDuplicationLoading,
     createCompanyLoading,
+    companyDetails,
+    companyDetailsError,
+    updateCompanyLoading,
   } = useSelector((s: RootState) => s.organization);
+
+  const isEdit = companyId !== undefined;
+  // Ignore a company left in the store by a previous edit
+  const editingCompany =
+    isEdit && companyDetails?.CompanyID === companyId ? companyDetails : null;
 
   const currencyItems: SearchableSelectItem[] = currencyList.map((c) => ({
     id: String(c.CurrencyID),
@@ -353,7 +393,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
   const [fax, setFax] = useState("");
   const [country, setCountry] = useState("");
   const [countryLabel, setCountryLabel] = useState("");
-  const [state, setState] = useState("");
+  const [stateId, setState] = useState("");
   const [stateLabel, setStateLabel] = useState("");
   const [city, setCity] = useState("");
   const [email2, setEmail2] = useState("");
@@ -392,7 +432,81 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
   const [uploadedFileName, setUploadedFileName] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // ── Edit mode: load the company and fill the form ──
+  useEffect(() => {
+    if (companyId === undefined) return;
+    dispatch(fetchGetCompany({ companyId }));
+    return () => {
+      dispatch(clearGetCompany());
+    };
+  }, [dispatch, companyId]);
+
+  useEffect(() => {
+    if (companyDetailsError) toast.error(companyDetailsError);
+  }, [companyDetailsError]);
+
+  useEffect(() => {
+    if (editingCompany) populateForm(editingCompany);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editingCompany]);
+
+  function populateForm(c: CompanyDetails) {
+    setName(c.CompanyName ?? "");
+    setCode(c.Code ?? "");
+    setTaxRegNo(c.GstNo ?? "");
+    setCurrency(c.CurrencyID ? String(c.CurrencyID) : "");
+    setCurrencyLabel(c.Currency ?? "");
+    setTaxPayerType(c.TaxPayerTypeID ? String(c.TaxPayerTypeID) : "");
+    setTaxPayerTypeLabel(c.TaxPayerType ?? "");
+    setTimezone(c.TimeZoneID ? String(c.TimeZoneID) : "");
+    setTimezoneLabel(c.TimeZoneDesc ?? "");
+    setBank(c.BankName ?? "");
+    setBankAccountNo(c.BankAccountNo ?? "");
+    setContactNo(c.Phone1 ?? "");
+    setSlogan(c.Slogan ?? "");
+    setEmail(c.Email1 ?? "");
+    setWebsite(c.Website ?? "");
+    setAddress(c.Address1 ?? "");
+    setPrintAddress(c.PrintAddress ?? "");
+    setActive(c.Active);
+
+    setContactPersonName(c.ContactPerson ?? "");
+    setContactNo2(c.Phone2 ?? "");
+    setContactNo3(c.Phone3 ?? "");
+    setFax(c.Fax ?? "");
+    setCountry(c.CountryID ? String(c.CountryID) : "");
+    setCountryLabel(c.CountryName ?? "");
+    setState(c.StateID ? String(c.StateID) : "");
+    setStateLabel(c.StateName ?? "");
+    setCity(c.CityName ?? "");
+    setEmail2(c.Email2 ?? "");
+    setEmail3(c.Email3 ?? "");
+    setAddress2(c.Address2 ?? "");
+    setAddress3(c.Address3 ?? "");
+
+    setBankRows(
+      c.LstCompanyBanks?.length
+        ? c.LstCompanyBanks.map((b) => ({
+            id: nextBankRowId(),
+            bankId: String(b.BankID),
+            bankLabel: b.BankName ?? "",
+            isDefault: b.Default,
+            source: b,
+          }))
+        : [{ id: nextBankRowId(), bankId: "", bankLabel: "", isDefault: false }]
+    );
+
+    setRemarks(c.Description ?? "");
+    setRegistrationNo(c.RegNo ?? "");
+  }
+
   function handleClear() {
+    // Edit mode: Clear puts back the saved values
+    if (editingCompany) {
+      populateForm(editingCompany);
+      return;
+    }
+
     setName("");
     setCode("");
     setTaxRegNo("");
@@ -439,8 +553,13 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
     const trimmedCode = code.trim();
 
     try {
+      // Edit passes the company's own id so it isn't reported as a duplicate of itself
       const exists = await dispatch(
-        fetchCheckDuplication({ code: trimmedCode, companyName: trimmedName, companyId: 0 })
+        fetchCheckDuplication({
+          code: trimmedCode,
+          companyName: trimmedName,
+          companyId: companyId ?? 0,
+        })
       ).unwrap();
 
       if (exists) {
@@ -450,6 +569,78 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
 
       // "EUR (EUR)" -> "EUR"; falls back to the full label if no code is bracketed
       const currencyCode = currencyLabel.match(/\(([^)]+)\)\s*$/)?.[1] ?? currencyLabel;
+
+      if (isEdit) {
+        if (!editingCompany) return;
+
+        // Default bank drives the top-level BankID / BankName
+        const defaultBank = bankRows.find((r) => r.bankId && r.isDefault) ?? bankRows.find((r) => r.bankId);
+
+        const updatePayload: UpdateCompanyPayload = {
+          ...editingCompany, // keeps every field this form doesn't edit (logo, Tin, GUIDs, ...)
+          Active: active,
+          Address1: address,
+          Address2: address2,
+          Address3: address3,
+          CityName: city || null,
+          Code: trimmedCode,
+          CompanyName: trimmedName,
+          ContactPerson: contactPersonName || null,
+          CountryID: Number(country) || 0,
+          CountryName: countryLabel,
+          Currency: currencyCode,
+          CurrencyID: Number(currency) || 0,
+          Description: remarks || null,
+          Email1: email,
+          Email2: email2,
+          Email3: email3 || null,
+          Fax: fax,
+          GstNo: taxRegNo,
+          Phone1: contactNo,
+          Phone2: contactNo2,
+          Phone3: contactNo3,
+          PrintAddress: printAddress,
+          RegNo: registrationNo,
+          Slogan: slogan,
+          StateID: Number(stateId) || 0,
+          StateName: stateLabel,
+          TaxPayerType: taxPayerTypeLabel,
+          TaxPayerTypeID: Number(taxPayerType) || 0,
+          TimeZoneDesc: timezoneLabel,
+          TimeZoneID: Number(timezone) || 0,
+          Website: website,
+          BankAccountNo: bankAccountNo,
+          ...(defaultBank
+            ? { BankID: Number(defaultBank.bankId), BankName: defaultBank.bankLabel }
+            : {}),
+          LstCompanyBanks: bankRows
+            .filter((r) => r.bankId)
+            .map((r) => ({
+              ...(r.source ?? {
+                ID: 0,
+                CompanyID: editingCompany.CompanyID,
+                Company: null,
+                Bank: null,
+                Status: false,
+                UserID: 0,
+                EntryDate: "0001-01-01T00:00:00",
+                ModifiedUserID: null,
+                ModifiedDate: null,
+                AccountNo: bankAccountNo || null,
+              }),
+              BankID: Number(r.bankId),
+              BankName: r.bankLabel,
+              Default: r.isDefault,
+            })),
+        };
+
+        await dispatch(updateCompany(updatePayload)).unwrap();
+
+        toast.success(`Organisation "${trimmedName}" updated successfully.`);
+        onSubmit?.({ name: trimmedName, code: trimmedCode, id: editingCompany.CompanyID });
+        onBack?.();
+        return;
+      }
 
       const payload: CreateNewCompanyPayload = {
         Active: active,
@@ -485,21 +676,44 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
         Website: website,
       };
 
-      await dispatch(createNewCompany(payload)).unwrap();
+      const newCompanyId = await dispatch(createNewCompany(payload)).unwrap();
 
       toast.success(`Organisation "${trimmedName}" created successfully.`);
-      onSubmit?.({ name: trimmedName, code: trimmedCode });
+      onSubmit?.({ name: trimmedName, code: trimmedCode, id: newCompanyId });
       onBack?.();
     } catch (err) {
       toast.error(typeof err === "string" ? err : "Something went wrong. Please try again.");
     }
   }
 
+  // Edit mode: wait for GetCompany before showing the form
+  if (isEdit && !editingCompany) {
+    return (
+      <div className="flex flex-col h-full min-h-screen bg-slate-50 dark:bg-[#0d1117]">
+        <PageHeader
+          title="Organisation"
+          subtitle="Edit Organisation"
+          icon={<Building2 size={16} className="text-white" />}
+          {...(onBack
+            ? {
+                showCreateButton: true,
+                createButtonLabel: "Back to Organisations",
+                onCreateClick: onBack,
+              }
+            : {})}
+        />
+        <div className="p-5 text-center text-xs text-slate-400 dark:text-slate-500 py-10">
+          {companyDetailsError ? "Unable to load organisation." : "Loading organisation..."}
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex flex-col h-full min-h-screen bg-slate-50 dark:bg-[#0d1117]">
       <PageHeader
         title="Organisation"
-        subtitle="Organisation Setup"
+        subtitle={isEdit ? "Edit Organisation" : "Organisation Setup"}
         icon={<Building2 size={16} className="text-white" />}
         {...(onBack
           ? {
@@ -510,11 +724,11 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
           : {})}
       />
 
-      <div className="p-5">
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
+        <div className={CARD_CLS}>
           {/* ── Header row: tabs + secondary action ─────────────────────── */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 pt-3 border-b border-slate-100">
-            <div className="flex items-center gap-1 -mb-px overflow-x-auto">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-5 pt-3 border-b border-slate-200 dark:border-slate-800 dark:bg-[#3091ff]">
+            <div className="flex items-center gap-1 -mb-px overflow-x-auto dark:bg-[#3091ff]">
               {TABS.map((tab) => (
                 <button
                   key={tab.key}
@@ -523,10 +737,9 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                   className={cn(
                     "flex items-center gap-1.5 px-3.5 py-2.5 text-xs font-semibold uppercase tracking-wide border-b-2 whitespace-nowrap transition-colors cursor-pointer",
                     activeTab === tab.key
-                      ? "border-current"
-                      : "border-transparent text-slate-400 hover:text-slate-600"
+                      ? "text-[#004687] border-[#004687] dark:border-[#3091ff] dark:text-white"
+                      : "border-transparent text-slate-400 hover:text-slate-600 dark:text-white "
                   )}
-                  style={activeTab === tab.key ? { color: BRAND, borderColor: BRAND } : undefined}
                 >
                   {tab.icon}
                   {tab.label}
@@ -537,8 +750,10 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
             <Button
               variant="outline"
               size="sm"
-              className="h-8 text-xs font-semibold gap-1.5 mb-2 cursor-pointer"
-              style={{ borderColor: BRAND, color: BRAND }}
+              className={cn(
+                "h-8 text-xs font-semibold gap-1.5 mb-2 shadow-none cursor-pointer",
+                OUTLINE_BTN
+              )}
             >
               <FileText size={13} />
               Organisation Details
@@ -557,8 +772,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="Company Name"
-                        className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                        style={{ ["--tw-ring-color" as any]: BRAND }}
+                        className={INPUT_CLS}
                       />
                     </FieldShell>
                   </div>
@@ -568,8 +782,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                         value={code}
                         onChange={(e) => setCode(e.target.value)}
                         placeholder="Company Code"
-                        className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                        style={{ ["--tw-ring-color" as any]: BRAND }}
+                        className={INPUT_CLS}
                       />
                     </FieldShell>
                   </div>
@@ -582,8 +795,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={taxRegNo}
                       onChange={(e) => setTaxRegNo(e.target.value)}
                       placeholder="Tax Registration No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -652,8 +864,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={bank}
                       onChange={(e) => setBank(e.target.value)}
                       placeholder="Company Bank"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -662,8 +873,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={bankAccountNo}
                       onChange={(e) => setBankAccountNo(e.target.value)}
                       placeholder="Enter Bank Account No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -672,8 +882,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={contactNo}
                       onChange={(e) => setContactNo(e.target.value)}
                       placeholder="Phone No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -682,8 +891,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={slogan}
                       onChange={(e) => setSlogan(e.target.value)}
                       placeholder="Slogan"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -696,8 +904,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={email}
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Email Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -706,8 +913,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={website}
                       onChange={(e) => setWebsite(e.target.value)}
                       placeholder="Website Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -719,8 +925,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={address}
                       onChange={(e) => setAddress(e.target.value)}
                       placeholder="Company Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -729,8 +934,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={printAddress}
                       onChange={(e) => setPrintAddress(e.target.value)}
                       placeholder="Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -742,11 +946,11 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                     type="checkbox"
                     checked={active}
                     onChange={(e) => setActive(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                    className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]"
                   />
                   <label
                     htmlFor="active"
-                    className="text-sm font-medium text-slate-600 cursor-pointer select-none"
+                    className="text-sm font-medium text-slate-600 dark:text-slate-300 cursor-pointer select-none"
                   >
                     Active
                   </label>
@@ -764,8 +968,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                         value={contactPersonName}
                         onChange={(e) => setContactPersonName(e.target.value)}
                         placeholder="Person Name"
-                        className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                        style={{ ["--tw-ring-color" as any]: BRAND }}
+                        className={INPUT_CLS}
                       />
                     </FieldShell>
                   </div>
@@ -775,8 +978,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={contactNo2}
                       onChange={(e) => setContactNo2(e.target.value)}
                       placeholder="Phone No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -785,8 +987,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={contactNo3}
                       onChange={(e) => setContactNo3(e.target.value)}
                       placeholder="Phone No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -798,8 +999,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={fax}
                       onChange={(e) => setFax(e.target.value)}
                       placeholder="Fax No."
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -869,8 +1069,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={email2}
                       onChange={(e) => setEmail2(e.target.value)}
                       placeholder="Email"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -880,8 +1079,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={email3}
                       onChange={(e) => setEmail3(e.target.value)}
                       placeholder="Email"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -893,8 +1091,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={address2}
                       onChange={(e) => setAddress2(e.target.value)}
                       placeholder="Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -903,8 +1100,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={address3}
                       onChange={(e) => setAddress3(e.target.value)}
                       placeholder="Address"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
                 </div>
@@ -913,10 +1109,10 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
 
             {activeTab === "banks" && (
               <div className="space-y-4">
-                <div className="rounded-xl border border-slate-100 overflow-hidden">
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
                   <table className="w-full border-collapse">
                     <thead>
-                      <tr style={{ backgroundColor: BRAND }}>
+                      <tr className="bg-[#004687] dark:bg-[#3091ff]">
                         <th className="text-left text-[11px] font-semibold uppercase tracking-wide text-white px-4 py-2.5 w-16">
                           Sl No.
                         </th>
@@ -933,8 +1129,11 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                     </thead>
                     <tbody>
                       {bankRows.map((row, idx) => (
-                        <tr key={row.id} className="border-b border-slate-100 last:border-b-0">
-                          <td className="px-4 py-3 text-sm font-medium text-slate-500">
+                        <tr
+                          key={row.id}
+                          className="border-b border-slate-200 dark:border-slate-800 last:border-b-0"
+                        >
+                          <td className="px-4 py-3 text-sm font-medium text-slate-500 dark:text-slate-400">
                             {idx + 1}
                           </td>
                           <td className="px-4 py-3">
@@ -960,7 +1159,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                                   updateBankRow(row.id, { isDefault: e.target.checked })
                                 }
                                 aria-label={`Set row ${idx + 1} as default bank`}
-                                className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                                className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]"
                               />
                             </div>
                           </td>
@@ -974,8 +1173,8 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                                 className={cn(
                                   "h-7 w-7 rounded-lg flex items-center justify-center transition-colors",
                                   bankRows.length === 1
-                                    ? "text-slate-200 cursor-not-allowed"
-                                    : "text-[#004687] hover:bg-[#004687]/[0.08] cursor-pointer"
+                                    ? "text-slate-200 dark:text-slate-600 cursor-not-allowed"
+                                    : "text-[#004687] dark:text-[#79b8ff] hover:bg-[#004687]/[0.08] dark:hover:bg-[#3091ff]/10 cursor-pointer"
                                 )}
                               >
                                 <Trash2 size={14} />
@@ -993,8 +1192,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                   variant="outline"
                   size="sm"
                   onClick={addBankRow}
-                  className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
-                  style={{ borderColor: BRAND, color: BRAND }}
+                  className={cn("h-8 text-xs font-semibold gap-1.5 shadow-none cursor-pointer", OUTLINE_BTN)}
                 >
                   <Plus size={13} />
                   Add Bank
@@ -1006,14 +1204,11 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
                 {/* Left — file upload */}
                 <div className="space-y-3">
-                  <span
-                    className="flex h-11 w-11 items-center justify-center rounded-xl"
-                    style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-                  >
+                  <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#EAF1FA] text-[#004687] dark:bg-[#3091ff]/20 dark:text-[#79b8ff]">
                     <FileImage size={22} />
                   </span>
 
-                  <div className="border-2 border-dashed border-slate-200 rounded-xl p-6 flex flex-col items-center justify-center gap-2 min-h-[120px]">
+                  <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-6 flex flex-col items-center justify-center gap-2 min-h-[120px]">
                     <input
                       ref={fileInputRef}
                       type="file"
@@ -1025,14 +1220,16 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       type="button"
                       size="sm"
                       onClick={() => fileInputRef.current?.click()}
-                      className="h-8 text-xs font-semibold gap-1.5 cursor-pointer"
-                      style={{ backgroundColor: BRAND }}
+                      className={cn(
+                        "h-8 text-xs font-semibold gap-1.5 shadow-none cursor-pointer",
+                        PRIMARY_BTN
+                      )}
                     >
                       <UploadCloud size={13} />
                       Upload Image
                     </Button>
                     {uploadedFileName && (
-                      <p className="text-xs text-slate-400 truncate max-w-full">
+                      <p className="text-xs text-slate-400 dark:text-slate-500 truncate max-w-full">
                         {uploadedFileName}
                       </p>
                     )}
@@ -1046,8 +1243,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                       value={remarks}
                       onChange={(e) => setRemarks(e.target.value)}
                       placeholder="Remarks, If Any"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={INPUT_CLS}
                     />
                   </FieldShell>
 
@@ -1057,8 +1253,7 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
                         value={registrationNo}
                         onChange={(e) => setRegistrationNo(e.target.value)}
                         placeholder="Reg. No."
-                        className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                        style={{ ["--tw-ring-color" as any]: BRAND }}
+                        className={INPUT_CLS}
                       />
                     </FieldShell>
                   </div>
@@ -1068,12 +1263,12 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
           </div>
 
           {/* ── Footer actions ──────────────────────────────────────────── */}
-          <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/50">
+          <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
             <Button
               type="button"
               variant="outline"
               onClick={handleClear}
-              className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+              className={cn("h-9 text-xs font-semibold gap-1.5 shadow-none cursor-pointer", OUTLINE_BTN)}
             >
               <RotateCcw size={13} />
               Clear
@@ -1081,12 +1276,21 @@ export default function CreateOrganization({ onBack, onSubmit }: CreateOrganizat
             <Button
               type="button"
               onClick={handleSubmit}
-              disabled={!name.trim() || !code.trim() || checkDuplicationLoading || createCompanyLoading}
-              className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-              style={{ backgroundColor: BRAND }}
+              disabled={
+                !name.trim() ||
+                !code.trim() ||
+                checkDuplicationLoading ||
+                createCompanyLoading ||
+                updateCompanyLoading
+              }
+              className={cn("h-9 text-xs font-semibold gap-1.5 shadow-none cursor-pointer", PRIMARY_BTN)}
             >
               <Check size={14} />
-              {checkDuplicationLoading || createCompanyLoading ? "Saving..." : "Submit"}
+              {checkDuplicationLoading || createCompanyLoading || updateCompanyLoading
+                ? "Saving..."
+                : isEdit
+                  ? "Update"
+                  : "Submit"}
             </Button>
           </div>
         </div>

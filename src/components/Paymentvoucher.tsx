@@ -29,6 +29,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
 import type { AppDispatch, RootState } from "@/store";
@@ -43,6 +44,9 @@ import {
   fetchBanks,
   checkChequeNumberDuplication,
   saveChanges,
+  updateChanges,
+  fetchSelectedVoucher,
+  fetchSelectedVoucherFundCredit,
   clearExchangeRateData,
   clearCurrencyStartWithList,
   type AccountHeadHeader,
@@ -52,6 +56,9 @@ import {
   type SaveChangesPayload,
   type SaveChangesDetailLine,
   type SaveChangesFundCreditLine,
+  type UpdateChangesPayload,
+  type SelectedVoucher,
+  type SelectedVoucherFundCredit,
 } from "../store/features/Accounts/accounts/paymentVoucherSlice";
 import {
   Popover,
@@ -67,11 +74,6 @@ import {
   CommandList,
 } from "@/components/ui/command";
 
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
-
 // ─── Types ────────────────────────────────────────────────────────────────────
 type PaymentLineItem = {
   id: number;
@@ -86,6 +88,7 @@ type PaymentLineItem = {
   sacCode: string;
   invoiceNo: string;
   invoiceDate: string;
+  payOrRecTId?: number; // existing detail line id (edit mode only)
 };
 
 const makeRow = (id: number): PaymentLineItem => ({
@@ -128,6 +131,7 @@ type BankChargeRow = {
   chequeNo: string;
   neftNo: string;
   branch: string;
+  fundCreditId?: number; // existing fund-credit row id (edit mode only)
 };
 
 const makeBankRow = (id: number): BankChargeRow => ({
@@ -186,14 +190,17 @@ const BANK_PAYMENT_TYPES: ComboboxItem[] = [
   { key: "DD", label: "Demand Draft" },
 ];
 
+// ─── Shared classes ────────────────────────────────────────────────────────────
+const cellInputBase =
+  "text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+
+const popoverCls = "p-0 dark:bg-slate-900 dark:border-slate-700";
+
 // ─── FieldLabel ───────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -227,41 +234,23 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
           suffixClear && "pr-8",
           readOnly
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none"
-            : "bg-white text-gray-700"
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={
-          !readOnly
-            ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }
-            : undefined
-        }
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
       <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
       >
         {icon}
       </span>
       {suffixClear && value && (
-        <span
-          className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors">
           ×
         </span>
       )}
@@ -306,37 +295,32 @@ function SearchableCombobox({
 }) {
   const [open, setOpen] = useState(false);
 
+  const triggerBase =
+    "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium";
+
   // Display-only fallback for cells that don't pass `items`/`onSelect`.
   if (!items && !onSelect) {
     return (
       <button
         type="button"
-        className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium cursor-default"
-        style={{
-          borderColor: "#d1dff0",
-          boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-          color: value ? "#374151" : "#9ca3af",
-        }}
+        className={cn(
+          triggerBase,
+          "cursor-default border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+          value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+        )}
       >
-        <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
           {icon}
         </span>
         <span className="flex-1 truncate">{value || placeholder}</span>
         {value ? (
-          <span
-            className="absolute right-3 top-1/2 -translate-y-1/2"
-            style={{ color: "#93b8d8" }}
-          >
+          <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#93b8d8] dark:text-slate-500">
             ×
           </span>
         ) : (
           <ChevronsUpDown
             size={14}
-            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
+            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
           />
         )}
       </button>
@@ -358,17 +342,18 @@ function SearchableCombobox({
       <PopoverTrigger asChild>
         <button
           type="button"
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: "#d1dff0",
-            boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          role="combobox"
+          aria-expanded={open}
+          className={cn(
+            triggerBase,
+            "cursor-pointer",
+            open
+              ? "border-[#004687] shadow-[0_0_0_2px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_2px_rgba(14,165,233,0.2)]"
+              : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+            value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+          )}
         >
-          <span
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          >
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
             {icon}
           </span>
           <span className="flex-1 truncate">{value || placeholder}</span>
@@ -379,34 +364,37 @@ function SearchableCombobox({
                 e.stopPropagation();
                 onClear();
               }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
             >
               ×
             </span>
           ) : (
             <ChevronsUpDown
               size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
             />
           )}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0 w-[--radix-popover-trigger-width]"
+        className={cn(popoverCls, "w-[var(--radix-popover-trigger-width)]")}
         align="start"
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
             {loading ? (
-              <div className="py-6 text-center text-sm text-gray-400">
+              <div className="py-6 text-center text-sm text-gray-400 dark:text-slate-500">
                 Loading...
               </div>
             ) : (
               <>
-                <CommandEmpty>{emptyText}</CommandEmpty>
+                <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">
+                  {emptyText}
+                </CommandEmpty>
                 <CommandGroup>
                   {(items ?? []).map((item) => (
                     <CommandItem
@@ -416,14 +404,14 @@ function SearchableCombobox({
                         onSelect?.(item);
                         setOpen(false);
                       }}
+                      className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                     >
                       <Check
-                        size={14}
+                        size={13}
                         className={cn(
-                          "mr-2",
+                          "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
                           value === item.label ? "opacity-100" : "opacity-0"
                         )}
-                        style={{ color: BRAND }}
                       />
                       {item.label}
                     </CommandItem>
@@ -454,17 +442,15 @@ function CheckboxField({
         type="button"
         onClick={() => onChange(!checked)}
         className={cn(
-          "w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0",
-          checked ? "border-transparent" : "bg-white"
+          "w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer",
+          checked
+            ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+            : "bg-white border-[#d1dff0] dark:bg-slate-900 dark:border-slate-600"
         )}
-        style={{
-          borderColor: checked ? BRAND : "#d1dff0",
-          background: checked ? BRAND : "white",
-        }}
       >
         {checked && <Check size={11} strokeWidth={3} color="white" />}
       </button>
-      <span className="text-sm font-medium text-gray-600">{label}</span>
+      <span className="text-sm font-medium text-gray-600 dark:text-slate-300">{label}</span>
     </label>
   );
 }
@@ -485,32 +471,19 @@ function CellInput({
   align?: "left" | "right";
   type?: "text" | "date";
 }) {
-  const baseStyle = { borderColor: "#d1dff0" };
-  const focusHandlers = {
-    onFocus: (e: React.FocusEvent<HTMLInputElement>) => {
-      e.currentTarget.style.borderColor = BRAND;
-      e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-    },
-    onBlur: (e: React.FocusEvent<HTMLInputElement>) => {
-      e.currentTarget.style.borderColor = "#d1dff0";
-      e.currentTarget.style.boxShadow = "none";
-      onBlur?.();
-    },
-  };
-
   return (
     <input
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       className={cn(
-        "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white",
+        cellInputBase,
+        "h-7",
         type === "date" && "leading-none",
         align === "right" && "text-right"
       )}
-      style={baseStyle}
-      {...focusHandlers}
     />
   );
 }
@@ -538,12 +511,9 @@ function PaymentItemsTable({
   onDebitHeadClear: (rowId: number) => void;
 }) {
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
       {/* Table header bar */}
-      <div
-        className="px-6 py-3.5 flex items-center justify-between"
-        style={{ background: BRAND }}
-      >
+      <div className="px-6 py-3.5 flex items-center justify-between bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
             <Receipt size={14} strokeWidth={2.2} color="white" />
@@ -562,10 +532,10 @@ function PaymentItemsTable({
         </button>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
               {[
                 { label: "Sl.No.", cls: "w-12 text-left" },
                 { label: "Debit Head", cls: "min-w-[180px] text-left" },
@@ -581,8 +551,7 @@ function PaymentItemsTable({
               ].map(({ label, cls }) => (
                 <th
                   key={label}
-                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap", cls)}
-                  style={{ color: BRAND }}
+                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap text-[#004687] dark:text-blue-400", cls)}
                 >
                   {label}
                 </th>
@@ -593,15 +562,14 @@ function PaymentItemsTable({
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{
-                  borderColor: BRAND_MID,
-                  background: idx % 2 === 1 ? "#f5f9fd" : "white",
-                }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 {/* Sl.No. */}
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
 
                 {/* Debit Head */}
@@ -640,7 +608,7 @@ function PaymentItemsTable({
 
                 {/* Ledger Balance */}
                 <td className="px-2 py-2 min-w-[120px] text-right pr-4">
-                  <span className="text-slate-400 font-medium text-xs">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium text-xs">
                     {row.ledgerBalanceLoading
                       ? "Loading..."
                       : row.ledgerBalance || "Balance"}
@@ -708,7 +676,7 @@ function PaymentItemsTable({
                     type="button"
                     onClick={() => onRemove(row.id)}
                     disabled={rows.length === 1}
-                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Trash2 size={13} className="text-red-400" />
                   </button>
@@ -774,12 +742,9 @@ function BankChargeTable({
   ];
 
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
       {/* Header bar */}
-      <div
-        className="px-6 py-3 flex items-center justify-between"
-        style={{ background: BRAND }}
-      >
+      <div className="px-6 py-3 flex items-center justify-between bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
             <Landmark size={14} strokeWidth={2.2} color="white" />
@@ -796,15 +761,14 @@ function BankChargeTable({
         </button>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
               {COLS.map(({ label, cls }) => (
                 <th
                   key={label}
-                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap", cls)}
-                  style={{ color: BRAND }}
+                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap text-[#004687] dark:text-blue-400", cls)}
                 >
                   {label}
                 </th>
@@ -815,15 +779,14 @@ function BankChargeTable({
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{
-                  borderColor: BRAND_MID,
-                  background: idx % 2 === 1 ? "#f5f9fd" : "white",
-                }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 {/* SNo. */}
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
                 {/* Credit */}
                 <td className="px-2 py-2 min-w-[160px]">
@@ -878,7 +841,7 @@ function BankChargeTable({
                 <td className="px-2 py-2 min-w-[90px]">
                   {row.exRateLoading ? (
                     <div className="h-7 flex items-center justify-end pr-1">
-                      <span className="text-[11px] text-slate-400 font-medium">Loading...</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Loading...</span>
                     </div>
                   ) : (
                     <CellInput
@@ -906,12 +869,11 @@ function BankChargeTable({
                     type="button"
                     onClick={() => onToggleGst(row.id)}
                     className={cn(
-                      "w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors"
+                      "w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors cursor-pointer",
+                      row.gst
+                        ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+                        : "bg-white border-[#d1dff0] dark:bg-slate-900 dark:border-slate-600"
                     )}
-                    style={{
-                      borderColor: row.gst ? BRAND : "#d1dff0",
-                      background: row.gst ? BRAND : "white",
-                    }}
                   >
                     {row.gst && <Check size={10} strokeWidth={3} color="white" />}
                   </button>
@@ -952,9 +914,9 @@ function BankChargeTable({
                   <button
                     type="button"
                     onClick={onAdd}
-                    className="p-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
-                    <Plus size={13} style={{ color: BRAND }} />
+                    <Plus size={13} className="text-[#004687] dark:text-blue-400" />
                   </button>
                 </td>
 
@@ -964,7 +926,7 @@ function BankChargeTable({
                     type="button"
                     onClick={() => onRemove(row.id)}
                     disabled={rows.length === 1}
-                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Trash2 size={13} className="text-red-400" />
                   </button>
@@ -1112,14 +1074,10 @@ function BankDetailsModal({
 
       {/* Panel */}
       <div
-        className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-        style={{ boxShadow: "0 25px 60px -12px rgba(0,70,135,0.35)" }}
+        className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800 rounded-2xl shadow-[0_25px_60px_-12px_rgba(0,70,135,0.35)] dark:shadow-black/60 overflow-hidden animate-in fade-in zoom-in-95 duration-200"
       >
         {/* Header */}
-        <div
-          className="flex items-center justify-between px-6 py-4"
-          style={{ background: BRAND }}
-        >
+        <div className="flex items-center justify-between px-6 py-4 bg-[#004687] dark:bg-[#0b2a4a]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
               <Landmark size={16} strokeWidth={2.2} color="white" />
@@ -1141,27 +1099,24 @@ function BankDetailsModal({
         {/* Body */}
         <div className="px-6 py-6 space-y-6">
           {/* Voucher No. / Amount summary */}
-          <div
-            className="grid grid-cols-2 gap-4 rounded-xl p-4"
-            style={{ background: BRAND_LIGHT }}
-          >
+          <div className="grid grid-cols-2 gap-4 rounded-xl p-4 bg-[#e8f0f9] dark:bg-slate-800">
             <div className="flex items-center gap-2">
-              <Hash size={13} style={{ color: BRAND }} />
-              <span className="text-xs font-bold tracking-wide" style={{ color: BRAND }}>
+              <Hash size={13} className="text-[#004687] dark:text-blue-400" />
+              <span className="text-xs font-bold tracking-wide text-[#004687] dark:text-blue-400">
                 Voucher No.
               </span>
-              <span className="text-xs text-gray-400">:</span>
-              <span className="text-sm font-semibold text-gray-700 truncate">
+              <span className="text-xs text-gray-400 dark:text-slate-500">:</span>
+              <span className="text-sm font-semibold text-gray-700 dark:text-slate-200 truncate">
                 {voucherNo || "—"}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Scale size={13} style={{ color: BRAND }} />
-              <span className="text-xs font-bold tracking-wide" style={{ color: BRAND }}>
+              <Scale size={13} className="text-[#004687] dark:text-blue-400" />
+              <span className="text-xs font-bold tracking-wide text-[#004687] dark:text-blue-400">
                 Amount
               </span>
-              <span className="text-xs text-gray-400">:</span>
-              <span className="text-base font-bold text-gray-800 tabular-nums">
+              <span className="text-xs text-gray-400 dark:text-slate-500">:</span>
+              <span className="text-base font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                 {amount.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -1279,14 +1234,11 @@ function BankDetailsModal({
         </div>
 
         {/* Footer */}
-        <div
-          className="flex justify-end gap-3 px-6 py-4 border-t"
-          style={{ borderColor: BRAND_MID, background: "#fafcfe" }}
-        >
+        <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#ccdff2] bg-[#fafcfe] dark:border-slate-800 dark:bg-slate-900">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -1294,8 +1246,7 @@ function BankDetailsModal({
             type="button"
             onClick={handleSave}
             disabled={!canSave}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-            style={{ background: BRAND }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             <ShieldCheck size={15} />
             Save & Close
@@ -1307,7 +1258,9 @@ function BankDetailsModal({
 }
 
 // ─── PaymentVoucher ─────────────────────────────────────────────────────────────
-const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
+// `editId` (PayOrRecID) switches the form into edit mode: the voucher and its
+// fund-credit rows are fetched and used to prefill every field.
+const PaymentVoucher: React.FC<{ onBack?: () => void; editId?: number }> = ({ onBack, editId }) => {
   const dispatch = useDispatch<AppDispatch>();
 
   // ── Redux-backed lookups ───────────────────────────────────────────────────
@@ -1353,6 +1306,9 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const saveChangesLoading = useSelector(
     (state: RootState) => state.paymentVoucher.saveChangesLoading
   );
+  const updateChangesLoading = useSelector(
+    (state: RootState) => state.paymentVoucher.updateChangesLoading
+  );
 
   // ── Local UI-only state ────────────────────────────────────────────────────
   const [rows, setRows] = useState<PaymentLineItem[]>([makeRow(1)]);
@@ -1374,6 +1330,10 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   const [bankCurrentAccount, setBankCurrentAccount] = useState<AccountHeadHeader | null>(null);
   const [bankDetailsModalOpen, setBankDetailsModalOpen] = useState(false);
   const [activeBankRowId, setActiveBankRowId] = useState<number | null>(null);
+  const [prefillLoading, setPrefillLoading] = useState(false);
+  // Header row returned by GetSelectedVoucher — its flat columns are passed
+  // back to UpdateChanges alongside the edited form values.
+  const [editHeader, setEditHeader] = useState<SelectedVoucher | null>(null);
 
   // ── Mount-time guards (avoid duplicate fetches on re-render) ──────────────
   const accountHeadsFetchedRef = useRef(false);
@@ -1443,6 +1403,160 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
       setExchangeRate(String(exchangeRateData.ExchRate));
     }
   }, [exchangeRateData]);
+
+  // ── Edit mode: fetch the selected voucher + fund credit and prefill ───────
+  // Both APIs are fired together; the form is populated in one pass once both
+  // resolve so the bank details (which live on the first Bank Charge row) and
+  // the charge rows never overwrite each other.
+  const prefillFetchedRef = useRef(false);
+
+  const applyPrefill = (
+    voucherRows: SelectedVoucher[],
+    fundCreditRows: SelectedVoucherFundCredit[]
+  ) => {
+    const header = voucherRows[0];
+    if (!header) {
+      toast.error("Voucher not found.");
+      return;
+    }
+
+    setEditHeader(header);
+
+    // Header fields
+    setCreditHead({
+      HeadID: header.HeaderHeadID,
+      HeadName: header.HeaderHeadName,
+      GroupID: header.HeaderGroupID,
+    });
+    setSelectedDocument({
+      DocumentID: header.DocumentID,
+      DocumentName: header.DocumentName,
+      IsGST: header.IsGST,
+      IsVAT: header.IsVAT,
+      TaxMasterID: header.TaxMasterID,
+    } as DocumentStartWith);
+    setVoucherNo(header.VoucherNo ?? "");
+    setVoucherDate((header.Date ?? "").slice(0, 10));
+    setSelectedCurrency({
+      CurrencyID: header.CurrencyID,
+      Currency: header.Currency,
+      CurrencyCode: header.Currency,
+      FaClass: null,
+      FaChar: null,
+    });
+    setExchangeRate(String(header.ExchRate ?? ""));
+    setSettled(!!header.Settled);
+    setAdvance(!!header.Advance);
+    setEmployeeLoan(!!header.EmpLoan);
+    setEmployeeAdvance(!!header.EmpAdvance);
+    setRemarks(header.Remarks ?? "");
+    setTdsHead(
+      header.TDSHeadID
+        ? { HeadID: header.TDSHeadID, HeadName: header.TDSHeadName }
+        : null
+    );
+
+    // Payment Details — one grid row per returned detail line
+    const detailRows: PaymentLineItem[] = voucherRows.map((v, idx) => ({
+      ...makeRow(idx + 1),
+      debitHead: v.DetailHeadName ?? "",
+      debitHeadId: v.DetailHeadID ?? null,
+      amount: String(v.Amount ?? 0),
+      ledgerBalanceLoading: !!v.DetailHeadID,
+      narration: v.DetailNarration ?? "",
+      gstin: v.GSTIN ?? "",
+      party: v.PartyName ?? "",
+      sacCode: v.SACCode ?? "",
+      invoiceNo: v.RefNo ?? "",
+      invoiceDate: (v.RefDate ?? "").slice(0, 10),
+      payOrRecTId: v.PayOrRecTID,
+    }));
+    setRows(detailRows);
+
+    // Ledger balance per detail row (best effort)
+    detailRows.forEach((r) => {
+      if (!r.debitHeadId) return;
+      dispatch(fetchAccountBalance({ headId: r.debitHeadId }))
+        .unwrap()
+        .then((balance) =>
+          setRows((prev) =>
+            prev.map((x) =>
+              x.id === r.id ? { ...x, ledgerBalance: balance, ledgerBalanceLoading: false } : x
+            )
+          )
+        )
+        .catch(() =>
+          setRows((prev) =>
+            prev.map((x) => (x.id === r.id ? { ...x, ledgerBalanceLoading: false } : x))
+          )
+        );
+    });
+
+    // Credit Head balance
+    dispatch(fetchAccountBalance({ headId: header.HeaderHeadID }));
+
+    // Domestic Bank Charge rows from the fund-credit API
+    const chargeRows: BankChargeRow[] = fundCreditRows.map((f, idx) => ({
+      ...makeBankRow(idx + 1),
+      credit: f.AccHeadName ?? "",
+      creditId: f.AccHeadID ?? null,
+      currency: f.Currency ?? "",
+      currencyId: f.CurrencyID ?? null,
+      amount: String(f.Amount ?? 0),
+      exRate: String(f.ExRate ?? 0),
+      baseAmt: String(f.BaseAmount ?? 0),
+      gst: !!f.TaxEnabled,
+      sgst: String(f.SGSTAmount ?? 0),
+      cgst: String(f.CGSTAmount ?? 0),
+      netAmt: String(f.NetAmount ?? 0),
+      fundCreditId: f.PaymentReceiptFundCreditID,
+    }));
+    const nextBankRows = chargeRows.length ? chargeRows : [makeBankRow(1)];
+
+    // Bank details (payment type / bank / cheque / NEFT / branch) live on the
+    // first Bank Charge row. The API returns no payment-type name
+    // (BankReceiptTypeID is 0), so the type is derived from which reference
+    // field is filled in.
+    if (header.BankID) {
+      const typeKey = header.ChequeNo
+        ? "CHEQUE"
+        : header.NeftRefNo
+        ? "NEFT"
+        : header.Branch
+        ? "Cash Deposit"
+        : "";
+      const typeLabel = BANK_PAYMENT_TYPES.find((t) => t.key === typeKey)?.label ?? "";
+      nextBankRows[0] = {
+        ...nextBankRows[0],
+        bankPaymentType: typeLabel,
+        bankPaymentTypeId: null,
+        bankName: header.BankName ?? "",
+        bankId: header.BankID,
+        chequeDate: (header.ChequeDate ?? "").slice(0, 10),
+        chequeNo: header.ChequeNo ?? "",
+        neftNo: header.NeftRefNo ?? "",
+        branch: header.Branch ?? "",
+      };
+    }
+    setBankRows(nextBankRows);
+  };
+
+  useEffect(() => {
+    if (!editId || prefillFetchedRef.current) return;
+    prefillFetchedRef.current = true;
+    setPrefillLoading(true);
+
+    Promise.all([
+      dispatch(fetchSelectedVoucher({ payOrRecId: editId })).unwrap(),
+      dispatch(fetchSelectedVoucherFundCredit({ payOrRecId: editId })).unwrap(),
+    ])
+      .then(([voucherRows, fundCreditRows]) => applyPrefill(voucherRows, fundCreditRows))
+      .catch((err: unknown) => {
+        toast.error(typeof err === "string" ? err : "Failed to load voucher.");
+      })
+      .finally(() => setPrefillLoading(false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editId, dispatch]);
 
   const handleCurrencyOpen = (nextOpen: boolean): boolean | void => {
     if (!nextOpen) return; // closing — always allow
@@ -1848,6 +1962,10 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         UTGSTAmt: 0,
         VATAmt: "0.00",
         VATPer: 0,
+        ...(r.payOrRecTId != null && {
+          PayOrRecTID: r.payOrRecTId,
+          PayOrRecMID: editId,
+        }),
       }));
 
     // Domestic Bank Charge rows -> lstFundCredit. Only rows with a Credit
@@ -1869,6 +1987,7 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         SGSTAmount: Number(r.sgst) || 0,
         TaxEnabled: r.gst,
         TotalTaxAmount: round2((Number(r.sgst) || 0) + (Number(r.cgst) || 0)),
+        ...(r.fundCreditId != null && { PaymentReceiptFundCreditID: r.fundCreditId }),
       }));
 
     // Sum of the Domestic Bank Charge rows' Net Amount — the bank-charge
@@ -1948,6 +2067,45 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
     };
   };
 
+  // UpdateChanges payload = the SaveChanges payload + voucher identity + the flat
+  // columns originally returned by GetSelectedVoucher. Amount-type columns that
+  // depend on the form are recomputed from the current rows so edits to the
+  // amounts are never overridden by stale values from the loaded voucher.
+  const buildUpdateChangesPayload = (): UpdateChangesPayload => {
+    const base = buildSaveChangesPayload();
+    const firstLine = base.LstVoucherDetails[0];
+    const header = editHeader;
+
+    return {
+      ...(header ?? {}),
+      ...base,
+      PayOrRecID: editId as number,
+      PayOrRecMID: header?.PayOrRecMID ?? (editId as number),
+      PayOrRecTID: header?.PayOrRecTID ?? (editId as number),
+      VoucherNo: voucherNo,
+      FinYearID: header?.FinYearID ?? 2,
+      Amount: firstLine?.Amount ?? 0,
+      NetAmt: Number(firstLine?.NetAmt) || 0,
+      DetailHeadID: firstLine?.HeadID ?? 0,
+      DetailHeadName: firstLine?.HeadName ?? "",
+      DrAmount: base.BaseCurrencyAmt,
+      CrAmount: base.BaseCurrencyAmt,
+      TDSApplicableOn: totalAmount,
+      OldChequeNo: header?.ChequeNo ?? null,
+      CashDenomination: {
+        NoOf1: 0,
+        NoOf2: 0,
+        NoOf5: 0,
+        NoOf10: 0,
+        NoOf20: 0,
+        NoOf50: 0,
+        NoOf100: 0,
+        NoOf500: 0,
+        NoOf1000: 0,
+      },
+    };
+  };
+
   const handleSubmit = async () => {
     const validationError = validateMandatoryFields();
     if (validationError) {
@@ -1955,9 +2113,29 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
       return;
     }
 
-    const payload = buildSaveChangesPayload();
-
     try {
+      // Edit mode: update the existing voucher instead of creating a new one.
+      if (editId) {
+        const updated = await dispatch(
+          updateChanges({ payload: buildUpdateChangesPayload() })
+        ).unwrap();
+        toast.success(
+          updated.MessageId
+            ? `Voucher updated successfully (${updated.MessageId}).`
+            : "Voucher updated successfully.",
+          {
+            style: {
+              background: "#097969",
+              color: "white",
+              border: "1px solid #d97706",
+            },
+          }
+        );
+        onBack?.();
+        return;
+      }
+
+      const payload = buildSaveChangesPayload();
       const result = await dispatch(saveChanges({ payload })).unwrap();
       toast.success(
         result.Info ? `Voucher saved successfully (${result.Info}).` : "Voucher saved successfully.", {
@@ -1980,55 +2158,30 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
   };
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <CreditCard size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Payment Voucher
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Accounts · Outgoing Payments
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Receipt size={13} />
-          Payment Details
-        </button>
-      </div>
+      <PageHeader
+        title={editId ? "Edit Payment Voucher" : "Payment Voucher"}
+        subtitle="Accounts · Outgoing Payments"
+        icon={<CreditCard size={15} className="text-white" />}
+        createButtonLabel="Payment Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form Body ─────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-5 p-5 flex-1">
 
         {/* ── Voucher Details Card ─────────────────────────────────────────────── */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: BRAND_LIGHT }}
-            >
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               Voucher Details
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1 : Voucher Type | Credit Head | Balance | Document | Voucher No. */}
@@ -2165,21 +2318,11 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
                   placeholder="Enter Remarks, If Any"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = BRAND;
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "#d1dff0";
-                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-                  }}
+                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
                 />
                 <StickyNote
                   size={14}
-                  className="absolute left-3 top-3.5 pointer-events-none"
-                  style={{ color: "#93b8d8" }}
+                  className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500"
                 />
               </div>
             </div>
@@ -2212,10 +2355,10 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
         {/* ── Domestic Bank Charge Section ───────────────────────────────────────── */}
         <div className="flex items-center gap-3">
-          <div className="flex-1 h-1.5 rounded-full" style={{ background: BRAND }} />
+          <div className="flex-1 h-1.5 rounded-full bg-[#004687] dark:bg-[#0b2a4a]" />
         </div>
         <div className="flex items-center gap-2.5 -mt-3 mb-4">
-          <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+          <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
             Domestic Bank Charge
           </span>
         </div>
@@ -2266,29 +2409,17 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
         {/* Bank Details: visible only when a Credit Head is selected */}
         {creditHead && (
-          <div
-            className="bg-white rounded-2xl shadow-sm border p-5"
-            style={{ borderColor: BRAND_MID }}
-          >
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2.5">
-                <div
-                  className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: BRAND_LIGHT }}
-                >
-                  <Landmark size={14} strokeWidth={2.2} style={{ color: BRAND }} />
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+                  <Landmark size={14} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
                 </div>
-                <span
-                  className="text-sm font-bold tracking-widest uppercase"
-                  style={{ color: BRAND }}
-                >
+                <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
                   Bank Details
                 </span>
                 {bankRows[0]?.bankName && (
-                  <span
-                    className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                    style={{ background: BRAND_LIGHT, color: BRAND }}
-                  >
+                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#e8f0f9] text-[#004687] dark:bg-blue-900/30 dark:text-blue-400">
                     <ShieldCheck size={11} />
                     {bankRows[0].bankPaymentType} · {bankRows[0].bankName}
                   </span>
@@ -2297,8 +2428,7 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
               <button
                 type="button"
                 onClick={() => handleOpenBankDetailsModal(bankRows[0]?.id ?? 1)}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow transition-all hover:opacity-90 cursor-pointer"
-                style={{ background: BRAND }}
+                className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow transition-all hover:opacity-90 cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
               >
                 <Plus size={13} />
                 Add
@@ -2321,10 +2451,7 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
 
         {/* ── Footer Card : TDS + Totals ────────────────────────────────────────── */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* TDS Fields */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
@@ -2377,15 +2504,15 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
 
             {/* Totals */}
             <div className="flex flex-col justify-end space-y-3">
-              <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
+              <div className="border-t border-[#ccdff2] dark:border-slate-800 pt-3" />
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Total Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {totalAmount.toLocaleString("en-IN", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
@@ -2394,21 +2521,21 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
               </div>
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Tax Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">0.00</span>
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">0.00</span>
               </div>
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Net Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {netAmount.toLocaleString("en-IN", {
                     minimumFractionDigits: 2,
                     maximumFractionDigits: 2,
@@ -2423,8 +2550,7 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
         <div className="flex justify-end gap-3 pb-8">
           <button
             type="button"
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: "#f59e0b", color: "#f59e0b", background: "white" }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
           >
             <RefreshCw size={15} />
             Clear
@@ -2432,12 +2558,19 @@ const PaymentVoucher: React.FC<{ onBack?: () => void }> = ({ onBack }) => {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={saveChangesLoading}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: BRAND }}
+            disabled={saveChangesLoading || updateChangesLoading || prefillLoading}
+            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:opacity-50 cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
-            <Save size={15} />
-            {saveChangesLoading ? "Saving..." : "Submit"}
+            {saveChangesLoading || updateChangesLoading ? (
+              <RefreshCw size={15} className="animate-spin" />
+            ) : (
+              <Save size={15} />
+            )}
+            {saveChangesLoading || updateChangesLoading
+              ? "Saving…"
+              : editId
+              ? "Update"
+              : "Submit"}
           </button>
         </div>
 

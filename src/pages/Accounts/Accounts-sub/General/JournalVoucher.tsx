@@ -1,15 +1,28 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { BookOpen, CalendarDays, Search, X, CheckCircle2 } from "lucide-react";
+import { BookOpen, CalendarDays, Search, X, CheckCircle2, Trash2, Loader2 } from "lucide-react";
 import { type Column } from "react-data-grid";
 
-import { fetchVoucherDetails, type VoucherDetail } from "../../../../store/features/Accounts/accounts/journalVoucherSlice";
+import {
+  fetchVoucherDetails,
+  deleteJournalVoucher,
+  clearDeleteStatus,
+  type VoucherDetail,
+} from "../../../../store/features/Accounts/accounts/journalVoucherSlice";
 
 import { PageHeader } from "../../../../common/PageHeader";
 import { DataTable, FilterHeader, ActionsCell, StatusBadge } from "../../../../common/DataTable";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -66,11 +79,13 @@ export default function JournalVoucher() {
   const fyStart = "2024-04-01";
 
   const [showCreate, setShowCreate] = useState(false);
+  const [editVoucherId, setEditVoucherId] = useState<number | null>(null);
   const [fromDate, setFromDate] = useState(fyStart);
   const [toDate, setToDate] = useState(today);
   const [statusFilter, setStatusFilter] = useState("all");
+  const [deleteTarget, setDeleteTarget] = useState<JournalVoucherRow | null>(null);
 
-  const { voucherDetails, voucherDetailsLoading } = useSelector(
+  const { voucherDetails, voucherDetailsLoading, deleteLoading, deleteError } = useSelector(
     (state: RootState) => state.journalVoucher
   );
 
@@ -94,11 +109,39 @@ export default function JournalVoucher() {
   };
 
   const handleEdit = (row: JournalVoucherRow) => {
-    console.log("Edit", row);
+    setEditVoucherId(row.id);
+    setShowCreate(true);
   };
 
+  // Back from create/edit: close the form and refresh the list so changes show up.
+  const handleBack = () => {
+    setShowCreate(false);
+    setEditVoucherId(null);
+    loadVoucherDetails();
+  };
+
+  // Row delete icon: just open the confirmation dialog.
   const handleDelete = (row: JournalVoucherRow) => {
-    console.log("Delete", row);
+    dispatch(clearDeleteStatus());
+    setDeleteTarget(row);
+  };
+
+  const closeDeleteDialog = () => {
+    if (deleteLoading) return; // don't allow dismissing mid-request
+    setDeleteTarget(null);
+    dispatch(clearDeleteStatus());
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      await dispatch(deleteJournalVoucher({ voucherId: deleteTarget.id })).unwrap();
+      setDeleteTarget(null);
+      // Re-sync with the server (pagination/counts); the slice already removed the row locally.
+      loadVoucherDetails();
+    } catch {
+      // Error message is stored in `deleteError` and shown inside the dialog.
+    }
   };
 
   // Map API data to table rows, then apply the status filter client-side.
@@ -114,6 +157,7 @@ export default function JournalVoucher() {
         key: "voucherNo",
         name: "Voucher No",
         width: 120,
+        frozen: true,
         resizable: true,
         renderHeaderCell: (props) => (
           <FilterHeader
@@ -124,7 +168,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs font-semibold text-[#004687]">
+          <span className="text-xs font-semibold text-[#004687] dark:text-sky-400">
             {row.voucherNo}
           </span>
         ),
@@ -143,7 +187,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.date}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.date}</span>
         ),
       },
       {
@@ -160,7 +204,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs font-medium text-slate-700 tabular-nums">
+          <span className="text-xs font-medium text-slate-700 dark:text-slate-200 tabular-nums">
             {row.amount > 0 ? row.amount.toFixed(2) : ""}
           </span>
         ),
@@ -179,7 +223,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.narration}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.narration}</span>
         ),
       },
       {
@@ -211,7 +255,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.approvedBy}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.approvedBy}</span>
         ),
       },
       {
@@ -228,7 +272,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.createdOn}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.createdOn}</span>
         ),
       },
       {
@@ -245,7 +289,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.createdBy}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.createdBy}</span>
         ),
       },
       {
@@ -262,7 +306,7 @@ export default function JournalVoucher() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.approvedDate}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.approvedDate}</span>
         ),
       },
       {
@@ -272,7 +316,7 @@ export default function JournalVoucher() {
         resizable: false,
         renderHeaderCell: () => (
           <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
               Actions
             </div>
           </div>
@@ -290,11 +334,17 @@ export default function JournalVoucher() {
   );
 
   if (showCreate) {
-    return <JournalEntry onBack={() => setShowCreate(false)} />;
+    return (
+      <JournalEntry
+        key={editVoucherId ?? "new"}
+        voucherId={editVoucherId}
+        onBack={handleBack}
+      />
+    );
   }
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-[#0d1117]">
       {/* Header */}
       <PageHeader
         title="Journal Entry"
@@ -302,39 +352,42 @@ export default function JournalVoucher() {
         icon={<BookOpen size={16} className="text-white" />}
         createButtonLabel="Create Journal Voucher"
         showCreateButton
-        onCreateClick={() => setShowCreate(true)}
+        onCreateClick={() => {
+          setEditVoucherId(null);
+          setShowCreate(true);
+        }}
       />
 
       {/* Body */}
       <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
 
         {/* ── Filters Card ── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4">
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm px-5 py-4">
           <div className="flex items-end gap-3 flex-wrap">
 
             {/* From Date */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
                 <CalendarDays size={10} /> From Date
               </label>
               <Input
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="h-8 text-sm border-slate-200 rounded-lg w-44"
+                className="h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
               />
             </div>
 
             {/* To Date */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
                 <CalendarDays size={10} /> To Date
               </label>
               <Input
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="h-8 text-sm border-slate-200 rounded-lg w-44"
+                className="h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
               />
             </div>
 
@@ -343,7 +396,7 @@ export default function JournalVoucher() {
               <Button
                 onClick={handleSearch}
                 disabled={voucherDetailsLoading}
-                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none cursor-pointer"
+                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none cursor-pointer"
               >
                 <Search size={12} />
                 {voucherDetailsLoading ? "Searching…" : "Search"}
@@ -355,17 +408,17 @@ export default function JournalVoucher() {
 
             {/* Status Filter */}
             <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
                 <CheckCircle2 size={10} /> Status
               </label>
               <div className="relative">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className="h-8 text-sm border-slate-200 rounded-lg w-44">
+                  <SelectTrigger className="h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700">
                     <SelectValue placeholder="All" />
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
                     {STATUS_OPTIONS.map((opt) => (
-                      <SelectItem key={opt.value} value={opt.value}>
+                      <SelectItem key={opt.value} value={opt.value} className="dark:text-slate-200 dark:focus:bg-slate-800">
                         {opt.label}
                       </SelectItem>
                     ))}
@@ -374,7 +427,7 @@ export default function JournalVoucher() {
                 {statusFilter && statusFilter !== "all" && (
                   <button
                     onClick={() => setStatusFilter("all")}
-                    className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300"
                   >
                     <X size={12} />
                   </button>
@@ -386,15 +439,73 @@ export default function JournalVoucher() {
         </div>
 
         {/* ── Table ── */}
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="id"
-          loading={voucherDetailsLoading}
-          loadingLabel="Fetching journal vouchers…"
-        />
+        <div className="space-y-3">
+          {/* ── Results summary ── */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Journal Vouchers
+            </p>
+            <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+              {rows.length} {rows.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="id"
+            loading={voucherDetailsLoading}
+            loadingLabel="Fetching journal vouchers…"
+          />
+        </div>
 
       </div>
+
+      {/* ── Delete Confirmation Dialog ── */}
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => { if (!open) closeDeleteDialog(); }}>
+        <DialogContent className="sm:max-w-md dark:bg-slate-900 dark:border-slate-700">
+          <DialogHeader>
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-red-100 dark:bg-red-500/15">
+                <Trash2 size={16} className="text-red-600 dark:text-red-400" />
+              </div>
+              <DialogTitle className="dark:text-slate-100">Delete Journal Voucher</DialogTitle>
+            </div>
+            <DialogDescription className="pt-2 dark:text-slate-400">
+              Are you sure you want to delete voucher{" "}
+              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                {deleteTarget?.voucherNo}
+              </span>
+              ? This action cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+
+          {deleteError && (
+            <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+              {deleteError}
+            </p>
+          )}
+
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              variant="outline"
+              onClick={closeDeleteDialog}
+              disabled={deleteLoading}
+              className="h-8 px-4 text-xs rounded-lg cursor-pointer dark:border-slate-700 dark:text-slate-200"
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={confirmDelete}
+              disabled={deleteLoading}
+              className="h-8 px-4 text-xs font-semibold rounded-lg gap-1.5 bg-red-600 hover:bg-red-700 text-white shadow-none cursor-pointer"
+            >
+              {deleteLoading ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+              {deleteLoading ? "Deleting…" : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

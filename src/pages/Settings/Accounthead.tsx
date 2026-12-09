@@ -167,13 +167,16 @@ export function AccountHead() {
                   row={row}
                   onView={() => {}}
                   onEdit={() => handleEdit(row.AccHeadId)}
-                  onDelete={() => handleDelete(row)}
+                  onDelete={() => {
+                    if (checkingDeletable) return;
+                    void handleDelete(row);
+                  }}
                 />
               ),
             }
           : col
       ),
-    []
+    [checkingDeletable]
   );
 
   if (view === "create") {

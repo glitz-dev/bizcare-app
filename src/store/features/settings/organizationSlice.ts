@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { RootState } from "@/store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -163,6 +163,97 @@ export interface CreateNewCompanyPayload {
     Website: string;
 }
 
+// GET /Company/GetCompany?CompanyID=...
+// Returns a plain array (no envelope) with one company
+export interface CompanyBankDetail {
+    ID: number;
+    CompanyID: number;
+    Company: string | null;
+    BankID: number;
+    Bank: string | null;
+    Default: boolean;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    AccountNo: string | null;
+    BankName: string;
+}
+
+export interface CompanyDetails {
+    CompanyID: number;
+    Code: string;
+    CompanyName: string;
+    Address1: string;
+    Address2: string;
+    Address3: string;
+    PrintAddress: string;
+    Phone1: string;
+    Phone2: string;
+    Phone3: string;
+    Email1: string;
+    Email2: string;
+    Email3: string | null;
+    Tin: string | null;
+    Cst: string | null;
+    GstNo: string;
+    RegNo: string;
+    Fax: string;
+    Website: string;
+    LogoPath: string;
+    Slogan: string;
+    ContactPerson: string | null;
+    Description: string | null;
+    GSP_AppId: string | null;
+    GSP_AppSecret: string | null;
+    EInv_UName: string | null;
+    EInv_UPwd: string | null;
+    CountryID: number;
+    CountryM: unknown | null;
+    CurrencyID: number;
+    CurrencyM: unknown | null;
+    TimeZoneID: number;
+    TimeZoneM: unknown | null;
+    StateID: number;
+    StateM: unknown | null;
+    CityID: number | null;
+    CityM: unknown | null;
+    BankID: number;
+    AccBankM: unknown | null;
+    BankAccountNo: string;
+    Active: boolean;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    CmpGUID: string;
+    LstCompanyBanks: CompanyBankDetail[];
+    FinYearName: string | null;
+    FromDate: string;
+    ToDate: string;
+    TaxPayerTypeID: number;
+    TaxPayerTypeM: unknown | null;
+    BankName: string;
+    Currency: string;
+    TaxPayerType: string;
+    TimeZoneDesc: string;
+    CountryName: string;
+    StateName: string;
+    CityName: string | null;
+}
+
+export interface FetchCompanyParams {
+    companyId: number;             // CompanyID query param
+}
+
+// POST /Company/UpdateCompany
+// Payload is the full company object as returned by GetCompany, with edits applied.
+// Returns a plain number (1 on success)
+export type UpdateCompanyPayload = CompanyDetails;
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface OrganizationState {
@@ -201,6 +292,14 @@ export interface OrganizationState {
     loginDetailsList: LoginDetailsItem[];
     loginDetailsLoading: boolean;
     loginDetailsError: string | null;
+
+    companyDetails: CompanyDetails | null;
+    companyDetailsLoading: boolean;
+    companyDetailsError: string | null;
+
+    updateCompanyResult: number | null;
+    updateCompanyLoading: boolean;
+    updateCompanyError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -241,6 +340,14 @@ const initialState: OrganizationState = {
     loginDetailsList: [],
     loginDetailsLoading: false,
     loginDetailsError: null,
+
+    companyDetails: null,
+    companyDetailsLoading: false,
+    companyDetailsError: null,
+
+    updateCompanyResult: null,
+    updateCompanyLoading: false,
+    updateCompanyError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -609,6 +716,76 @@ export const fetchGetLoginDetails = createAsyncThunk<
     }
 );
 
+// 10. GetCompany — plain array response (one company)
+export const fetchGetCompany = createAsyncThunk<
+    CompanyDetails,
+    FetchCompanyParams,
+    { state: RootState; rejectValue: string }
+>(
+    "organization/fetchGetCompany",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Company/GetCompany?CompanyID=${params.companyId}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": "1",
+                    "x-finyear-id": "2",
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const data: CompanyDetails[] = await response.json();
+            if (!data?.length) return rejectWithValue("Company not found.");
+            return data[0];
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 11. UpdateCompany — plain number response (1 on success)
+export const updateCompany = createAsyncThunk<
+    number,
+    UpdateCompanyPayload,
+    { state: RootState; rejectValue: string }
+>(
+    "organization/updateCompany",
+    async (payload, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Company/UpdateCompany`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": "1",
+                    "x-finyear-id": "2",
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const data: number = await response.json();
+            return data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const organizationSlice = createSlice({
     name: "organization",
     initialState,
@@ -648,6 +825,14 @@ const organizationSlice = createSlice({
         clearGetLoginDetails(state) {
             state.loginDetailsList = [];
             state.loginDetailsError = null;
+        },
+        clearGetCompany(state) {
+            state.companyDetails = null;
+            state.companyDetailsError = null;
+        },
+        clearUpdateCompany(state) {
+            state.updateCompanyResult = null;
+            state.updateCompanyError = null;
         },
         resetOrganization() {
             return initialState;
@@ -779,6 +964,34 @@ const organizationSlice = createSlice({
             .addCase(fetchGetLoginDetails.rejected, (state, action) => {
                 state.loginDetailsLoading = false;
                 state.loginDetailsError = action.payload ?? "Unknown error";
+            })
+
+            // GetCompany
+            .addCase(fetchGetCompany.pending, (state) => {
+                state.companyDetailsLoading = true;
+                state.companyDetailsError = null;
+            })
+            .addCase(fetchGetCompany.fulfilled, (state, action) => {
+                state.companyDetailsLoading = false;
+                state.companyDetails = action.payload;
+            })
+            .addCase(fetchGetCompany.rejected, (state, action) => {
+                state.companyDetailsLoading = false;
+                state.companyDetailsError = action.payload ?? "Unknown error";
+            })
+
+            // UpdateCompany
+            .addCase(updateCompany.pending, (state) => {
+                state.updateCompanyLoading = true;
+                state.updateCompanyError = null;
+            })
+            .addCase(updateCompany.fulfilled, (state, action) => {
+                state.updateCompanyLoading = false;
+                state.updateCompanyResult = action.payload;
+            })
+            .addCase(updateCompany.rejected, (state, action) => {
+                state.updateCompanyLoading = false;
+                state.updateCompanyError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -795,6 +1008,8 @@ export const {
     clearCheckDuplication,
     clearCreateNewCompany,
     clearGetLoginDetails,
+    clearGetCompany,
+    clearUpdateCompany,
     resetOrganization,
 } = organizationSlice.actions;
 

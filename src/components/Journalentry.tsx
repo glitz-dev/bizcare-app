@@ -15,15 +15,17 @@ import {
   setSelectedDocument,
   saveJournalVoucher,
   clearSaveStatus,
+  fetchSelectedVoucher,
+  clearSelectedVoucher,
   type AccJournalTItem,
   type SaveJournalVoucherPayload,
+  type SelectedVoucher,
 } from "../store/features/Accounts/accounts/journalVoucherSlice";
 import { toast } from "sonner";
 import {
   FileText,
   Hash,
   Calendar,
-  ArrowLeft,
   Plus,
   Trash2,
   BookOpen,
@@ -52,11 +54,18 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+// ─── Shared classes ────────────────────────────────────────────────────────────
+const cellInputCls =
+  "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+
+const popoverCls = "p-0 dark:bg-slate-900 dark:border-slate-700";
+
+const shimmerBoxCls =
+  "relative h-[42px] rounded-xl border border-gray-200 bg-gray-100 overflow-hidden dark:border-slate-700 dark:bg-slate-800";
+const shimmerBarCls =
+  "absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent dark:via-white/10";
 
 // ─── Types (UI-only placeholder shape) ──────────────────────────────────────────
 type JournalLineItem = {
@@ -106,10 +115,22 @@ const initialRows: JournalLineItem[] = [
 ];
 
 // ─── Sub-components ─────────────────────────────────────────────────────────────
+// Adds the saved value to a combobox's options when the fetched list doesn't contain it
+// (used in edit mode so the voucher's own values always display).
+function withFallback(
+  opts: { label: string; value: string }[],
+  value: string,
+  label?: string | null
+) {
+  return value && label && !opts.some((o) => o.value === value)
+    ? [...opts, { label, value }]
+    : opts;
+}
+
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5" style={{ color: BRAND }}>
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -135,8 +156,8 @@ function InputField({
 }) {
   if (loading) {
     return (
-      <div className="relative h-[42px] rounded-xl border border-gray-200 bg-gray-100 overflow-hidden">
-        <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+      <div className={shimmerBoxCls}>
+        <div className={shimmerBarCls} />
       </div>
     );
   }
@@ -151,24 +172,18 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
-          readOnly ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none" : "bg-white text-gray-700"
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
+          readOnly
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={!readOnly ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" } : undefined}
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}>
+      <span
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
+      >
         {icon}
       </span>
     </div>
@@ -207,8 +222,8 @@ function SearchableCombobox({
 
   if (loading) {
     return (
-      <div className="relative h-[42px] rounded-xl border border-gray-200 bg-gray-100 overflow-hidden">
-        <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+      <div className={shimmerBoxCls}>
+        <div className={shimmerBarCls} />
       </div>
     );
   }
@@ -220,21 +235,21 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          className={cn(
+            "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium cursor-pointer",
+            open
+              ? "border-[#004687] shadow-[0_0_0_2px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_2px_rgba(14,165,233,0.2)]"
+              : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+            value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+          )}
         >
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
             {icon}
           </span>
           <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
           {value ? (
             <span
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
               onClick={(e) => { e.stopPropagation(); onChange(""); setOpen(false); }}
             >
               ×
@@ -242,29 +257,27 @@ function SearchableCombobox({
           ) : (
             <ChevronsUpDown
               size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
             />
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" style={{ zIndex: 50 }} align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+      <PopoverContent className={cn(popoverCls, "w-[var(--radix-popover-trigger-width)]")} style={{ zIndex: 50 }} align="start">
+        <Command className="dark:bg-slate-900">
+          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500" />
           <CommandList>
-            <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+            <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem
                   key={opt.value}
                   value={opt.label}
                   onSelect={() => { onChange(opt.value); setOpen(false); }}
-                  className="flex items-center gap-2 text-sm cursor-pointer"
+                  className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                 >
                   <Check
                     size={13}
-                    className={cn("shrink-0 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
-                    style={{ color: BRAND }}
+                    className={cn("shrink-0 transition-opacity text-[#004687] dark:text-blue-400", value === opt.value ? "opacity-100" : "opacity-0")}
                   />
                   {opt.label}
                 </CommandItem>
@@ -316,60 +329,56 @@ function JournalItemsTable({
       value={row[field]}
       onChange={(e) => onUpdate(row.id, field, e.target.value)}
       placeholder={placeholder}
-      className={cn(
-        "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white",
-        align === "right" && "text-right"
-      )}
-      style={{ borderColor: "#d1dff0" }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+      className={cn(cellInputCls, align === "right" && "text-right")}
     />
   );
 
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
-      <div className="px-6 py-3.5 flex items-center gap-2.5" style={{ background: BRAND }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
+      <div className="px-6 py-3.5 flex items-center gap-2.5 bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
           <BookOpen size={14} strokeWidth={2.2} color="white" />
         </div>
         <span className="text-sm font-bold text-white tracking-wide">Voucher Entries</span>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide w-12" style={{ color: BRAND }}>Sl.No.</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[200px]" style={{ color: BRAND }}>Account Head</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Current Balance</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Debit Amount</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Credit Amount</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[160px]" style={{ color: BRAND }}>GST %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>SGST %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>SGST Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>CGST %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>CGST Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>IGST %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>IGST Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>UTGST %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>UTGST Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>CESS %</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>CESS Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Tax Amt</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide min-w-[110px]" style={{ color: BRAND }}>Net Amount</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[180px]" style={{ color: BRAND }}>Narration</th>
-              <th className="px-3 py-2.5 text-center font-bold tracking-wide w-14" style={{ color: BRAND }}>Options</th>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide w-12 text-[#004687] dark:text-blue-400">Sl.No.</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[200px] text-[#004687] dark:text-blue-400">Account Head</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">Current Balance</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">Debit Amount</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">Credit Amount</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[160px] text-[#004687] dark:text-blue-400">GST %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">SGST %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">SGST Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">CGST %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">CGST Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">IGST %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">IGST Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">UTGST %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">UTGST Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">CESS %</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">CESS Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-400">Tax Amt</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide min-w-[110px] text-[#004687] dark:text-blue-400">Net Amount</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[180px] text-[#004687] dark:text-blue-400">Narration</th>
+              <th className="px-3 py-2.5 text-center font-bold tracking-wide w-14 text-[#004687] dark:text-blue-400">Options</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{ borderColor: BRAND_MID, background: idx % 2 === 1 ? "#f5f9fd" : "white" }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
                 <td className="px-2 py-2 min-w-[200px]">
                   <SearchableCombobox
@@ -386,11 +395,11 @@ function JournalItemsTable({
                 </td>
                 <td className="px-2 py-2 min-w-[110px] text-right pr-4">
                   {loadingBalanceRowId === row.id ? (
-                    <div className="relative h-5 rounded-md border border-gray-200 bg-gray-100 overflow-hidden w-full">
-                      <div className="absolute inset-0 -translate-x-full animate-[shimmer_1.4s_infinite] bg-gradient-to-r from-transparent via-white/60 to-transparent" />
+                    <div className="relative h-5 rounded-md border border-gray-200 bg-gray-100 overflow-hidden w-full dark:border-slate-700 dark:bg-slate-800">
+                      <div className={shimmerBarCls} />
                     </div>
                   ) : (
-                    <span className="text-slate-400 font-medium text-xs">
+                    <span className="text-slate-400 dark:text-slate-500 font-medium text-xs">
                       {row.currentBalance || "—"}
                     </span>
                   )}
@@ -422,7 +431,7 @@ function JournalItemsTable({
                 <td className="px-2 py-2 min-w-[90px]">{cellInput(row, "cessAmount", "CESS Amt", "right")}</td>
                 <td className="px-2 py-2 min-w-[90px]">{cellInput(row, "taxAmount", "Tax Amt", "right")}</td>
                 <td className="px-2 py-2 min-w-[110px] text-right pr-4">
-                  <span className="text-slate-700 font-semibold text-xs tabular-nums">
+                  <span className="text-slate-700 dark:text-slate-200 font-semibold text-xs tabular-nums">
                     {row.netAmount || "0"}
                   </span>
                 </td>
@@ -430,7 +439,7 @@ function JournalItemsTable({
                 <td className="px-2 py-2 text-center">
                   <button
                     onClick={() => onRemove(row.id)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center mx-auto transition-colors hover:bg-red-50"
+                    className="w-6 h-6 rounded-md flex items-center justify-center mx-auto transition-colors hover:bg-red-50 dark:hover:bg-red-900/20"
                   >
                     <Trash2 size={12} className="text-red-400 hover:text-red-600 transition-colors" />
                   </button>
@@ -441,11 +450,10 @@ function JournalItemsTable({
         </table>
       </div>
 
-      <div className="px-5 py-3.5 border-t flex items-center" style={{ borderColor: BRAND_MID }}>
+      <div className="px-5 py-3.5 border-t flex items-center border-[#ccdff2] bg-white dark:bg-slate-900 dark:border-slate-800">
         <button
           onClick={onAdd}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95"
-          style={{ background: BRAND_LIGHT, color: BRAND }}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95 cursor-pointer bg-[#e8f0f9] text-[#004687] dark:bg-blue-900/30 dark:text-blue-400 dark:hover:bg-blue-900/50"
         >
           <Plus size={13} strokeWidth={2.5} />
           Add Row
@@ -458,10 +466,13 @@ function JournalItemsTable({
 // ─── Main Component ─────────────────────────────────────────────────────────────
 interface JournalEntryProps {
   onBack?: () => void;
+  /** When provided, the form loads this voucher and saves as an update. */
+  voucherId?: number | null;
 }
 
-const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
+const JournalEntry: React.FC<JournalEntryProps> = ({ onBack, voucherId }) => {
   const dispatch = useDispatch<AppDispatch>();
+  const isEdit = voucherId != null;
 
   // ── Redux selectors ───────────────────────────────────────────────────────────
   const {
@@ -479,12 +490,16 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
     taxRates,
     taxRatesLoading,
     saveLoading,
+    selectedVoucherLoading,
   } = useSelector((s: RootState) => s.journalVoucher);
 
   // ── Header fields ─────────────────────────────────────────────────────────────
   const [document_, setDocument_] = useState("");
   const [voucherNo, setVoucherNo] = useState("");
-  const [voucherDate, setVoucherDate] = useState("2026-06-21");
+  const [voucherDate, setVoucherDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
   const [currency, setCurrency] = useState("");
   const [invoiceTaxType, setInvoiceTaxType] = useState("");
   const [exchangeRate, setExchangeRate] = useState("1");
@@ -499,22 +514,30 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
 
   // ── Prefill Document field from API response ───────────────────────────────────
   useEffect(() => {
-    if (selectedDocument) {
+    if (!isEdit && selectedDocument) {
       setDocument_(String(selectedDocument.DocumentID));
       const suffix = selectedDocument.Suffix ? `-${selectedDocument.Suffix}` : "";
       setVoucherNo(`${selectedDocument.Prefix}-${selectedDocument.StartingNo}${suffix}`);
     }
-  }, [selectedDocument]);
+  }, [selectedDocument, isEdit]);
 
   // ── Prefill Currency from company currency ─────────────────────────────────────
   useEffect(() => {
-    if (companyCurrency) {
+    if (!isEdit && companyCurrency) {
       setCurrency(String(companyCurrency.CurrencyID));
     }
-  }, [companyCurrency]);
+  }, [companyCurrency, isEdit]);
 
   // ── Voucher rows ───────────────────────────────────────────────────────────────
   const [rows, setRows] = useState<JournalLineItem[]>(initialRows);
+
+  // ── Edit-mode state ────────────────────────────────────────────────────────────
+  const [loadedVoucher, setLoadedVoucher] = useState<SelectedVoucher | null>(null);
+  const [editHeads, setEditHeads] = useState<{ HeadID: number; HeadName: string }[]>([]);
+  // Original API line items by row id: re-sent on update so backend ids/extra columns survive.
+  const origItemsRef = React.useRef<Record<number, any>>({});
+  // Row id -> tax % to resolve into a TaxCategoryId once tax rates are loaded.
+  const pendingTaxValuesRef = React.useRef<Record<number, number>>({});
 
   // ── Lazy-fetch currency list on first open ─────────────────────────────────────
   const currencyFetchedRef = React.useRef(false);
@@ -582,10 +605,12 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       });
   };
 
-  const acHeadOptions = acHeadList.map((h) => ({
-    label: h.HeadName,
-    value: String(h.HeadID),
-  }));
+  const acHeadOptions = [
+    ...acHeadList.map((h) => ({ label: h.HeadName, value: String(h.HeadID) })),
+    ...editHeads
+      .filter((h) => !acHeadList.some((a) => a.HeadID === h.HeadID))
+      .map((h) => ({ label: h.HeadName, value: String(h.HeadID) })),
+  ];
 
   // ── Lazy-fetch tax rates on first GST% open ────────────────────────────────────
   const taxRatesFetchedRef = React.useRef(false);
@@ -604,6 +629,143 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
     label: `${t.TaxCategoryName} (${t.TaxValue}%)`,
     value: String(t.TaxCategoryId),
   }));
+
+  // ── Edit mode: load the selected voucher and prefill the form ─────────────────
+  // "123.50 Cr. " -> "-123.5" (negative = Cr), matching how submit re-formats it.
+  const parseBalance = (raw: unknown): string => {
+    if (raw == null || raw === "") return "";
+    const m = String(raw).match(/(-?[\d.,]+)\s*(Dr|Cr)?/i);
+    if (!m) return "";
+    const n = parseFloat(m[1].replace(/,/g, "")) || 0;
+    return String(m[2]?.toLowerCase() === "cr" ? -n : n);
+  };
+
+  const numStr = (x: unknown, blankZero = false) => {
+    const n = Number(x);
+    if (x == null || x === "" || isNaN(n)) return blankZero ? "" : "0";
+    if (blankZero && n === 0) return "";
+    return String(n);
+  };
+
+  const toInputDate = (v: SelectedVoucher) => {
+    if (v.VoucherDateStr) {
+      const [d, m, y] = String(v.VoucherDateStr).split("-");
+      if (d && m && y) return `${y}-${m}-${d}`;
+    }
+    const iso = String(v.VoucherDate ?? "").match(/^(\d{4}-\d{2}-\d{2})/);
+    if (iso) return iso[1];
+    const dt = new Date(v.VoucherDate);
+    if (isNaN(dt.getTime())) return voucherDate;
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  };
+
+  const applyVoucher = (v: SelectedVoucher) => {
+    setLoadedVoucher(v);
+    setDocument_(String(v.DocumentID));
+    setVoucherNo(v.VoucherNo ?? "");
+    setVoucherDate(toInputDate(v));
+    setCurrency(String(v.CurrencyID));
+    setInvoiceTaxType(String(v.InvoiceTaxTypeID));
+    setExchangeRate(String(v.ExchRate ?? 1));
+    setRemarks(v.Remarks ?? "");
+
+    const items = v.LstAccJournalT ?? [];
+    setEditHeads(
+      items
+        .filter((it) => it.HeadID != null)
+        .map((it) => ({ HeadID: Number(it.HeadID), HeadName: it.HeadName ?? "" }))
+    );
+
+    origItemsRef.current = {};
+    pendingTaxValuesRef.current = {};
+    const mapped: JournalLineItem[] = items.map((it, idx) => {
+      const id = idx + 1;
+      origItemsRef.current[id] = it;
+
+      let gstPercent = it.TaxCategoryId != null ? String(it.TaxCategoryId) : "";
+      const taxPct = Number(it.TaxPercentage ?? it.VATPer ?? 0);
+      if (!gstPercent && taxPct > 0) pendingTaxValuesRef.current[id] = taxPct;
+
+      return {
+        id,
+        accountHead: it.HeadID != null ? String(it.HeadID) : "",
+        currentBalance: parseBalance(it.CurrentBal),
+        debitAmount: numStr(it.DebitAmount),
+        creditAmount: numStr(it.CreditAmount),
+        gstPercent,
+        sgstPercent: "",
+        sgstAmount: numStr(it.SGSTAmt, true),
+        cgstPercent: "",
+        cgstAmount: numStr(it.CGSTAmt, true),
+        igstPercent: "",
+        igstAmount: numStr(it.IGSTAmt, true),
+        utgstPercent: "",
+        utgstAmount: numStr(it.UTGSTAmt, true),
+        cessPercent: "",
+        cessAmount: numStr(it.CESSAmt, true),
+        taxAmount: numStr(it.VATAmt, true),
+        netAmount: numStr(it.NetAmt),
+        narration: String(it.Narration ?? ""),
+      };
+    });
+    setRows(mapped.length ? mapped : initialRows);
+  };
+
+  useEffect(() => {
+    if (!isEdit || voucherId == null) return;
+
+    // Preload dropdown lists so the saved ids resolve to labels.
+    acHeadFetchedRef.current = true;
+    currencyFetchedRef.current = true;
+    dispatch(fetchAcHeadStartWith());
+    dispatch(fetchCurrencyStartWith());
+
+    dispatch(fetchSelectedVoucher({ voucherId }))
+      .unwrap()
+      .then((v) => {
+        applyVoucher(v);
+        (v.LstAccJournalT ?? []).forEach((it, idx) => {
+          if (it.HeadID == null) return;
+          const rowId = idx + 1;
+          dispatch(fetchAccountBalance({ headId: Number(it.HeadID) }))
+            .unwrap()
+            .then((bal) =>
+              setRows((prev) => prev.map((r) => (r.id === rowId ? { ...r, currentBalance: String(bal) } : r)))
+            )
+            .catch(() => {});
+        });
+        if (v.TaxMasterID && v.TaxMasterID !== 1) {
+          dispatch(fetchAllInvoiceTaxTypes({ taxMasterId: v.TaxMasterID }));
+        }
+        taxRatesFetchedRef.current = true;
+        dispatch(fetchTaxRates({ taxMasterName: v.TaxMasterName || "VAT" }));
+      })
+      .catch((err: string) => {
+        toast.error(err || "Failed to load journal voucher.");
+        onBack?.();
+      });
+
+    return () => {
+      dispatch(clearSelectedVoucher());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voucherId]);
+
+  // Resolve saved tax % -> TaxCategoryId once the tax rates (and voucher) are loaded.
+  useEffect(() => {
+    if (!isEdit || taxRates.length === 0) return;
+    const pending = pendingTaxValuesRef.current;
+    if (Object.keys(pending).length === 0) return;
+    setRows((prev) =>
+      prev.map((r) => {
+        const tv = pending[r.id];
+        if (tv == null || r.gstPercent) return r;
+        const match = taxRates.find((t) => t.TaxValue === tv);
+        return match ? { ...r, gstPercent: String(match.TaxCategoryId) } : r;
+      })
+    );
+    pendingTaxValuesRef.current = {};
+  }, [taxRates, loadedVoucher, isEdit]);
 
   const handleAddRow = () => {
     setRows((prev) => [
@@ -641,6 +803,10 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
   };
 
   const handleClear = () => {
+    if (isEdit && loadedVoucher) {
+      applyVoucher(loadedVoucher); // Reset = back to the saved values
+      return;
+    }
     setRows(initialRows);
     setRemarks("");
   };
@@ -693,6 +859,10 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       toast.error("Please select a Currency.");
       return;
     }
+    if (!invoiceTaxType) {
+      toast.error("Please select an Invoice Tax Type.");
+      return;
+    }
 
     const selectedDocMeta = documentList.find((d) => String(d.DocumentID) === document_) ?? null;
     const selectedCurrencyMeta =
@@ -701,7 +871,7 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       invoiceTaxTypes.find((t) => String(t.InvoiceTaxTypeID) === invoiceTaxType) ?? null;
 
     const currencyName =
-      selectedCurrencyMeta?.Currency ?? companyCurrency?.Currency ?? "";
+      selectedCurrencyMeta?.Currency ?? loadedVoucher?.Currency ?? companyCurrency?.Currency ?? "";
 
     // The API expects date strings as "DD-MM-YYYY", not the <input type="date"> "YYYY-MM-DD" format.
     const toDDMMYYYY = (isoDate: string) => {
@@ -717,10 +887,17 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       return `${Math.abs(n)} ${n < 0 ? "Cr." : "Dr."} `;
     };
 
-    const taxMasterName = selectedTaxType?.InvoiceTaxType ?? "";
+    // Tax master name ("VAT" / "GST") comes from the document, not the invoice tax type label.
+    const taxMasterName =
+      selectedDocMeta?.IsVAT ? "VAT" : selectedDocMeta?.IsGST ? "GST" : loadedVoucher?.TaxMasterName ?? "";
+
+    // gstPercent holds the TaxCategoryId (combobox value); resolve it to the actual % value.
+    const taxValueOf = (r: JournalLineItem) =>
+      taxRates.find((t) => String(t.TaxCategoryId) === r.gstPercent)?.TaxValue ?? 0;
 
     // Build the journal line items the API expects from each valid row.
     const lstAccJournalT: AccJournalTItem[] = validRows.map((r) => ({
+      ...(origItemsRef.current[r.id] ?? {}),
       HeadName:
         acHeadList.find((h) => String(h.HeadID) === r.accountHead)?.HeadName ?? "",
       HeadID: Number(r.accountHead) || 0,
@@ -733,26 +910,24 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       SGSTAmt: parseFloat(r.sgstAmount) || 0,
       UTGSTAmt: parseFloat(r.utgstAmount) || 0,
       VATAmt: (parseFloat(r.taxAmount) || 0).toFixed(2),
-      VATPer: parseFloat(r.gstPercent) || 0,
-      TaxPercentage: parseFloat(r.gstPercent) || 0,
-      TaxRate: (
-        taxRates.find((t) => String(t.TaxCategoryId) === r.gstPercent)?.TaxValue ?? 0
-      ).toFixed(2),
+      VATPer: taxValueOf(r),
+      TaxPercentage: taxValueOf(r),
+      TaxRate: taxValueOf(r).toFixed(2),
       NetAmt: (parseFloat(r.netAmount) || 0).toFixed(2),
     }));
 
     const payload: SaveJournalVoucherPayload = {
       VoucherDateStr: voucherDateDDMMYYYY,
-      StartDateStr: voucherDateDDMMYYYY,
-      EndDateStr: voucherDateDDMMYYYY,
+      StartDateStr: loadedVoucher?.StartDateStr ?? voucherDateDDMMYYYY,
+      EndDateStr: loadedVoucher?.EndDateStr ?? voucherDateDDMMYYYY,
       Currency: currencyName,
       CurrencyID: Number(currency) || 0,
       DocumentID: Number(document_) || 0,
-      DocumentName: selectedDocMeta?.DocumentName ?? "",
+      DocumentName: selectedDocMeta?.DocumentName ?? loadedVoucher?.DocumentName ?? "",
       ExchRate: parseFloat(exchangeRate) || 1,
       GSTGroupID: null,
       GSTGroupName: null,
-      InvoiceTaxType: selectedTaxType?.InvoiceTaxType ?? "",
+      InvoiceTaxType: selectedTaxType?.InvoiceTaxType ?? loadedVoucher?.InvoiceTaxType ?? "",
       InvoiceTaxTypeID: Number(invoiceTaxType) || 0,
       IsCess: lstAccJournalT.some((i) => i.CESSAmt > 0),
       IsGST: lstAccJournalT.some(
@@ -762,10 +937,12 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       IsVAT: taxMasterName.toUpperCase() === "VAT",
       LstAccJournalT: lstAccJournalT,
       LstSalesPurchaseDetail: [],
+      Narration: "",
+      Remarks: remarks,
       Settled: true,
       SettledAmount: totalDrAmount,
       TaxAmountHead: "Tax Amt",
-      TaxMasterID: selectedDocMeta?.TaxMasterID ?? 0,
+      TaxMasterID: selectedDocMeta?.TaxMasterID ?? loadedVoucher?.TaxMasterID ?? 0,
       TaxMasterName: taxMasterName,
       TaxPercHead: "Tax %",
       Type: "Normal",
@@ -774,11 +951,30 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
       VoucherDate: new Date(voucherDate).toISOString(),
       VoucherNo: voucherNo,
       totalAmt: 0,
+      ...(isEdit && loadedVoucher
+        ? {
+            VoucherID: loadedVoucher.VoucherID,
+            Approve: loadedVoucher.Approve ?? null,
+            CustomerID: loadedVoucher.CustomerID ?? null,
+            CustomerName: loadedVoucher.CustomerName ?? null,
+            PurchaseID: loadedVoucher.PurchaseID ?? 0,
+            SalesID: loadedVoucher.SalesID ?? 0,
+            RefDocID: loadedVoucher.RefDocID ?? null,
+            RefVoucherID: loadedVoucher.RefVoucherID ?? null,
+            SalesPurchaseNo: loadedVoucher.SalesPurchaseNo ?? null,
+          }
+        : {}),
     };
 
     dispatch(saveJournalVoucher(payload))
       .unwrap()
       .then((messageId) => {
+        if (isEdit) {
+          toast.success(`Journal Voucher updated successfully${messageId ? ` (${messageId})` : ""}.`);
+          dispatch(clearSaveStatus());
+          onBack?.();
+          return;
+        }
         toast.success(`Journal Voucher saved successfully${messageId ? ` (${messageId})` : ""}.`);
         dispatch(clearSaveStatus());
         handleClear();
@@ -789,92 +985,68 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
   };
 
   // ── Derived combobox options ───────────────────────────────────────────────────
-  const documentOptions = documentList.map((d) => ({
-    label: d.DocumentName,
-    value: String(d.DocumentID),
-  }));
+  const documentOptions = withFallback(
+    documentList.map((d) => ({ label: d.DocumentName, value: String(d.DocumentID) })),
+    document_,
+    loadedVoucher?.DocumentName
+  );
 
   // Use full fetched list once available; fall back to the default company currency
-  const currencyOptions = currencyList.length > 0
+  const baseCurrencyOptions = currencyList.length > 0
     ? currencyList.map((c) => ({ label: c.Currency, value: String(c.CurrencyID) }))
     : companyCurrency
     ? [{ label: companyCurrency.Currency, value: String(companyCurrency.CurrencyID) }]
     : [];
+  const currencyOptions = withFallback(baseCurrencyOptions, currency, loadedVoucher?.Currency);
 
-  const invoiceTaxTypeOptions = invoiceTaxTypes.map((t) => ({
-    label: t.InvoiceTaxType,
-    value: String(t.InvoiceTaxTypeID),
-  }));
+  const invoiceTaxTypeOptions = withFallback(
+    invoiceTaxTypes.map((t) => ({ label: t.InvoiceTaxType, value: String(t.InvoiceTaxTypeID) })),
+    invoiceTaxType,
+    loadedVoucher?.InvoiceTaxType
+  );
 
   // Keep selectedDocument in sync when the user manually changes the combobox
   const handleDocumentChange = (val: string) => {
     setDocument_(val);
     const doc = documentList.find((d) => String(d.DocumentID) === val) ?? null;
     dispatch(setSelectedDocument(doc));
-    if (doc) {
+    if (doc && !isEdit) {
       const suffix = doc.Suffix ? `-${doc.Suffix}` : "";
       setVoucherNo(`${doc.Prefix}-${doc.StartingNo}${suffix}`);
     }
   };
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       <style>{`
         @keyframes shimmer {
           100% { transform: translateX(200%); }
         }
       `}</style>
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors shrink-0"
-            >
-              <ArrowLeft size={15} color="white" />
-            </button>
-          )}
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <BookOpen size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Journal Entry
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Accounts · General Voucher
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Layers size={13} />
-          Journal Details
-        </button>
-      </div>
+      <PageHeader
+        title={isEdit ? "Edit Journal Entry" : "Journal Entry"}
+        subtitle="Accounts · General Voucher"
+        icon={<BookOpen size={16} className="text-white" />}
+        createButtonLabel="Journal Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form body ────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-5 p-5 flex-1">
 
         {/* ── Header Fields Card ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
 
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: BRAND_LIGHT }}>
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               Voucher Details
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1: Document | Voucher No. | Voucher Date | Currency | Invoice Tax Type */}
@@ -899,7 +1071,8 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
                 placeholder="Enter Voucher No."
                 value={voucherNo}
                 onChange={setVoucherNo}
-                loading={documentLoading}
+                readOnly={isEdit}
+                loading={documentLoading || (isEdit && selectedVoucherLoading)}
               />
             </div>
             <div>
@@ -910,6 +1083,7 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
                 value={voucherDate}
                 onChange={setVoucherDate}
                 type="date"
+                loading={isEdit && selectedVoucherLoading}
               />
             </div>
             <div>
@@ -973,7 +1147,7 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
         />
 
         {/* ── Footer Card ────────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
               <FieldLabel icon={StickyNote} label="Remarks" />
@@ -983,47 +1157,34 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
                   placeholder="Enter Remarks"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{
-                    borderColor: "#d1dff0",
-                    boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-                  }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = BRAND;
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "#d1dff0";
-                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-                  }}
+                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)]"
                 />
                 <StickyNote
                   size={14}
-                  className="absolute left-3 top-3.5 pointer-events-none"
-                  style={{ color: "#93b8d8" }}
+                  className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500"
                 />
               </div>
             </div>
 
             <div className="flex flex-col justify-end space-y-3">
-              <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
+              <div className="border-t border-[#ccdff2] dark:border-slate-800 pt-3" />
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Total Dr. Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {totalDrAmount}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Total Cr. Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {totalCrAmount}
                 </span>
               </div>
@@ -1040,22 +1201,18 @@ const JournalEntry: React.FC<JournalEntryProps> = ({ onBack }) => {
         <div className="flex justify-end gap-3 pb-8">
           <button
             onClick={handleClear}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = BRAND_LIGHT; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "white"; }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
           >
             <RefreshCw size={15} />
-            Clear
+            {isEdit ? "Reset" : "Clear"}
           </button>
           <button
             onClick={handleSubmit}
-            disabled={saveLoading}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:shadow-lg"
-            style={{ background: BRAND }}
+            disabled={saveLoading || (isEdit && selectedVoucherLoading)}
+            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:shadow-lg cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             <Save size={15} />
-            {saveLoading ? "Saving…" : "Submit"}
+            {saveLoading ? "Saving…" : isEdit ? "Update" : "Submit"}
           </button>
         </div>
 

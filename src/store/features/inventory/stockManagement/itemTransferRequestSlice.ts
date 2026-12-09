@@ -109,8 +109,14 @@ export interface ItemTransferRequestItem {
     ItemID: number;
     ItemCode: string;
     BatchID: number;
-    Quantity: number;
+    Quantity?: number;
     Status: boolean;
+    // Present when editing an existing request (from GetSelectedTransferRequest)
+    ItemTransferRequestTId?: number;
+    StockTypeID?: number;
+    Barcode?: string;
+    UnitId?: number;
+    UnitMultiplier?: number;
 }
 
 export interface SaveTransferRequestPayload {
@@ -130,6 +136,14 @@ export interface SaveTransferRequestPayload {
     TransferType: boolean;
     branchStoreName: string;
     transferrequestDateStr: string;
+    Remarks?: string;
+    // ── Update-only fields (omit when creating a new request) ──
+    ItemTransferRequestMId?: number;
+    RequestFromBranchID?: number;
+    RequestToBranchID?: number;
+    BranchName?: string;
+    DueDateStr?: string | null;
+    TotalQuantity?: number;
     companyId?: number;  // Optional override
     finYearId?: number;  // Optional override
 }
@@ -148,6 +162,38 @@ export interface TransferRequestRow {
     ItemTransferRequestRefNo: string;
     Approved: boolean;
     TransferType: string;
+}
+
+export interface SelectedTransferRequestRow {
+    // Master
+    ItemTransferRequestMId: number;
+    RequestFromBranchID: number;
+    ReqFromBranch: string;
+    RequestToBranchID: number;
+    ReqToBranch: string;
+    RequestFromStoreID: number;
+    RequestFromStore: string;
+    RequestToStoreID: number;
+    RequestToStore: string;
+    RequestDate: string;
+    DueDate: string | null;
+    ItemTransferRequestRefNo: string;
+    Approved: boolean;
+    DocumentID: number;
+    DocumentName: string;
+    Remarks: string | null;
+    IsInternalTransfer: number;
+    // Detail (one row per item)
+    ItemTransferRequestTId: number;
+    ItemID: number;
+    ItemName: string;
+    Quantity: number;
+    BatchID: number;
+    StockTypeID: number;
+    Barcode: string;
+    Itemcode: string;
+    UnitMultiplier: number;
+    UnitId: number;
 }
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -184,6 +230,10 @@ export interface ItemTransferRequestState {
     transferRequests: TransferRequestRow[];
     transferRequestsLoading: boolean;
     transferRequestsError: string | null;
+
+    selectedTransferRequest: SelectedTransferRequestRow[];
+    selectedTransferRequestLoading: boolean;
+    selectedTransferRequestError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -220,6 +270,10 @@ const initialState: ItemTransferRequestState = {
     transferRequests: [],
     transferRequestsLoading: false,
     transferRequestsError: null,
+
+    selectedTransferRequest: [],
+    selectedTransferRequestLoading: false,
+    selectedTransferRequestError: null,
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -468,9 +522,10 @@ export const fetchBatchDetails = createAsyncThunk<
         if (!token) return rejectWithValue("No authentication token found. Please login again.");
 
         const barcode = params?.barcode ?? "";
-        const batchId = params?.batchId !== undefined ? String(params.batchId) : "";
+        // batchId / itemId are non-nullable Int32 on the server: send 0 (never "") when unknown
+        const batchId = String(params?.batchId || 0);
         const itemCode = params?.itemCode ?? "";
-        const itemId = params?.itemId !== undefined ? String(params.itemId) : "";
+        const itemId = String(params?.itemId || 0);
         
         const companyId = getCompanyId(state, params?.companyId);
         const finYearId = getFinYearId(state, params?.finYearId);
@@ -597,6 +652,49 @@ export const fetchTransferRequests = createAsyncThunk<
     }
 );
 
+export const fetchSelectedTransferRequest = createAsyncThunk<
+    SelectedTransferRequestRow[],
+    { transferRequestId: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "itemTransferRequest/fetchSelectedTransferRequest",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/ItemTransferRequest/GetSelectedTransferRequest");
+            url.searchParams.set("TransferRequestID", String(params.transferRequestId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json = await response.json();
+
+            if (!json?.Server?.Success) {
+                throw new Error(json?.Server?.Message ?? "API returned failure");
+            }
+
+            return (json.Server.Data ?? []) as SelectedTransferRequestRow[];
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const itemTransferRequestSlice = createSlice({
@@ -642,6 +740,11 @@ const itemTransferRequestSlice = createSlice({
             state.transferRequests = [];
             state.transferRequestsLoading = false;
             state.transferRequestsError = null;
+        },
+        clearSelectedTransferRequest(state) {
+            state.selectedTransferRequest = [];
+            state.selectedTransferRequestLoading = false;
+            state.selectedTransferRequestError = null;
         },
     },
     extraReducers: (builder) => {
@@ -758,6 +861,20 @@ const itemTransferRequestSlice = createSlice({
             .addCase(fetchTransferRequests.rejected, (state, action) => {
                 state.transferRequestsLoading = false;
                 state.transferRequestsError = action.payload ?? "Unknown error";
+            })
+
+            // Fetch Selected Transfer Request (for edit)
+            .addCase(fetchSelectedTransferRequest.pending, (state) => {
+                state.selectedTransferRequestLoading = true;
+                state.selectedTransferRequestError = null;
+            })
+            .addCase(fetchSelectedTransferRequest.fulfilled, (state, action) => {
+                state.selectedTransferRequestLoading = false;
+                state.selectedTransferRequest = action.payload;
+            })
+            .addCase(fetchSelectedTransferRequest.rejected, (state, action) => {
+                state.selectedTransferRequestLoading = false;
+                state.selectedTransferRequestError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -773,6 +890,7 @@ export const {
     clearBatchDetails,
     clearSaveTransferRequestStatus,
     clearTransferRequests,
+    clearSelectedTransferRequest,
 } = itemTransferRequestSlice.actions;
 
 export default itemTransferRequestSlice.reducer;

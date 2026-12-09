@@ -4,8 +4,8 @@ import React, { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import {
     FileText, Hash, Calendar, Tag, Store, GitBranch,
-    StickyNote, Layers, Boxes, RefreshCw, Save, Trash2,
-    ChevronsUpDown, ArrowLeftRight,
+    StickyNote, Boxes, RefreshCw, Save, Trash2, Plus,
+    ChevronsUpDown, ArrowLeftRight, Check,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
@@ -18,6 +18,7 @@ import {
     saveChanges,
     resetSaveChangesState,
     type ItemRequestToApprove,
+    type SelectedTransferRequest,
 } from "../store/features/inventory/stockManagement/itemTransferApprovalSlice";
 import {
     Popover,
@@ -33,11 +34,7 @@ import {
     CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type ApprovalLineItem = {
@@ -47,6 +44,7 @@ type ApprovalLineItem = {
     item: string;
     reqQty: string;
     aprQty: string;
+    tId?: number; // ItemTransferRequestTId — links the row back to its request line
 };
 
 function makeEmptyRow(id: number): ApprovalLineItem {
@@ -59,8 +57,8 @@ const MOCK_TYPES = [{ label: "Internal Transfer", value: "internal" }];
 // ─── FieldLabel ────────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
     return (
-        <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5" style={{ color: BRAND }}>
-            <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+        <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+            <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             {label}
         </label>
     );
@@ -87,16 +85,18 @@ function InputField({
                 placeholder={placeholder}
                 disabled={readOnly}
                 className={cn(
-                    "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
+                    "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
                     readOnly
-                        ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200"
-                        : "bg-white text-gray-700"
+                        ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+                        : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
                 )}
-                style={!readOnly ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" } : undefined}
-                onFocus={(e) => { if (!readOnly) { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; } }}
-                onBlur={(e) => { if (!readOnly) { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; } }}
             />
-            <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}>
+            <span
+                className={cn(
+                    "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+                    readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+                )}
+            >
                 {icon}
             </span>
         </div>
@@ -131,43 +131,60 @@ function SearchableCombobox({
                     type="button"
                     role="combobox"
                     aria-expanded={open}
-                    className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-                    style={{
-                        borderColor: open ? BRAND : "#d1dff0",
-                        boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                        color: value ? "#374151" : "#9ca3af",
-                    }}
+                    className={cn(
+                        "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium cursor-pointer",
+                        open
+                            ? "border-[#004687] shadow-[0_0_0_2px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_2px_rgba(14,165,233,0.2)]"
+                            : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+                        value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+                    )}
                 >
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
                         {icon}
                     </span>
                     <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
                     {value ? (
                         <span
-                            className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors text-base leading-none"
-                            style={{ color: "#93b8d8" }}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-base leading-none text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
                             onClick={(e) => { e.stopPropagation(); onChange(""); setOpen(false); }}
                         >
                             ×
                         </span>
                     ) : (
-                        <ChevronsUpDown size={14} className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }} />
+                        <ChevronsUpDown
+                            size={14}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
+                        />
                     )}
                 </button>
             </PopoverTrigger>
-            <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" style={{ zIndex: 50 }} align="start">
-                <Command>
-                    <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+            <PopoverContent
+                className="p-0 w-[var(--radix-popover-trigger-width)] dark:bg-slate-900 dark:border-slate-700"
+                style={{ zIndex: 50 }}
+                align="start"
+            >
+                <Command className="dark:bg-slate-900">
+                    <CommandInput
+                        placeholder={searchPlaceholder}
+                        className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+                    />
                     <CommandList>
-                        <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+                        <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">{emptyText}</CommandEmpty>
                         <CommandGroup>
                             {options.map((opt) => (
                                 <CommandItem
                                     key={opt.value}
                                     value={opt.label}
                                     onSelect={() => { onChange(String(opt.value)); setOpen(false); }}
-                                    className="text-sm cursor-pointer"
+                                    className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                                 >
+                                    <Check
+                                        size={13}
+                                        className={cn(
+                                            "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
+                                            value === opt.value ? "opacity-100" : "opacity-0"
+                                        )}
+                                    />
                                     {opt.label}
                                 </CommandItem>
                             ))}
@@ -191,103 +208,74 @@ function ItemsTable({
     onRemove: (id: number) => void;
     onUpdate: (id: number, field: keyof ApprovalLineItem, value: string) => void;
 }) {
-    const thClass = "px-3 py-2.5 text-left text-[11px] font-bold uppercase tracking-widest text-white whitespace-nowrap";
-    const tdClass = "px-2 py-1.5 align-middle";
+    const readOnlyCellCls =
+        "h-7 w-full text-xs border rounded-lg px-2 outline-none cursor-not-allowed bg-gray-100 text-gray-400 border-gray-200 dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700";
+    const editableCellCls =
+        "h-7 w-full text-xs border rounded-lg px-2 text-right outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+    const thCls = "px-3 py-2.5 font-bold tracking-wide text-[#004687] dark:text-blue-300";
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border overflow-hidden" style={{ borderColor: BRAND_MID }}>
-            <div className="flex items-center justify-between px-4 py-2.5" style={{ background: BRAND }}>
-                <div className="flex items-center gap-2">
-                    <Layers size={14} className="text-white/80" />
-                    <span className="text-xs font-bold tracking-widest uppercase text-white">Line Items</span>
+        <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800 bg-white dark:bg-slate-900">
+            <div className="px-6 py-3.5 flex items-center gap-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
+                <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
+                    <Boxes size={14} strokeWidth={2.2} color="white" />
                 </div>
-                <button
-                    onClick={onAdd}
-                    className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all hover:opacity-90"
-                    style={{ background: BRAND_LIGHT, color: BRAND }}
-                >
-                    + Add Row
-                </button>
+                <span className="text-sm font-bold text-white tracking-wide">Transfer Items</span>
             </div>
 
-            <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-sm">
+            <div className="overflow-x-auto bg-white dark:bg-slate-900">
+                <table className="w-full text-xs border-collapse">
                     <thead>
-                        <tr style={{ background: BRAND }}>
-                            <th className={thClass} style={{ width: 52 }}>SI.No.</th>
-                            <th className={thClass} style={{ width: 140 }}>Barcode</th>
-                            <th className={thClass} style={{ width: 150 }}>Item Code</th>
-                            <th className={thClass}>Item</th>
-                            <th className={thClass} style={{ width: 120, textAlign: "right" }}>Req. Qty</th>
-                            <th className={thClass} style={{ width: 120, textAlign: "right" }}>Apr. Qty</th>
-                            <th className={thClass} style={{ width: 70, textAlign: "center" }}>Options</th>
+                        <tr className="bg-[#e8f0f9] dark:bg-blue-900/20 border-b-[1.5px] border-[#ccdff2] dark:border-blue-800/30">
+                            <th className={cn(thCls, "text-left w-12")}>SI.No.</th>
+                            <th className={cn(thCls, "text-left")}>Barcode</th>
+                            <th className={cn(thCls, "text-left")}>Item Code</th>
+                            <th className={cn(thCls, "text-left min-w-[180px]")}>Item</th>
+                            <th className={cn(thCls, "text-right")}>Req. Qty</th>
+                            <th className={cn(thCls, "text-right")}>Apr. Qty</th>
+                            <th className={cn(thCls, "text-center w-14")}>Options</th>
                         </tr>
                     </thead>
                     <tbody>
                         {rows.map((row, idx) => (
                             <tr
                                 key={row.id}
-                                className="border-b transition-colors hover:bg-blue-50/40"
-                                style={{ borderColor: BRAND_MID }}
+                                className={cn(
+                                    "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-blue-900/30",
+                                    idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-800/50" : "bg-white dark:bg-slate-900"
+                                )}
                             >
-                                <td className={tdClass}>
-                                    <span className="text-xs font-semibold text-slate-500 pl-1">{idx + 1}</span>
+                                <td className="px-3 py-2 text-center">
+                                    <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                                 </td>
-                                <td className={tdClass}>
-                                    <input
-                                        readOnly
-                                        value={row.barcode}
-                                        placeholder="Barcode"
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-gray-50 text-gray-400 cursor-not-allowed outline-none"
-                                        style={{ borderColor: "#e2e8f0" }}
-                                    />
+                                <td className="px-2 py-2 min-w-[140px]">
+                                    <input readOnly value={row.barcode} placeholder="Barcode" className={readOnlyCellCls} />
                                 </td>
-                                <td className={tdClass}>
-                                    <input
-                                        readOnly
-                                        value={row.itemCode}
-                                        placeholder="Item Code"
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-gray-50 text-gray-400 cursor-not-allowed outline-none"
-                                        style={{ borderColor: "#e2e8f0" }}
-                                    />
+                                <td className="px-2 py-2 min-w-[130px]">
+                                    <input readOnly value={row.itemCode} placeholder="Item Code" className={readOnlyCellCls} />
                                 </td>
-                                <td className={tdClass}>
-                                    <input
-                                        readOnly
-                                        value={row.item}
-                                        placeholder="Item"
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-gray-50 text-gray-400 cursor-not-allowed outline-none"
-                                        style={{ borderColor: "#e2e8f0" }}
-                                    />
+                                <td className="px-2 py-2 min-w-[200px]">
+                                    <input readOnly value={row.item} placeholder="Item" className={readOnlyCellCls} />
                                 </td>
-                                <td className={tdClass}>
-                                    <input
-                                        readOnly
-                                        value={row.reqQty}
-                                        placeholder="Quantity"
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-gray-50 text-gray-400 cursor-not-allowed outline-none text-right"
-                                        style={{ borderColor: "#e2e8f0" }}
-                                    />
+                                <td className="px-2 py-2 min-w-[100px]">
+                                    <input readOnly value={row.reqQty} placeholder="Quantity" className={`${readOnlyCellCls} text-right`} />
                                 </td>
-                                <td className={tdClass}>
+                                <td className="px-2 py-2 min-w-[100px]">
                                     <input
                                         type="number"
                                         value={row.aprQty}
                                         onChange={(e) => onUpdate(row.id, "aprQty", e.target.value)}
                                         placeholder="Qty"
-                                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white text-gray-700 outline-none text-right transition-all"
-                                        style={{ borderColor: "#d1dff0" }}
-                                        onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-                                        onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+                                        className={editableCellCls}
                                     />
                                 </td>
-                                <td className={tdClass} style={{ textAlign: "center" }}>
+                                <td className="px-2 py-2 text-center">
                                     <button
                                         onClick={() => onRemove(row.id)}
-                                        className="p-1.5 rounded-lg hover:bg-red-50 transition-colors"
                                         title="Remove row"
+                                        className="w-6 h-6 rounded-md flex items-center justify-center mx-auto transition-colors hover:bg-red-50 dark:hover:bg-red-900/30 cursor-pointer"
                                     >
-                                        <Trash2 size={13} className="text-red-400" />
+                                        <Trash2 size={12} className="text-red-400 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 transition-colors" />
                                     </button>
                                 </td>
                             </tr>
@@ -295,16 +283,49 @@ function ItemsTable({
 
                         {rows.length === 0 && (
                             <tr>
-                                <td colSpan={7} className="py-8 text-center text-xs text-slate-300">
-                                    No line items. Click "+ Add Row" to begin.
+                                <td colSpan={7} className="py-8 text-center text-xs text-slate-300 dark:text-slate-600">
+                                    No line items. Click "Add Row" to begin.
                                 </td>
                             </tr>
                         )}
                     </tbody>
                 </table>
             </div>
+
+            <div className="px-5 py-3.5 border-t border-[#ccdff2] dark:border-slate-800 flex items-center">
+                <button
+                    onClick={onAdd}
+                    className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95 bg-[#e8f0f9] text-[#004687] dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 cursor-pointer"
+                >
+                    <Plus size={13} strokeWidth={2.5} />
+                    Add Row
+                </button>
+            </div>
         </div>
     );
+}
+
+// ─── Map GetSelectedTransferRequest response → table rows ─────────────────────
+// The API returns one object per item line (master fields repeated on each).
+function buildRowsFromRequest(data: SelectedTransferRequest[]): ApprovalLineItem[] {
+    // Drop only true duplicates (same line + item + batch), never distinct lines
+    const seen = new Set<string>();
+    const lines = data.filter((item) => {
+        const key = `${item.ItemTransferRequestTId ?? ""}|${item.ItemID ?? ""}|${item.BatchID ?? ""}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+
+    return lines.map((item, idx) => ({
+        id: idx + 1,
+        tId: item.ItemTransferRequestTId,
+        barcode: item.Barcode ?? "",
+        itemCode: item.Itemcode ?? "",
+        item: item.ItemName ?? "",
+        reqQty: item.Quantity !== null && item.Quantity !== undefined ? String(item.Quantity) : "",
+        aprQty: "",
+    }));
 }
 
 // ─── Main Component ────────────────────────────────────────────────────────────
@@ -397,29 +418,16 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
         const isInternal = editRow.TransferType?.toLowerCase().includes("internal");
         setTransferType(isInternal ? "internal" : "external");
 
-        // Deduplicate and build rows
-        const seen = new Set<number>();
-        const uniqueItems = selectedTransferRequests.filter((item) => {
-            if (seen.has(item.ItemTransferRequestTId)) return false;
-            seen.add(item.ItemTransferRequestTId);
-            return true;
-        });
-
-        setRows(
-            uniqueItems.map((item, idx) => ({
-                id: idx + 1,
-                barcode: item.Barcode,
-                itemCode: item.Itemcode,
-                item: item.ItemName,
-                reqQty: String(item.Quantity),
-                aprQty: "",
-            }))
-        );
+        // Build one row per item line
+        setRows(buildRowsFromRequest(selectedTransferRequests));
     }, [editRow, documentMasters, defaultStores, selectedTransferRequests]);
 
     // ── Handler: select a Transfer Request No. → fetch detail + prefill ──────
-    const handleRequestedNoChange = (value: string) => {
+    const latestRequestedNo = useRef("");
+
+    const handleRequestedNoChange = async (value: string) => {
         setRequestedNo(value);
+        latestRequestedNo.current = value;
 
         if (!value) {
             setRequestedToStore("");
@@ -428,35 +436,30 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
             return;
         }
 
-        dispatch(fetchSelectedTransferRequest({ transferRequestId: value })).then((action) => {
-            if (fetchSelectedTransferRequest.fulfilled.match(action)) {
-                const data = action.payload;
-                if (!data.length) return;
+        const action = await dispatch(fetchSelectedTransferRequest({ transferRequestId: value }));
 
-                const master = data[0];
-                setRequestedToStore(String(master.RequestToStoreID));
-                setRequestedBranch(String(master.RequestToBranchID));
+        // User picked a different request while this one was loading — ignore the stale response
+        if (latestRequestedNo.current !== value) return;
 
-                // Deduplicate by ItemTransferRequestTId to prevent duplicate rows
-                const seen = new Set<number>();
-                const uniqueItems = data.filter((item) => {
-                    if (seen.has(item.ItemTransferRequestTId)) return false;
-                    seen.add(item.ItemTransferRequestTId);
-                    return true;
-                });
+        if (!fetchSelectedTransferRequest.fulfilled.match(action)) {
+            toast.error(action.payload ?? "Failed to load the selected transfer request.");
+            return;
+        }
 
-                setRows(
-                    uniqueItems.map((item, idx) => ({
-                        id: idx + 1,
-                        barcode: item.Barcode,
-                        itemCode: item.Itemcode,
-                        item: item.ItemName,
-                        reqQty: String(item.Quantity),
-                        aprQty: "",
-                    }))
-                );
-            }
-        });
+        // Normalise: expect an array, tolerate a single object
+        const raw: unknown = action.payload;
+        const data: SelectedTransferRequest[] = Array.isArray(raw) ? raw : raw ? [raw as SelectedTransferRequest] : [];
+
+        if (data.length === 0) {
+            toast.error("No items found for the selected transfer request.");
+            setRows([makeEmptyRow(1)]);
+            return;
+        }
+
+        const master = data[0];
+        setRequestedToStore(String(master.RequestToStoreID));
+        setRequestedBranch(String(master.RequestToBranchID));
+        setRows(buildRowsFromRequest(data));
     };
 
     // Line items
@@ -519,8 +522,10 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
             .filter((r) => r.aprQty !== "")
             .map((row) => {
                 // Find the matching SelectedTransferRequest line by itemCode/barcode
-                const matchedLine = selectedTransferRequests.find(
-                    (sr) => sr.Barcode === row.barcode && sr.Itemcode === row.itemCode
+                const matchedLine = selectedTransferRequests.find((sr) =>
+                    row.tId !== undefined
+                        ? sr.ItemTransferRequestTId === row.tId
+                        : sr.Barcode === row.barcode && sr.Itemcode === row.itemCode
                 ) ?? selectedTransferRequests[0];
 
                 return {
@@ -582,43 +587,31 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
     };
 
     return (
-        <div className="flex flex-col h-full bg-slate-50">
+        <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
 
-            {/* ── Sticky header ──────────────────────────────────────────────────── */}
-            <div className="flex items-center justify-between gap-4 px-5 py-3" style={{ background: BRAND }}>
-                <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: "rgba(255,255,255,0.15)" }}>
-                        <ArrowLeftRight size={16} className="text-white" />
-                    </div>
-                    <div className="min-w-0">
-                        <h1 className="text-white font-bold text-sm tracking-wide truncate">Item Transfer Approval</h1>
-                        <p className="text-blue-200 text-[10px] tracking-widest uppercase">Inventory · Transfers</p>
-                    </div>
-                </div>
-                <button
-                    onClick={onBack}
-                    className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-                    style={{ color: BRAND }}
-                >
-                    <Layers size={13} />
-                    Item Transfer Approval Details
-                </button>
-            </div>
+            {/* ── Page Header ──────────────────────────────────────────────────────── */}
+            <PageHeader
+                title="Item Transfer Approval"
+                subtitle={editRow ? "Edit Item Transfer Approval" : "Create Item Transfer Approval"}
+                icon={<ArrowLeftRight size={16} className="text-white" />}
+                createButtonLabel="Item Transfer Approval Details"
+                onCreateClick={() => onBack?.()}
+            />
 
             {/* ── Form body ──────────────────────────────────────────────────────── */}
-            <div className="flex flex-col gap-5 p-5 flex-1 overflow-auto">
+            <div className="flex flex-col gap-5 p-5 flex-1">
 
                 {/* ── Header Fields Card ─────────────────────────────────────────── */}
-                <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+                <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
 
                     <div className="flex items-center gap-2.5 mb-5">
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: BRAND_LIGHT }}>
-                            <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+                            <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
                         </div>
-                        <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+                        <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
                             Approval Details
                         </span>
-                        <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+                        <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
                     </div>
 
                     {/* Row 1 */}
@@ -728,7 +721,7 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
                 />
 
                 {/* ── Footer Card ────────────────────────────────────────────────── */}
-                <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+                <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                         <div>
                             <FieldLabel icon={StickyNote} label="Remarks" />
@@ -738,24 +731,21 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
                                     placeholder="Enter Remarks, If Any"
                                     value={remarks}
                                     onChange={(e) => setRemarks(e.target.value)}
-                                    className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                                    style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                                    onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; }}
-                                    onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; }}
+                                    className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)]"
                                 />
-                                <StickyNote size={14} className="absolute left-3 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
+                                <StickyNote size={14} className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500" />
                             </div>
                         </div>
 
                         <div className="flex flex-col justify-end space-y-3">
-                            <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
+                            <div className="border-t border-[#ccdff2] dark:border-slate-800 pt-3" />
                             <div className="flex items-center justify-between">
-                                <div className="flex items-center gap-1.5 text-base font-bold" style={{ color: BRAND }}>
-                                    <Boxes size={15} style={{ color: BRAND }} />
+                                <div className="flex items-center gap-1.5 text-base font-bold text-[#004687] dark:text-blue-400">
+                                    <Boxes size={15} className="text-[#004687] dark:text-blue-400" />
                                     Net Quantity
                                 </div>
-                                <span className="text-gray-300 text-sm">:</span>
-                                <span className="text-2xl font-bold text-gray-800 tabular-nums">
+                                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                                <span className="text-2xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                                     {netQuantity.toFixed(2)}
                                 </span>
                             </div>
@@ -767,10 +757,7 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
                 <div className="flex justify-end gap-3 pb-8">
                     <button
                         onClick={handleClear}
-                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-                        style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-                        onMouseEnter={(e) => { e.currentTarget.style.background = BRAND_LIGHT; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.background = "white"; }}
+                        className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
                     >
                         <RefreshCw size={15} />
                         Clear
@@ -778,8 +765,7 @@ const CreateItemTransferApproval: React.FC<{ onBack?: () => void; editRow?: Item
                     <button
                         onClick={handleSubmit}
                         disabled={saveChangesLoading}
-                        className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                        style={{ background: BRAND }}
+                        className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
                     >
                         <Save size={15} />
                         {saveChangesLoading ? "Saving…" : "Submit"}

@@ -3,7 +3,6 @@
 import React, { useState } from "react";
 import {
   ReceiptText,
-  Layers,
   FileText,
   Hash,
   Calendar,
@@ -29,11 +28,7 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
-
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND       = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID   = "#ccdff2";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Static option lists (display only) ────────────────────────────────────────
 const documentOptions = [
@@ -54,14 +49,25 @@ const debitAccountOptions = [
   { label: "Cash A/C", value: "4" },
 ];
 
+// ─── Shared classes ────────────────────────────────────────────────────────────
+const popoverCls = "p-0 dark:bg-slate-900 dark:border-slate-700";
+
+const triggerBase =
+  "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium";
+
+const triggerState = (open: boolean, hasValue: boolean) =>
+  cn(
+    open
+      ? "border-[#004687] shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_3px_rgba(14,165,233,0.2)]"
+      : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+    hasValue ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+  );
+
 // ─── FieldLabel ───────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -92,33 +98,18 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
           align === "right" && "text-right",
           readOnly
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none"
-            : "bg-white text-gray-700"
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={
-          !readOnly
-            ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }
-            : undefined
-        }
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
       <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
       >
         {icon}
       </span>
@@ -154,24 +145,16 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          className={cn(triggerBase, "cursor-pointer", triggerState(open, !!value))}
         >
-          <span
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          >
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
             {icon}
           </span>
           <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
           {value ? (
             <span
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors"
-              style={{ color: "#93b8d8" }}
+              role="button"
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
               onClick={(e) => {
                 e.stopPropagation();
                 onChange("");
@@ -183,17 +166,25 @@ function SearchableCombobox({
           ) : (
             <ChevronsUpDown
               size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
             />
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" style={{ zIndex: 50 }} align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+      <PopoverContent
+        className={cn(popoverCls, "w-[var(--radix-popover-trigger-width)]")}
+        style={{ zIndex: 50 }}
+        align="start"
+      >
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
-            <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+            <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">
+              {emptyText}
+            </CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem
@@ -203,12 +194,14 @@ function SearchableCombobox({
                     onChange(opt.value);
                     setOpen(false);
                   }}
-                  className="flex items-center gap-2 text-sm cursor-pointer"
+                  className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                 >
                   <Check
                     size={13}
-                    className={cn("shrink-0 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
-                    style={{ color: BRAND }}
+                    className={cn(
+                      "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
+                      value === opt.value ? "opacity-100" : "opacity-0"
+                    )}
                   />
                   {opt.label}
                 </CommandItem>
@@ -230,53 +223,28 @@ const CreateCustomerReceipt: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
   const [throughCurrentAccount, setThroughCurrentAccount] = useState(false);
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <ReceiptText size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Customer Receipt-INR
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Accounts · Customer Receipt
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Layers size={13} />
-          Customer Receipt Details
-        </button>
-      </div>
+      <PageHeader
+        title="Customer Receipt-INR"
+        subtitle="Accounts · Customer Receipt"
+        icon={<ReceiptText size={15} className="text-white" />}
+        createButtonLabel="Customer Receipt Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form Body ─────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-5 p-5 flex-1">
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: BRAND_LIGHT }}
-            >
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               General
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1 : Type | Document | Document No. | Settled Date | Currency */}
@@ -370,25 +338,28 @@ const CreateCustomerReceipt: React.FC<{ onBack?: () => void }> = ({ onBack }) =>
                 <FieldLabel icon={Hash} label="Bank Ref No" />
                 <InputField icon={<Hash size={14} />} placeholder="Bank Ref No" />
               </div>
-              <label className="flex items-center gap-2 pb-2.5 cursor-pointer select-none">
-                <span
+              <label className="flex items-center gap-2 cursor-pointer select-none pb-2.5">
+                <button
+                  type="button"
                   onClick={() => setThroughCurrentAccount((v) => !v)}
-                  className="w-4 h-4 rounded flex items-center justify-center border shrink-0 transition-colors"
-                  style={{
-                    borderColor: throughCurrentAccount ? BRAND : "#d1dff0",
-                    background: throughCurrentAccount ? BRAND : "white",
-                  }}
+                  className={cn(
+                    "w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer",
+                    throughCurrentAccount
+                      ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+                      : "bg-white border-[#d1dff0] dark:bg-slate-900 dark:border-slate-600"
+                  )}
                 >
-                  {throughCurrentAccount && <Check size={11} color="white" strokeWidth={3} />}
+                  {throughCurrentAccount && <Check size={11} strokeWidth={3} color="white" />}
+                </button>
+                <span className="text-sm font-medium text-gray-600 dark:text-slate-300">
+                  Through Current Account
                 </span>
-                <span className="text-xs font-medium text-gray-500">Through Current Account</span>
               </label>
             </div>
 
             <button
               type="button"
-              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-md transition-all hover:shadow-lg hover:opacity-90 shrink-0"
-              style={{ background: BRAND }}
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-md transition-all hover:shadow-lg hover:opacity-90 shrink-0 bg-[#004687] dark:bg-[#3091ff]"
             >
               <BookOpen size={15} />
               Bills

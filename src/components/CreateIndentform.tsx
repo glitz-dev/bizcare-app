@@ -38,7 +38,6 @@ import {
     Trash2,
     RefreshCcw,
     ExternalLink,
-    ChevronLeft,
     FileText,
     Hash,
     Calendar,
@@ -148,10 +147,10 @@ function SearchableCombobox({
                     type="button"
                     disabled={disabled}
                     className={cn(
-                        "flex items-center justify-between w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white",
+                        "flex items-center justify-between w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-lg bg-white dark:bg-[#0d1117]",
                         "focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
-                        "hover:border-slate-300",
+                        "hover:border-slate-300 dark:hover:border-slate-500",
                         triggerClassName
                     )}
                 >
@@ -162,14 +161,14 @@ function SearchableCombobox({
                 </button>
             </PopoverTrigger>
             <PopoverContent
-                className={cn("p-0 w-[220px]", className)}
+                className={cn("p-0 w-[220px] dark:bg-[#161b22] dark:border-[#30363d]", className)}
                 align="start"
                 sideOffset={4}
             >
-                <Command>
+                <Command className="dark:bg-[#161b22]">
                     <CommandInput
                         placeholder={searchPlaceholder}
-                        className="h-8 text-xs"
+                        className="h-8 text-xs dark:text-slate-200"
                     />
                     <CommandList>
                         <CommandEmpty className="py-4 text-center text-xs text-slate-400">
@@ -184,13 +183,13 @@ function SearchableCombobox({
                                         onValueChange(opt.value === value ? "" : opt.value);
                                         setOpen(false);
                                     }}
-                                    className="text-xs cursor-pointer"
+                                    className="text-xs cursor-pointer dark:text-slate-200"
                                 >
                                     <Check
                                         size={11}
                                         className={cn(
                                             "mr-2 shrink-0",
-                                            value === opt.value ? "opacity-100 text-[#004687]" : "opacity-0"
+                                            value === opt.value ? "opacity-100 text-[#004687] dark:text-[#58a6ff]" : "opacity-0"
                                         )}
                                     />
                                     {opt.label}
@@ -207,8 +206,8 @@ function SearchableCombobox({
 // ─── Reusable Field Wrapper ───────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
     return (
-        <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-            <Icon size={12} className="text-[#004687]" />
+        <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+            <Icon size={12} className="text-[#004687] dark:text-[#58a6ff]" />
             {label}
         </label>
     );
@@ -217,12 +216,12 @@ function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: str
 // ─── Section Card ─────────────────────────────────────────────────────────────
 function SectionCard({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
     return (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                    <Icon size={12} className="text-[#004687]" />
+        <div className="rounded-xl border border-slate-200 dark:border-[#30363d] bg-white dark:bg-[#161b22] shadow-sm overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white dark:from-[#0278ff] dark:to-[#0278ff] border-b border-slate-100 dark:border-[#30363d]">
+                <div className="w-5 h-5 rounded-md bg-[#004687]/10 dark:bg-[#58a6ff]/15 flex items-center justify-center">
+                    <Icon size={12} className="text-[#004687] dark:text-white" />
                 </div>
-                <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">{title}</span>
+                <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">{title}</span>
             </div>
             <div className="p-4">{children}</div>
         </div>
@@ -237,7 +236,7 @@ function ClearableInput({ value, onChange, placeholder, className, ...rest }: Om
                 value={value as string}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
-                className={cn("w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 transition-all pr-7", className)}
+                className={cn("w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-lg bg-white dark:bg-[#0d1117] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all pr-7", className)}
                 {...rest}
             />
             {value && (
@@ -297,7 +296,7 @@ const LineItemRow = memo(
         onItemSelected: (lineId: number, itemId: number) => void;
     }) => {
         const cellCls = "px-2 py-2";
-        const inputCls = "h-7 text-[11px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#6F8FAF]/60 w-full px-2 transition";
+        const inputCls = "h-7 text-[11px] border border-slate-200 dark:border-[#30363d] dark:text-slate-200 rounded-lg bg-white dark:bg-[#0d1117] focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#6F8FAF]/60 w-full px-2 transition";
 
         const itemOptions: ComboboxOption[] = indentItems.map((i) => ({
             value: i.ItemName,
@@ -312,13 +311,13 @@ const LineItemRow = memo(
 
         return (
             <tr className={cn(
-                "border-b border-slate-100 transition-colors group",
-                idx % 2 === 0 ? "bg-white" : "bg-slate-50/50",
-                "hover:bg-blue-50/30"
+                "border-b border-slate-100 dark:border-[#30363d] transition-colors group",
+                idx % 2 === 0 ? "bg-white dark:bg-[#161b22]" : "bg-slate-50/50 dark:bg-[#1c2432]",
+                "hover:bg-blue-50/30 dark:hover:bg-[#1f2a3d]"
             )}>
                 {/* SI# */}
                 <td className="px-2 py-2 text-center">
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#004687]/10 text-[10px] font-bold text-[#004687]">
+                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#004687]/10 dark:bg-[#58a6ff]/15 text-[10px] font-bold text-[#004687] dark:text-[#58a6ff]">
                         {idx + 1}
                     </span>
                 </td>
@@ -392,7 +391,7 @@ const LineItemRow = memo(
 
                 <td className="px-2 py-2 text-center">
                     <button type="button" onClick={() => removeLine(line.id)}
-                        className="w-6 h-6 flex items-center justify-center rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all mx-auto opacity-0 group-hover:opacity-100">
+                        className="w-6 h-6 flex items-center justify-center rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 transition-all mx-auto opacity-0 group-hover:opacity-100">
                         <Trash2 size={12} />
                     </button>
                 </td>
@@ -711,17 +710,10 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                 error={salesOrdersError}
             />
 
-            <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden">
+            <div className="bg-white dark:bg-[#161b22] rounded-2xl border border-slate-200 dark:border-[#30363d] shadow-md overflow-hidden">
 
                 {/* ── Page Header ── */}
-                <div className="p-5 space-y-1 bg-slate-50/30">
-                    <button
-                        onClick={onClose}
-                        className="flex items-center gap-1.5 text-blue-500 hover:text-blue-600 cursor-pointer hover:text-black bg-white/10 hover:bg-white/20 px-3 py-0 rounded-lg transition-all text-xs font-semibold"
-                    >
-                        <ChevronLeft size={14} /> Back
-                    </button>
-
+                <div className="p-5 space-y-1 bg-slate-50/30 dark:bg-[#0d1117]/40">
                     {/* ── Section 1: Document Info ── */}
                     <SectionCard title="Document Information" icon={FileText}>
                         <div className="grid grid-cols-4 gap-4">
@@ -734,7 +726,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                                 <input
                                     value={indentNo}
                                     onChange={(e) => setIndentNo(e.target.value)}
-                                    className="w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all font-mono font-semibold text-[#004687]"
+                                    className="w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 dark:border-[#30363d] rounded-lg bg-white dark:bg-[#0d1117] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all font-mono font-semibold text-[#004687] dark:text-[#58a6ff]"
                                 />
                             </div>
                             <div>
@@ -743,7 +735,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                                     type="date"
                                     value={indentDate}
                                     onChange={(e) => setIndentDate(e.target.value)}
-                                    className="w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
+                                    className="w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-lg bg-white dark:bg-[#0d1117] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
                                 />
                             </div>
                             <div>
@@ -784,7 +776,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                                     size="sm"
                                     type="button"
                                     onClick={() => setSalesOrderModalOpen(true)}
-                                    className="h-9 px-4 bg-[#6F8FAF] hover:bg-[#004687] text-white text-[13px] font-semibold rounded-lg tracking-wider shadow-none gap-2 cursor-pointer transition-colors"
+                                    className="h-9 px-4 bg-[#6F8FAF] hover:bg-[#004687] dark:bg-slate-800 dark:hover:bg-slate-900 dark:border-white text-white text-[13px] font-semibold rounded-lg tracking-wider shadow-none gap-2 cursor-pointer transition-colors"
                                 >
                                     <ExternalLink size={12} /> Sales Orders
                                 </Button>
@@ -793,19 +785,19 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                     </SectionCard>
 
                     {/* ── Section 3: Line Items ── */}
-                    <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                        <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                    <div className="rounded-xl border border-slate-200 dark:border-[#30363d] bg-white dark:bg-[#161b22] shadow-sm overflow-hidden">
+                        <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white dark:from-[#1c2432] dark:to-[#161b22] border-b border-slate-100 dark:border-[#30363d]">
                             <div className="flex items-center gap-2">
-                                <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                                    <Package size={11} className="text-[#004687]" />
+                                <div className="w-5 h-5 rounded-md bg-[#004687]/10 dark:bg-[#58a6ff]/15 flex items-center justify-center">
+                                    <Package size={11} className="text-[#004687] dark:text-[#58a6ff]" />
                                 </div>
-                                <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">Line Items</span>
-                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#004687]/10 text-[#004687] text-[10px] font-bold">{lines.length}</span>
+                                <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Line Items</span>
+                                <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#004687]/10 dark:bg-[#58a6ff]/15 text-[#004687] dark:text-[#58a6ff] text-[10px] font-bold">{lines.length}</span>
                             </div>
                             <button
                                 type="button"
                                 onClick={() => setLines([newLineItem(1)])}
-                                className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-red-500 hover:bg-red-50 px-2 py-1 rounded-lg transition-all"
+                                className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 px-2 py-1 rounded-lg transition-all"
                                 title="Clear all rows"
                             >
                                 <Trash2 size={10} /> Clear All
@@ -827,7 +819,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                                     <col style={{ width: 40 }} />
                                 </colgroup>
                                 <thead>
-                                    <tr style={{ background: "linear-gradient(135deg, #004687 0%, #6F8FAF 100%)" }}>
+                                    <tr className="bg-[linear-gradient(135deg,#004687_0%,#6F8FAF_100%)] dark:bg-[linear-gradient(135deg,#0f172a_0%,#1e293b_100%)]">
                                         {[
                                             { label: "SI#", icon: null, center: true },
                                             { label: "Item", icon: Package },
@@ -879,9 +871,9 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                         <button
                             type="button"
                             onClick={addLine}
-                            className="w-full py-2.5 text-[11px] font-bold text-[#004687] hover:bg-[#004687]/5 border-t border-slate-100 flex items-center justify-center gap-2 transition-colors cursor-pointer group"
+                            className="w-full py-2.5 text-[11px] font-bold text-[#004687] dark:text-[#58a6ff] hover:bg-[#004687]/5 dark:hover:bg-[#58a6ff]/10 border-t border-slate-100 dark:border-[#30363d] flex items-center justify-center gap-2 transition-colors cursor-pointer group"
                         >
-                            <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 group-hover:border-[#004687] flex items-center justify-center transition-colors">
+                            <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 dark:border-[#58a6ff]/40 group-hover:border-[#004687] dark:group-hover:border-[#58a6ff] flex items-center justify-center transition-colors">
                                 <Plus size={10} />
                             </span>
                             Add Line Item
@@ -932,30 +924,30 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
 
                     {/* ── Section 5: Remarks + Net Qty ── */}
                     <div className="grid grid-cols-3 gap-4">
-                        <div className="col-span-2 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                                <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                                    <MessageSquare size={11} className="text-[#004687]" />
+                        <div className="col-span-2 rounded-xl border border-slate-200 dark:border-[#30363d] bg-white dark:bg-[#161b22] shadow-sm overflow-hidden">
+                            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white dark:from-[#1c2432] dark:to-[#161b22] border-b border-slate-100 dark:border-[#30363d]">
+                                <div className="w-5 h-5 rounded-md bg-[#004687]/10 dark:bg-[#58a6ff]/15 flex items-center justify-center">
+                                    <MessageSquare size={11} className="text-[#004687] dark:text-[#58a6ff]" />
                                 </div>
-                                <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">Remarks</span>
+                                <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Remarks</span>
                             </div>
                             <div className="p-4">
                                 <Textarea
                                     value={remarks}
                                     onChange={(e) => setRemarks(e.target.value)}
                                     placeholder="Add any remarks or special instructions…"
-                                    className="text-[13px] text-slate-700 border border-slate-200 rounded-lg resize-none h-[72px] focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:border-sky-400 bg-white placeholder:text-slate-300 transition-all"
+                                    className="text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-lg resize-none h-[72px] focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:border-sky-400 bg-white dark:bg-[#0d1117] placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                 />
                             </div>
                         </div>
 
                         <div className="flex flex-col gap-3">
                             {/* Net Qty card */}
-                            <div className="rounded-xl border border-[#004687]/20 bg-gradient-to-br from-[#004687]/5 to-[#6F8FAF]/5 shadow-sm p-4 flex-1 flex flex-col justify-center">
-                                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-1 flex items-center gap-1.5">
+                            <div className="rounded-xl border border-[#004687]/20 dark:border-[#58a6ff]/25 bg-gradient-to-br from-[#004687]/5 to-[#6F8FAF]/5 dark:from-[#58a6ff]/10 dark:to-[#6F8FAF]/10 shadow-sm p-4 flex-1 flex flex-col justify-center">
+                                <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest mb-1 flex items-center gap-1.5">
                                     <BarChart3 size={10} className="text-[#6F8FAF]" /> Net Quantity
                                 </p>
-                                <p className="text-2xl font-bold text-[#004687]">
+                                <p className="text-2xl font-bold text-[#004687] dark:text-[#58a6ff]">
                                     {netQty > 0 ? netQty.toLocaleString() : <span className="text-slate-300">—</span>}
                                 </p>
                                 <p className="text-[10px] text-slate-400 mt-0.5">across {lines.length} line{lines.length !== 1 ? "s" : ""}</p>
@@ -965,7 +957,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                 </div>
 
                 {/* ── Footer ── */}
-                <div className="bg-white border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
+                <div className="bg-white dark:bg-[#161b22] border-t border-slate-200 dark:border-[#30363d] px-6 py-3.5 flex items-center justify-between">
                     <p className="text-[10px] text-slate-400 flex items-center gap-1">
                         <Info size={10} /> All fields marked are required before submission
                     </p>
@@ -974,7 +966,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                             variant="outline"
                             size="sm"
                             onClick={onClose}
-                            className="h-9 px-5 text-[13px] font-medium border-slate-200 text-slate-600 hover:bg-slate-100 rounded-lg"
+                            className="h-9 px-5 text-[13px] font-medium border-slate-200 dark:border-[#30363d] dark:bg-transparent text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1c2432] rounded-lg"
                         >
                             Cancel
                         </Button>
@@ -982,7 +974,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                             variant="outline"
                             size="sm"
                             onClick={handleClear}
-                            className="h-9 px-5 text-[13px] font-medium border-amber-200 text-amber-600 hover:bg-amber-50 hover:border-amber-300 rounded-lg gap-1.5"
+                            className="h-9 px-5 text-[13px] font-medium border-amber-200 dark:border-amber-500/40 dark:bg-transparent text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 hover:border-amber-300 rounded-lg gap-1.5"
                         >
                             <RefreshCcw size={12} /> Clear
                         </Button>
@@ -990,7 +982,7 @@ export function CreateIndentForm({ onClose, onSuccess, isEditMode = false,
                             size="sm"
                             onClick={handleSubmit}
                             disabled={saveIndentLoading}
-                            className="h-9 px-6 text-[13px] font-semibold bg-[#004687] hover:bg-[#003a70] text-white rounded-lg shadow-none gap-1.5 transition-colors disabled:opacity-70 cursor-pointer"
+                            className="h-9 px-6 text-[13px] font-semibold bg-[#004687] hover:bg-[#003a70] dark:bg-[#58a6ff] dark:hover:bg-[#79b8ff] text-white dark:text-[#0d1117] rounded-lg shadow-none gap-1.5 transition-colors disabled:opacity-70 cursor-pointer"
                         >
                             {saveIndentLoading ? (
                                 <>

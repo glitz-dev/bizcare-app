@@ -27,6 +27,42 @@ export interface CreateStatePayload {
     Active: boolean;
 }
 
+export interface StateCountryM {
+    CountryID: number;
+    CountryName: string;
+    CountryCode: string;
+    CompanyID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    CountryGUID: string;
+}
+
+// Response of GetState?ID=
+export interface StateDetail {
+    CountryM: StateCountryM | null;
+    StateID: number;
+    StateName: string;
+    StateCode: string;
+    StateNumber: string;
+    CompanyID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    StateGUID: string;
+    CountryID: number;
+    CountryName?: string;
+    Common: boolean;
+    Active: boolean;
+}
+
+// Payload of UpdateState: the full StateDetail object, with edited values applied
+export type UpdateStatePayload = StateDetail;
+
 // ─── Params ───────────────────────────────────────────────────────────────────
 
 export interface FetchAllStatesParams {
@@ -61,6 +97,18 @@ export interface DeleteStateParams {
     finYearId?: number; // default 2
 }
 
+export interface FetchStateParams {
+    stateId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface UpdateStateParams {
+    payload: UpdateStatePayload;
+    companyId?: number;
+    finYearId?: number;
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface StateState {
@@ -83,6 +131,16 @@ export interface StateState {
     // Delete state
     deleteStateLoading: boolean;
     deleteStateError: string | null;
+
+    // Single state (for edit)
+    stateDetail: StateDetail | null;
+    stateDetailLoading: boolean;
+    stateDetailError: string | null;
+
+    // Update state
+    updateStateLoading: boolean;
+    updateStateError: string | null;
+    updateStateSuccess: boolean;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -106,6 +164,14 @@ const initialState: StateState = {
 
     deleteStateLoading: false,
     deleteStateError: null,
+
+    stateDetail: null,
+    stateDetailLoading: false,
+    stateDetailError: null,
+
+    updateStateLoading: false,
+    updateStateError: null,
+    updateStateSuccess: false,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -311,6 +377,77 @@ export const deleteState = createAsyncThunk<
     }
 );
 
+export const fetchState = createAsyncThunk<
+    StateDetail,
+    FetchStateParams,
+    { state: RootState; rejectValue: string }
+>(
+    "state/fetchState",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/State/GetState?ID=${params.stateId}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const data: StateDetail = await response.json();
+            return data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const updateState = createAsyncThunk<
+    void,
+    UpdateStateParams,
+    { state: RootState; rejectValue: string }
+>(
+    "state/updateState",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/State/UpdateState`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            // The API returns an empty body on success, so only the HTTP status is checked.
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const stateSlice = createSlice({
     name: "state",
     initialState,
@@ -330,6 +467,14 @@ const stateSlice = createSlice({
         clearCreateStateStatus(state) {
             state.createStateError = null;
             state.createStateSuccess = false;
+        },
+        clearStateDetail(state) {
+            state.stateDetail = null;
+            state.stateDetailError = null;
+        },
+        clearUpdateStateStatus(state) {
+            state.updateStateError = null;
+            state.updateStateSuccess = false;
         },
         resetState() {
             return initialState;
@@ -405,6 +550,35 @@ const stateSlice = createSlice({
             .addCase(deleteState.rejected, (state, action) => {
                 state.deleteStateLoading = false;
                 state.deleteStateError = action.payload ?? "Unknown error";
+            })
+
+            // GetState (single)
+            .addCase(fetchState.pending, (state) => {
+                state.stateDetailLoading = true;
+                state.stateDetailError = null;
+            })
+            .addCase(fetchState.fulfilled, (state, action) => {
+                state.stateDetailLoading = false;
+                state.stateDetail = action.payload;
+            })
+            .addCase(fetchState.rejected, (state, action) => {
+                state.stateDetailLoading = false;
+                state.stateDetailError = action.payload ?? "Unknown error";
+            })
+
+            // UpdateState
+            .addCase(updateState.pending, (state) => {
+                state.updateStateLoading = true;
+                state.updateStateError = null;
+                state.updateStateSuccess = false;
+            })
+            .addCase(updateState.fulfilled, (state) => {
+                state.updateStateLoading = false;
+                state.updateStateSuccess = true;
+            })
+            .addCase(updateState.rejected, (state, action) => {
+                state.updateStateLoading = false;
+                state.updateStateError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -416,6 +590,8 @@ export const {
     clearCountryStartWith,
     clearDuplicateCheck,
     clearCreateStateStatus,
+    clearStateDetail,
+    clearUpdateStateStatus,
     resetState,
 } = stateSlice.actions;
 

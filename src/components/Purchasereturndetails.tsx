@@ -49,11 +49,11 @@ import {
   Percent,
   Tag,
   ShieldCheck,
-  ArrowLeft,
   Loader2,
   ChevronsUpDown,
   Check,
 } from "lucide-react";
+import { PageHeader } from "@/common/PageHeader";
 import {
   Popover,
   PopoverContent,
@@ -463,66 +463,75 @@ export default function PurchaseReturnDetails({
     const totalSGST = lines.reduce((s, l) => s + l.taxAmount * (l.sgst / (l.sgst + l.cgst || 1)), 0);
     const totalCGST = lines.reduce((s, l) => s + l.taxAmount * (l.cgst / (l.sgst + l.cgst || 1)), 0);
 
+    // Coercion helpers — keep every payload value the declared datatype
+    const n = (v: unknown, d = 0): number => {
+      const x = Number(v);
+      return Number.isFinite(x) ? x : d;
+    };
+    const nOrNull = (v: unknown): number | null =>
+      v === null || v === undefined || v === "" ? null : n(v);
+    const sOrNull = (v: unknown): string | null =>
+      v === null || v === undefined || v === "" ? null : String(v);
+
     const detailItems = lines.map((l): import("../store/features/inventory/procurement/purchaseReturnSlice").PurchaseReturnDetailBody => {
-      // Declare originalItem FIRST before using it
       const originalItem = selectedPurchaseDetail?.LstPurchaseDetails.find(
         (d) => d.ItemCode === l.itemCode
       );
 
       // Recalculate GST amounts based on actual return qty
       const taxableAmt = l.pRate * l.retQty - l.discAmount;
-      const sgstAmt = taxableAmt * ((originalItem?.SGSTPer ?? 0) / 100);
-      const cgstAmt = taxableAmt * ((originalItem?.CGSTPer ?? 0) / 100);
+      const sgstAmt = taxableAmt * (n(originalItem?.SGSTPer) / 100);
+      const cgstAmt = taxableAmt * (n(originalItem?.CGSTPer) / 100);
 
       return {
-        PurchaseID:          selectedPurchaseForReturn!.PurchaseID,
-        PurchaseMasterID:    originalItem?.PurchaseMasterID ?? 0,
+        PurchaseID:          n(selectedPurchaseForReturn!.PurchaseID),
+        PurchaseMasterID:    n(originalItem?.PurchaseMasterID),
         PurchaseM:           null,
         OrderDetailID:       null,
         PurchaseOrderT:      null,
-        ItemID:              originalItem?.ItemID ?? 0,
-        ItemName:            l.item,
-        ItemCode:            l.itemCode,
-        Quantity:            l.purQty,
-        ReturnQty:           l.retQty,
-        PurchaseRate:        l.pRate,
-        DiscountPercentage:  l.discPercent,
-        DiscountAmount:      l.discAmount,
-        Amount:              l.pRate * l.retQty,
-        NetPRate:            originalItem?.NetPRate ?? l.pRate,
-        SGSTPer:             originalItem?.SGSTPer ?? null,
-        CGSTPer:             originalItem?.CGSTPer ?? null,
-        IGSTPer:             originalItem?.IGSTPer ?? null,
-        UTGSTPer:            originalItem?.UTGSTPer ?? null,
-        CESSPer:             originalItem?.CESSPer ?? null,
-        VATPer:              originalItem?.VATPer ?? null,
+        ItemID:              n(originalItem?.ItemID),
+        ItemName:            String(l.item ?? ""),
+        ItemCode:            String(l.itemCode ?? ""),
+        Quantity:            n(l.purQty),
+        ReturnQty:           n(l.retQty),
+        PurchaseRate:        n(l.pRate),
+        DiscountPercentage:  n(l.discPercent),
+        DiscountAmount:      n(l.discAmount),
+        Amount:              n(l.pRate * l.retQty),
+        NetPRate:            n(originalItem?.NetPRate ?? l.pRate),
+        SGSTPer:             nOrNull(originalItem?.SGSTPer),
+        CGSTPer:             nOrNull(originalItem?.CGSTPer),
+        IGSTPer:             nOrNull(originalItem?.IGSTPer),
+        UTGSTPer:            nOrNull(originalItem?.UTGSTPer),
+        CESSPer:             nOrNull(originalItem?.CESSPer),
+        VATPer:              nOrNull(originalItem?.VATPer),
         SGSTAmt:             parseFloat(sgstAmt.toFixed(2)),
         CGSTAmt:             parseFloat(cgstAmt.toFixed(2)),
-        IGSTAmt:             originalItem?.IGSTAmt ?? 0,
-        UTGSTAmt:            originalItem?.UTGSTAmt ?? 0,
-        CESSAmt:             originalItem?.CESSAmt ?? 0,
-        VATAmt:              originalItem?.VATAmt ?? 0,
-        TaxPercentage:       l.taxPercent,
-        TaxRate:             parseFloat(String(originalItem?.TaxRate ?? 0)),
-        PurchaseUnitID:      originalItem?.PurchaseUnitID ?? 0,
-        ItemUnitName:        originalItem?.ItemUnitName ?? "",
-        UnitMultiplier:      originalItem?.UnitMultiplier ?? 1,
-        SalesRate:           originalItem?.SalesRate ?? 0,
-        MRP:                 originalItem?.MRP ?? 0,
-        Free:                originalItem?.Free ?? 0,
-        HeadID:              originalItem?.HeadID ?? 0,
-        CreditOrDebit:       originalItem?.CreditOrDebit ?? 0,
-        CreditOrDebitName:   originalItem?.CreditOrDebitName ?? "",
+        IGSTAmt:             n(originalItem?.IGSTAmt),
+        UTGSTAmt:            n(originalItem?.UTGSTAmt),
+        CESSAmt:             n(originalItem?.CESSAmt),
+        VATAmt:              n(originalItem?.VATAmt),
+        TaxPercentage:       n(l.taxPercent),
+        TaxRate:             n(originalItem?.TaxRate),
+        PurchaseUnitID:      n(originalItem?.PurchaseUnitID),
+        ItemUnitName:        String(originalItem?.ItemUnitName ?? ""),
+        UnitMultiplier:      n(originalItem?.UnitMultiplier, 1),
+        SalesRate:           n(originalItem?.SalesRate),
+        MRP:                 n(originalItem?.MRP),
+        Free:                n(originalItem?.Free),
+        HeadID:              n(originalItem?.HeadID),
+        CreditOrDebit:       n(originalItem?.CreditOrDebit),
+        CreditOrDebitName:   String(originalItem?.CreditOrDebitName ?? ""),
         Returned:            false,
-        StockTypeID:         originalItem?.StockTypeID ?? 0,
-        StoreID:             defaultStore!.StoreID,
-        OrderedQty:          originalItem?.OrderedQty ?? 0,
-        BatchNo:             originalItem?.BatchNo ?? null,
-        BatchName:           originalItem?.BatchName ?? null,
-        ManufactureDate:     originalItem?.ManufactureDate ?? null,
-        ExpiaryDate:         originalItem?.ExpiaryDate ?? null,
-        GstCategoryDesc:     originalItem?.GstCategoryDesc ?? null,
-        PurchaseDate:        originalItem?.PurchaseDate ?? returnDate,
+        StockTypeID:         n(originalItem?.StockTypeID),
+        StoreID:             n(defaultStore!.StoreID),
+        OrderedQty:          n(originalItem?.OrderedQty),
+        BatchNo:             sOrNull(originalItem?.BatchNo),
+        BatchName:           sOrNull(originalItem?.BatchName),
+        ManufactureDate:     sOrNull(originalItem?.ManufactureDate),
+        ExpiaryDate:         sOrNull(originalItem?.ExpiaryDate),
+        GstCategoryDesc:     sOrNull(originalItem?.GstCategoryDesc),
+        PurchaseDate:        String(originalItem?.PurchaseDate ?? returnDate),
       };
     });
 
@@ -531,31 +540,30 @@ export default function PurchaseReturnDetails({
     const body: import("../store/features/inventory/procurement/purchaseReturnSlice").SavePurchaseReturnBody = {
       ReturnDateStr:           returnDate,
       ReturnDate:              returnDateISO,
-      ReturnNo:                returnNo,
-      DocumentID:              selectedDocument!.DocumentID,
-      DocumentName:            selectedDocument!.DocumentName,
-      SupplierID:              selectedSupplier!.SupplierID,
-      SupplierName:            selectedSupplier!.SupplierName,
-      PurchaseID:              selectedPurchaseForReturn!.PurchaseID,
-      PurchaseNo:              selectedPurchaseForReturn!.InvoiceNo,
-      InvoiceTypeID:           selectedPurchaseDetail?.InvoiceTypeID ?? 0,
+      ReturnNo:                String(returnNo),
+      DocumentID:              n(selectedDocument!.DocumentID),
+      DocumentName:            String(selectedDocument!.DocumentName),
+      SupplierID:              n(selectedSupplier!.SupplierID),
+      SupplierName:            String(selectedSupplier!.SupplierName),
+      PurchaseID:              n(selectedPurchaseForReturn!.PurchaseID),
+      PurchaseNo:              String(selectedPurchaseForReturn!.InvoiceNo),
+      InvoiceTypeID:           n(selectedPurchaseDetail?.InvoiceTypeID),
       // Always use the tax type from the loaded purchase detail, not the dropdown
-      InvoiceTaxTypeID:        selectedPurchaseDetail?.InvoiceTaxTypeID ?? selectedInvoiceTaxType?.InvoiceTaxTypeID ?? 0,
-      InvoiceTaxType:          selectedPurchaseDetail?.InvoiceTaxType   ?? selectedInvoiceTaxType?.InvoiceTaxType   ?? "",
-      PaymentTypeID:           selectedPaymentType!.PaymentTypeID,
-      PaymentTypeName:         selectedPaymentType!.PaymentTypeName,
-      StoreID:                 defaultStore!.StoreID,
-      StoreName:               defaultStore!.StoreName,
-      HeadID:                  selectedAccHead?.HeadID ?? 0,
-      PRAcHeadID:              selectedAllAccHead?.HeadID ?? 0,
-      DebitHeadName:           selectedDocument!.DebitAccount,
-      TaxMasterID:             selectedDocument!.TaxMasterID,
-      IsGST:                   selectedDocument!.IsGST,
+      InvoiceTaxTypeID:        n(selectedPurchaseDetail?.InvoiceTaxTypeID ?? selectedInvoiceTaxType?.InvoiceTaxTypeID),
+      InvoiceTaxType:          String(selectedPurchaseDetail?.InvoiceTaxType ?? selectedInvoiceTaxType?.InvoiceTaxType ?? ""),
+      PaymentTypeID:           n(selectedPaymentType!.PaymentTypeID),
+      PaymentTypeName:         String(selectedPaymentType!.PaymentTypeName),
+      StoreID:                 n(defaultStore!.StoreID),
+      StoreName:               String(defaultStore!.StoreName),
+      HeadID:                  n(selectedAccHead?.HeadID),
+      PRAcHeadID:              n(selectedAllAccHead?.HeadID),
+      DebitHeadName:           String(selectedDocument!.DebitAccount ?? ""),
+      TaxMasterID:             n(selectedDocument!.TaxMasterID),
+      IsGST:                   Boolean(selectedDocument!.IsGST),
       GrossAmount:             grossAmount.toFixed(3),
       TotalDiscount:           totalDisc.toFixed(3),
       BillwiseDiscountPer:     0,
       BillwiseDiscountAmt:     "0.000",
-      // Consistent 3-decimal formatting for all monetary string fields
       TotalTax:                totalTax.toFixed(3),
       TotalSGSTAmt:            parseFloat(totalSGST.toFixed(2)),
       TotalCGSTAmt:            parseFloat(totalCGST.toFixed(2)),
@@ -567,19 +575,17 @@ export default function PurchaseReturnDetails({
       OtherAdditionalAmount:   "0.000",
       OtherDeductionAmount:    "0.000",
       PreNetAmount:            preNet.toFixed(3),
-      NetAmount:               netAmount.toFixed(3),
+      NetAmount:               netAmount.toFixed(2),
       NetAmountBase:           "0.00",
       NetTotal:                netAmount.toFixed(3),
       TotalQuantity:           totalQty.toFixed(3),
-      RoundOff:                roundOff,
-      // ✅ FIX: Include RoundOffAmount and RoundOffAmountBase that were missing
-      RoundOffAmount:          roundOffAmt,
-      RoundOffAmountBase:      0,
+      RoundOff:                Boolean(roundOff),
       TaxPercHead:             "Tax %",
       TaxAmountHead:           "Tax Amt",
-      SupInvoiceDate:          selectedPurchaseDetail?.SupInvoiceDate ?? null,
+      // Empty string from the API must go out as null, like the reference payload
+      SupInvoiceDate:          sOrNull(selectedPurchaseDetail?.SupInvoiceDate),
       ChequeDate:              null,
-      Remarks:                 remarks,
+      ...(remarks ? { Remarks: remarks } : {}),
       LstPurchaseReturnDetails: detailItems,
     };
 
@@ -609,32 +615,14 @@ export default function PurchaseReturnDetails({
 
   return (
     <div className="font-[system-ui,sans-serif]">
+      <PageHeader
+        title="Purchase Return"
+        subtitle="Return Invoice Management"
+        icon={<PackageX size={16} className="text-white" />}
+        createButtonLabel="Purchase Return List"
+        onCreateClick={() => setShowDetails(false)}
+      />
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
-
-        {/* ── Top Header Bar ── */}
-        <div className="bg-[#004687] dark:bg-blue-950 px-5 py-3 flex items-center justify-between border-b dark:border-blue-900">
-          <div className="flex items-center gap-3">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center">
-                <PackageX size={14} className="text-white" />
-              </div>
-              <div>
-                <p className="text-white font-bold text-sm tracking-wide">PURCHASE RETURN</p>
-                <p className="text-white/60 text-[10px] tracking-wider uppercase">
-                  Return Invoice Management
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <button
-            onClick={() => setShowDetails(false)}
-            className="flex items-center gap-1.5 text-white/70 hover:text-white text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
-          >
-            <ArrowLeft size={13} color="#fff" />
-            Back to List
-          </button>
-        </div>
 
         {/* ── Success Banner ── */}
         {saved && (
@@ -667,7 +655,7 @@ export default function PurchaseReturnDetails({
           {/* ── Form Card ── */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
 
-            <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-blue-900 dark:via-blue-800 dark:to-blue-700 border-b border-[#004687]/20 dark:border-blue-800/50">
+            <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
               <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
                 <FileText size={13} className="text-white" />
               </div>
@@ -1144,7 +1132,7 @@ export default function PurchaseReturnDetails({
           {/* ── Items Table Card ── */}
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
 
-            <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-blue-900 dark:via-blue-800 dark:to-blue-700 border-b border-[#004687]/20 dark:border-blue-800/50">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
               <div className="flex items-center gap-2">
                 <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
                   <ArrowLeftRight size={13} className="text-white" />
@@ -1437,7 +1425,7 @@ export default function PurchaseReturnDetails({
             <button
               onClick={handleSubmit}
               disabled={saving}
-              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-blue-600 hover:bg-[#003a70] dark:hover:bg-blue-700 text-white rounded-lg shadow-none gap-1.5 flex items-center transition-colors disabled:opacity-70 cursor-pointer"
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white rounded-lg shadow-none gap-1.5 flex items-center transition-colors disabled:opacity-70 cursor-pointer"
             >
               {saving ? (
                 <>

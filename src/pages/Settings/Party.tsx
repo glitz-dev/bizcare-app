@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
-import { Users, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Users, Search, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import type { Column } from "react-data-grid";
 
 import { PageHeader } from "../../common/PageHeader";
@@ -49,8 +49,8 @@ function PartyStatusBadge({ status }: { status: PartyRow["status"] }) {
       className={cn(
         "inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border",
         status === "Active"
-          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-          : "bg-red-50 text-red-600 border-red-200"
+          ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-900/30 dark:text-emerald-400 dark:border-emerald-800"
+          : "bg-red-50 text-red-600 border-red-200 dark:bg-red-900/30 dark:text-red-400 dark:border-red-800"
       )}
     >
       {status}
@@ -82,27 +82,30 @@ const columns: Column<PartyRow>[] = [
   {
     key: "code",
     name: "Code",
+    resizable: true,
     width: 90,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
     renderCell: ({ row }) => (
-      <span className="font-semibold text-slate-700">{row.code || "—"}</span>
+      <span className="font-semibold text-slate-700 dark:text-slate-200">{row.code || "—"}</span>
     ),
   },
   {
     key: "party",
     name: "Party",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
     renderCell: ({ row }) => (
-      <span className="font-medium text-slate-700">{row.party || "—"}</span>
+      <span className="font-semibold text-slate-700 dark:text-slate-200">{row.party || "—"}</span>
     ),
   },
   {
     key: "partyCategory",
     name: "Party Category",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
@@ -111,8 +114,8 @@ const columns: Column<PartyRow>[] = [
         className={cn(
           "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border",
           row.partyCategory === "SUPPLIER"
-            ? "bg-indigo-50 text-indigo-700 border-indigo-200"
-            : "bg-sky-50 text-sky-700 border-sky-200"
+            ? "bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-900/30 dark:text-indigo-300 dark:border-indigo-800"
+            : "bg-sky-50 text-sky-700 border-sky-200 dark:bg-sky-900/30 dark:text-sky-300 dark:border-sky-800"
         )}
       >
         {row.partyCategory}
@@ -122,64 +125,72 @@ const columns: Column<PartyRow>[] = [
   {
     key: "address",
     name: "Address",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600 truncate">{row.address || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300 truncate">{row.address || "—"}</span>,
   },
   {
     key: "country",
     name: "Country",
+    resizable: true,
     width: 100,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.country || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.country || "—"}</span>,
   },
   {
     key: "phoneNo",
     name: "Phone No.",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600 truncate">{row.phoneNo || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300 truncate">{row.phoneNo || "—"}</span>,
   },
   {
     key: "gstNo",
     name: "GST No.",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.gstNo || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.gstNo || "—"}</span>,
   },
   {
     key: "email",
     name: "Email",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.email || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.email || "—"}</span>,
   },
   {
     key: "partyCredit",
     name: "Party Credit",
+    resizable: true,
     width: 110,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600 tabular-nums">{row.partyCredit}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300 tabular-nums">{row.partyCredit}</span>,
   },
   {
     key: "localOrOverseas",
     name: "Local/Overseas",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.localOrOverseas}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.localOrOverseas}</span>,
   },
   {
     key: "status",
     name: "Status",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
@@ -188,24 +199,31 @@ const columns: Column<PartyRow>[] = [
   {
     key: "lastActivityBy",
     name: "Last Activity By",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.lastActivityBy || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.lastActivityBy || "—"}</span>,
   },
   {
     key: "lastActivityDate",
     name: "Last Activity Date",
+    resizable: true,
     renderHeaderCell: (props) => (
       <FilterHeader column={props.column} filterValue="" onFilterChange={() => {}} />
     ),
-    renderCell: ({ row }) => <span className="text-slate-600">{row.lastActivityDate || "—"}</span>,
+    renderCell: ({ row }) => <span className="text-slate-600 dark:text-slate-300">{row.lastActivityDate || "—"}</span>,
   },
   {
     key: "actions",
     name: "Actions",
     width: 100,
-    renderCell: ({ row }) => <ActionsCell row={row} onEdit={() => {}} onDelete={() => {}} />,
+    resizable: false,
+    renderCell: ({ row }) => (
+      <div className="flex items-center justify-center h-full">
+        <ActionsCell row={row} onEdit={() => {}} onDelete={() => {}} />
+      </div>
+    ),
   },
 ];
 
@@ -239,7 +257,7 @@ export default function Party() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
       <PageHeader
         title="PARTY"
         subtitle="Manage suppliers and customers"
@@ -248,67 +266,91 @@ export default function Party() {
         onCreateClick={() => setView("create")}
       />
 
-      <div className="p-5 space-y-3">
-        {/* ── Show entries / Search toolbar ───────────────────────────── */}
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3">
-          <div className="flex items-center gap-2">
-            <span className="text-xs font-semibold text-slate-600">Show</span>
-            <Select value="15">
-              <SelectTrigger className="h-8 w-16 text-xs border-slate-200 focus:ring-1">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="10">10</SelectItem>
-                <SelectItem value="15">15</SelectItem>
-                <SelectItem value="25">25</SelectItem>
-                <SelectItem value="50">50</SelectItem>
-              </SelectContent>
-            </Select>
-            <span className="text-xs font-semibold text-slate-600">entries</span>
-          </div>
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-3 bg-slate-50/30 dark:bg-slate-950">
+          {/* ── Show entries / Search toolbar ───────────────────────────── */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Show</span>
+              <Select value="15">
+                <SelectTrigger className="h-8 w-16 text-xs border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 focus:ring-1">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
+                  <SelectItem value="10" className="dark:text-slate-200 dark:focus:bg-slate-800">10</SelectItem>
+                  <SelectItem value="15" className="dark:text-slate-200 dark:focus:bg-slate-800">15</SelectItem>
+                  <SelectItem value="25" className="dark:text-slate-200 dark:focus:bg-slate-800">25</SelectItem>
+                  <SelectItem value="50" className="dark:text-slate-200 dark:focus:bg-slate-800">50</SelectItem>
+                </SelectContent>
+              </Select>
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">entries</span>
+            </div>
 
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            <span className="text-xs font-semibold text-slate-600 shrink-0">Search:</span>
-            <div className="relative w-full sm:w-64">
-              <Search
-                size={14}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-              <Input
-                placeholder="Search party, code, address..."
-                className="h-9 pl-9 text-sm border-slate-200 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
-              />
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                Search:
+              </span>
+              <div className="relative w-full sm:w-64">
+                <Search
+                  size={14}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500"
+                />
+                <Input
+                  placeholder="Search party, code, address..."
+                  className="h-9 pl-9 text-sm border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 focus-visible:ring-1"
+                  style={{ ["--tw-ring-color" as any]: BRAND }}
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        {/* ── Table ───────────────────────────────────────────────────── */}
-        {partyListLoading ? (
-          <div className="flex items-center justify-center rounded-xl border border-slate-100 bg-white py-16 text-sm text-slate-500">
-            Loading parties...
+          {/* ── Table ───────────────────────────────────────────────────── */}
+          <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+            {partyListLoading ? (
+              <div className="flex flex-col items-center justify-center gap-2 py-16">
+                <Loader2
+                  size={26}
+                  className="animate-spin text-[#004687] dark:text-blue-400"
+                />
+                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Loading parties...
+                </span>
+              </div>
+            ) : partyListError ? (
+              <div className="text-center text-sm text-red-500 dark:text-red-400 py-6">
+                {partyListError}
+              </div>
+            ) : (
+              <DataTable columns={columns} rows={rows} rowKey="id" />
+            )}
           </div>
-        ) : partyListError ? (
-          <div className="flex items-center justify-center rounded-xl border border-red-100 bg-red-50 py-16 text-sm text-red-600">
-            {partyListError}
-          </div>
-        ) : (
-          <DataTable columns={columns} rows={rows} rowKey="id" />
-        )}
 
-        {/* ── Pagination (visual only) ──────────────────────────────── */}
-        <div className="flex items-center justify-between px-2">
-          <div className="text-xs text-slate-500 font-medium">
-            Showing 1 to {rows.length} of {rows.length} entries
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="outline" size="sm" disabled className="h-8 text-xs px-3 bg-white">
-              <ChevronLeft size={14} className="mr-1" /> Prev
-            </Button>
-            <div className="text-xs font-semibold px-2 text-slate-600">Page 1 of 1</div>
-            <Button variant="outline" size="sm" disabled className="h-8 text-xs px-3 bg-white">
-              Next <ChevronRight size={14} className="ml-1" />
-            </Button>
+          {/* ── Pagination (visual only) ──────────────────────────────── */}
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3">
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              Showing 1 to {rows.length} of {rows.length} entries
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                className="h-8 text-xs px-3 bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                <ChevronLeft size={14} className="mr-1" /> Prev
+              </Button>
+              <div className="text-xs font-semibold px-2 text-slate-600 dark:text-slate-300">
+                Page 1 of 1
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled
+                className="h-8 text-xs px-3 bg-white dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+              >
+                Next <ChevronRight size={14} className="ml-1" />
+              </Button>
+            </div>
           </div>
         </div>
       </div>

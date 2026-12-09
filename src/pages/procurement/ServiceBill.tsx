@@ -13,7 +13,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Plus, Search, RotateCcw, FileText, CalendarDays } from "lucide-react";
+import { PageHeader } from "@/common/PageHeader";
+import { Search, RotateCcw, FileText, CalendarDays } from "lucide-react";
 import ServiceBillDetail from "../../components/ServiceBillDetails";
 import {
   fetchPurchaseList,
@@ -44,6 +45,7 @@ export default function ServiceBill() {
   const [fromDate, setFromDate] = useState(fiveYearsAgo);
   const [toDate, setToDate] = useState(today);
   const [showDetail, setShowDetail] = useState(false);
+  const [searched, setSearched] = useState(false);
 
   // ─── Fetch on mount ───────────────────────────────────────────────────────────
   useEffect(() => {
@@ -52,7 +54,7 @@ export default function ServiceBill() {
         fromDate: toApiDate(fiveYearsAgo),
         toDate: toApiDate(today),
       })
-    );
+    ).then(() => setSearched(true));
   }, [dispatch]);
 
   // ─── Search / Reset ───────────────────────────────────────────────────────────
@@ -62,18 +64,19 @@ export default function ServiceBill() {
         fromDate: toApiDate(fromDate),
         toDate: toApiDate(toDate),
       })
-    );
+    ).then(() => setSearched(true));
   }, [dispatch, fromDate, toDate]);
 
   const handleReset = useCallback(() => {
     setFromDate(fiveYearsAgo);
     setToDate(today);
+    setSearched(false);
     dispatch(
       fetchPurchaseList({
         fromDate: toApiDate(fiveYearsAgo),
         toDate: toApiDate(today),
       })
-    );
+    ).then(() => setSearched(true));
   }, [dispatch]);
 
   // ─── Columns ────────────────────────────────────────────────────────────────
@@ -87,7 +90,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.InvoiceDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.InvoiceDate}</span>
         ),
       },
       {
@@ -98,7 +101,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-700 font-medium">{row.Supplier}</span>
+          <span className="text-[12px] text-slate-700 font-medium dark:text-white">{row.Supplier}</span>
         ),
       },
       {
@@ -109,7 +112,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-600">{row.PaymentType}</span>
+          <span className="text-[12px] text-slate-600 dark:text-white">{row.PaymentType}</span>
         ),
       },
       {
@@ -120,7 +123,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.SupInvoiceDate ?? "—"}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.SupInvoiceDate ?? "—"}</span>
         ),
       },
       {
@@ -131,7 +134,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] font-semibold text-[#004687]">{row.InvoiceNo}</span>
+          <span className="font-mono text-[12px] font-semibold text-[#004687] dark:text-white">{row.InvoiceNo}</span>
         ),
       },
       {
@@ -142,7 +145,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] text-slate-600">{row.SupInvoiceNo || "—"}</span>
+          <span className="font-mono text-[12px] text-slate-600 dark:text-white">{row.SupInvoiceNo || "—"}</span>
         ),
       },
       {
@@ -153,7 +156,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-semibold text-slate-700">
+          <span className="text-[12px] font-semibold text-slate-700 dark:text-white">
             ₹{row.TotalAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </span>
         ),
@@ -175,7 +178,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.ApprovedBy ?? "—"}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.ApprovedBy ?? "—"}</span>
         ),
       },
       {
@@ -186,7 +189,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.CreatedDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.CreatedDate}</span>
         ),
       },
       {
@@ -197,7 +200,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.Username}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.Username}</span>
         ),
       },
       {
@@ -208,7 +211,7 @@ export default function ServiceBill() {
           <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.ApprovedDate ?? "—"}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.ApprovedDate ?? "—"}</span>
         ),
       },
       {
@@ -217,7 +220,7 @@ export default function ServiceBill() {
         width: 110,
         renderHeaderCell: () => (
           <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">Actions</div>
+            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider dark:text-white">Actions</div>
             <div className="h-6" />
           </div>
         ),
@@ -236,43 +239,28 @@ export default function ServiceBill() {
 
   // ─── Show Detail Page ────────────────────────────────────────────────────────
   if (showDetail) {
-    return <ServiceBillDetail onBack={() => setShowDetail(false)} />;
+    return (
+      <div className="min-h-screen bg-slate-50 font-sans dark:bg-[#0d1117]">
+        <ServiceBillDetail onBack={() => setShowDetail(false)} />
+      </div>
+    );
   }
 
   // ─── Render ──────────────────────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50 font-sans">
-      {/* ── Page Header ── */}
-      <header
-        className="sticky top-0 z-20 flex items-center justify-between px-6 py-0 shadow-md"
-        style={{ background: "#004687", minHeight: 52 }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="bg-white/15 rounded-lg p-1.5">
-            <FileText size={18} className="text-white" />
-          </div>
-          <div>
-            <h1 className="text-[15px] font-bold tracking-wide text-white leading-tight">
-              Service Bill
-            </h1>
-            <p className="text-[10px] text-blue-200 font-medium">
-              Manage &amp; track all service bills
-            </p>
-          </div>
-        </div>
-
-        <Button
-          onClick={() => setShowDetail(true)}
-          className="flex items-center gap-1.5 bg-white text-[#004687] hover:bg-blue-50 font-semibold text-xs px-4 py-2 h-8 rounded-lg shadow transition-all cursor-pointer"
-        >
-          <Plus size={14} />
-          Create New Service Bill
-        </Button>
-      </header>
+    <div className="min-h-screen bg-slate-50 font-sans dark:bg-[#0d1117]">
+      {/* ── Top Bar ── */}
+      <PageHeader
+        title="Service Bill"
+        subtitle="Manage & track all service bills"
+        icon={<FileText size={16} className="text-white" />}
+        createButtonLabel="Create New Service Bill"
+        onCreateClick={() => setShowDetail(true)}
+      />
 
       <main className="px-6 py-5 space-y-5 max-w-[1400px] mx-auto">
-        {/* ── Page Filters ── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4">
+        {/* ── Filter Card ── */}
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4 dark:bg-[#161b22]  dark:border-[#30363d]">
           <div className="flex flex-wrap items-end gap-4">
             {/* From Date */}
             <div className="flex flex-col gap-1 min-w-[180px]">
@@ -280,12 +268,14 @@ export default function ServiceBill() {
                 <CalendarDays size={11} className="text-[#004687]" />
                 From Date
               </Label>
-              <Input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
-              />
+              <div className="relative">
+                <Input
+                  type="date"
+                  value={fromDate}
+                  onChange={(e) => setFromDate(e.target.value)}
+                  className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
+                />
+              </div>
             </div>
 
             {/* To Date */}
@@ -294,20 +284,22 @@ export default function ServiceBill() {
                 <CalendarDays size={11} className="text-[#004687]" />
                 To Date
               </Label>
-              <Input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
-              />
+              <div className="relative">
+                <Input
+                  type="date"
+                  value={toDate}
+                  onChange={(e) => setToDate(e.target.value)}
+                  className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
+                />
+              </div>
             </div>
 
             {/* Actions */}
             <div className="flex items-center gap-2 pb-0.5">
               <Button
                 onClick={handleSearch}
-                className="h-9 px-5 text-sm font-semibold flex items-center gap-1.5 rounded-lg shadow-sm transition-all cursor-pointer"
-                style={{ background: "#004687" }}
+                disabled={purchaseListLoading}
+                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer dark:bg-[#58a6ff] dark:hover:bg-[#79b8ff] dark:text-[#0d1117] dark:font-semibold dark:shadow-none"
               >
                 <Search size={14} />
                 Search
@@ -324,22 +316,43 @@ export default function ServiceBill() {
           </div>
         </div>
 
-        {/* ── Error ── */}
-        {purchaseListError && (
-          <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-600">
-            {purchaseListError}
-          </div>
-        )}
-
         {/* ── Data Table ── */}
         <DataTable
           columns={columns}
           rows={purchaseList}
           rowKey="PurchaseID"
           loading={purchaseListLoading}
+          loadingLabel="Fetching service bills…"
           rowHeight={38}
           headerRowHeight={60}
         />
+
+        {/* Empty state / error hint */}
+        {!purchaseListLoading && searched && purchaseList.length === 0 && !purchaseListError && (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <FileText size={40} className="text-slate-200 mb-3" />
+            <p className="text-sm font-semibold text-slate-400">
+              No service bills found for the selected date range.
+            </p>
+          </div>
+        )}
+        {!purchaseListLoading && !searched && (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <FileText size={40} className="text-slate-200 mb-3" />
+            <p className="text-sm font-semibold text-slate-400">
+              Select a date range and press{" "}
+              <span className="text-[#004687]">Search</span> to load service bills.
+            </p>
+          </div>
+        )}
+        {!purchaseListLoading && purchaseListError && (
+          <div className="flex flex-col items-center justify-center py-16 text-center">
+            <FileText size={40} className="text-red-200 mb-3" />
+            <p className="text-sm font-semibold text-red-400">
+              {purchaseListError}
+            </p>
+          </div>
+        )}
       </main>
     </div>
   );

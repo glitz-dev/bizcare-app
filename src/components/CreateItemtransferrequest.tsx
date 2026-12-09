@@ -12,12 +12,13 @@ import {
   fetchBatchDetails,
   saveItemTransferRequest,
   clearSaveTransferRequestStatus,
+  fetchSelectedTransferRequest,
+  clearSelectedTransferRequest,
 } from "../store/features/inventory/stockManagement/itemTransferRequestSlice";
 import {
   FileText,
   Hash,
   Calendar,
-  ArrowLeft,
   Plus,
   Trash2,
   ArrowLeftRight,
@@ -25,7 +26,6 @@ import {
   GitBranch,
   CalendarDays,
   StickyNote,
-  Layers,
   Tag,
   Package,
   Boxes,
@@ -49,11 +49,7 @@ import {
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
-
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type TransferLineItem = {
@@ -66,6 +62,11 @@ type TransferLineItem = {
   batchId: number;  // holds resolved BatchID for payload
   stock: string;
   quantity: string;
+  // Edit mode only: preserved from GetSelectedTransferRequest so the update maps to the same detail row
+  tId?: number;
+  stockTypeId?: number;
+  unitId?: number;
+  unitMultiplier?: number;
 };
 
 function makeEmptyRow(id: number): TransferLineItem {
@@ -79,8 +80,8 @@ function getTodayISO(): string {
 // ─── Sub-components ────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5" style={{ color: BRAND }}>
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -112,24 +113,18 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
-          readOnly ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none" : "bg-white text-gray-700"
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
+          readOnly
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={!readOnly ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" } : undefined}
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}>
+      <span
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
+      >
         {icon}
       </span>
     </div>
@@ -173,21 +168,21 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          className={cn(
+            "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium cursor-pointer",
+            open
+              ? "border-[#004687] shadow-[0_0_0_2px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_2px_rgba(14,165,233,0.2)]"
+              : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+            value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+          )}
         >
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
             {icon}
           </span>
           <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
           {value ? (
             <span
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
               onClick={(e) => { e.stopPropagation(); onChange(""); setOpen(false); }}
             >
               ×
@@ -195,29 +190,37 @@ function SearchableCombobox({
           ) : (
             <ChevronsUpDown
               size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
             />
           )}
         </button>
       </PopoverTrigger>
-      <PopoverContent className="p-0 w-[var(--radix-popover-trigger-width)]" style={{ zIndex: 50 }} align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+      <PopoverContent
+        className="p-0 w-[var(--radix-popover-trigger-width)] dark:bg-slate-900 dark:border-slate-700"
+        style={{ zIndex: 50 }}
+        align="start"
+      >
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
-            <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+            <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem
                   key={opt.value}
                   value={opt.label}
                   onSelect={() => { onChange(opt.value); setOpen(false); }}
-                  className="flex items-center gap-2 text-sm cursor-pointer"
+                  className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                 >
                   <Check
                     size={13}
-                    className={cn("shrink-0 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
-                    style={{ color: BRAND }}
+                    className={cn(
+                      "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
+                      value === opt.value ? "opacity-100" : "opacity-0"
+                    )}
                   />
                   {opt.label}
                 </CommandItem>
@@ -248,6 +251,9 @@ function ItemsTable({
   itemOptionsLoading: boolean;
   onItemSelect: (rowId: number, itemCode: string) => void;
 }) {
+  const cellInputCls =
+    "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+
   const cellInput = (
     row: TransferLineItem,
     field: keyof TransferLineItem,
@@ -259,44 +265,43 @@ function ItemsTable({
       value={row[field]}
       onChange={(e) => onUpdate(row.id, field, e.target.value)}
       placeholder={placeholder}
-      className="h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white"
-      style={{ borderColor: "#d1dff0" }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+      className={cellInputCls}
     />
   );
 
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
-      <div className="px-6 py-3.5 flex items-center gap-2.5" style={{ background: BRAND }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800 bg-white dark:bg-slate-900">
+      <div className="px-6 py-3.5 flex items-center gap-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
         <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
           <Boxes size={14} strokeWidth={2.2} color="white" />
         </div>
         <span className="text-sm font-bold text-white tracking-wide">Transfer Items</span>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide w-12" style={{ color: BRAND }}>SI.No.</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide" style={{ color: BRAND }}>Barcode</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide" style={{ color: BRAND }}>Item Code</th>
-              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[180px]" style={{ color: BRAND }}>Item</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Stock</th>
-              <th className="px-3 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>Quantity</th>
-              <th className="px-3 py-2.5 text-center font-bold tracking-wide w-14" style={{ color: BRAND }}>Options</th>
+            <tr className="bg-[#e8f0f9] dark:bg-blue-900/20 border-b-[1.5px] border-[#ccdff2] dark:border-blue-800/30">
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide w-12 text-[#004687] dark:text-blue-300">SI.No.</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide text-[#004687] dark:text-blue-300">Barcode</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide text-[#004687] dark:text-blue-300">Item Code</th>
+              <th className="px-3 py-2.5 text-left font-bold tracking-wide min-w-[180px] text-[#004687] dark:text-blue-300">Item</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-300">Stock</th>
+              <th className="px-3 py-2.5 text-right font-bold tracking-wide text-[#004687] dark:text-blue-300">Quantity</th>
+              <th className="px-3 py-2.5 text-center font-bold tracking-wide w-14 text-[#004687] dark:text-blue-300">Options</th>
             </tr>
           </thead>
           <tbody>
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{ borderColor: BRAND_MID, background: idx % 2 === 1 ? "#f5f9fd" : "white" }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-blue-900/30",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-800/50" : "bg-white dark:bg-slate-900"
+                )}
               >
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
                 <td className="px-2 py-2 min-w-[140px]">{cellInput(row, "barcode", "Barcode")}</td>
                 <td className="px-2 py-2 min-w-[130px]">{cellInput(row, "itemCode", "Item Code")}</td>
@@ -319,10 +324,7 @@ function ItemsTable({
                     value={row.stock}
                     onChange={(e) => onUpdate(row.id, "stock", e.target.value)}
                     placeholder="Stock"
-                    className="h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-right"
-                    style={{ borderColor: "#d1dff0" }}
-                    onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-                    onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+                    className={`${cellInputCls} text-right`}
                   />
                 </td>
                 <td className="px-2 py-2 min-w-[100px]">
@@ -331,18 +333,15 @@ function ItemsTable({
                     value={row.quantity}
                     onChange={(e) => onUpdate(row.id, "quantity", e.target.value)}
                     placeholder="Quantity"
-                    className="h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-right"
-                    style={{ borderColor: "#d1dff0" }}
-                    onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-                    onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+                    className={`${cellInputCls} text-right`}
                   />
                 </td>
                 <td className="px-2 py-2 text-center">
                   <button
                     onClick={() => onRemove(row.id)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center mx-auto transition-colors hover:bg-red-50"
+                    className="w-6 h-6 rounded-md flex items-center justify-center mx-auto transition-colors hover:bg-red-50 dark:hover:bg-red-900/30 cursor-pointer"
                   >
-                    <Trash2 size={12} className="text-red-400 hover:text-red-600 transition-colors" />
+                    <Trash2 size={12} className="text-red-400 hover:text-red-600 dark:text-red-400 dark:hover:text-red-300 transition-colors" />
                   </button>
                 </td>
               </tr>
@@ -351,11 +350,10 @@ function ItemsTable({
         </table>
       </div>
 
-      <div className="px-5 py-3.5 border-t flex items-center" style={{ borderColor: BRAND_MID }}>
+      <div className="px-5 py-3.5 border-t border-[#ccdff2] dark:border-slate-800 flex items-center">
         <button
           onClick={onAdd}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95"
-          style={{ background: BRAND_LIGHT, color: BRAND }}
+          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95 bg-[#e8f0f9] text-[#004687] dark:bg-blue-900/30 dark:text-blue-300 dark:hover:bg-blue-900/50 cursor-pointer"
         >
           <Plus size={13} strokeWidth={2.5} />
           Add Row
@@ -368,9 +366,13 @@ function ItemsTable({
 // ─── Main Component ────────────────────────────────────────────────────────────
 interface CreateItemTransferRequestProps {
   onBack?: () => void;
+  /** When set, the form loads this transfer request and saves as an update. */
+  editId?: number | null;
 }
 
-const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ onBack }) => {
+const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ onBack, editId = null }) => {
+  const isEdit = editId !== null && editId !== undefined;
+
   // ── Redux
   const dispatch = useDispatch<AppDispatch>();
   const { 
@@ -387,6 +389,9 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
     saveTransferRequestLoading,
     saveTransferRequestSuccess,
     saveTransferRequestError,
+    selectedTransferRequest,
+    selectedTransferRequestLoading,
+    selectedTransferRequestError,
   } = useSelector(
     (state: RootState) => state.itemTransferRequest
   );
@@ -410,19 +415,81 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
     dispatch(fetchItemDetailsForOpeningStock());
   }, [dispatch]);
 
-  // ── Prefill Document Name and Ref No once document masters load
+  // ── Edit mode: load the selected request, clear it on leave
   useEffect(() => {
+    if (!isEdit) return;
+    dispatch(fetchSelectedTransferRequest({ transferRequestId: editId as number }));
+    return () => {
+      dispatch(clearSelectedTransferRequest());
+    };
+  }, [dispatch, isEdit, editId]);
+
+  useEffect(() => {
+    if (selectedTransferRequestError) toast.error(selectedTransferRequestError);
+  }, [selectedTransferRequestError]);
+
+  // Only trust the loaded data if it belongs to the request being edited (guards against stale store data)
+  const loadedMaster =
+    isEdit &&
+    selectedTransferRequest.length > 0 &&
+    selectedTransferRequest[0].ItemTransferRequestMId === editId
+      ? selectedTransferRequest[0]
+      : null;
+
+  const applyLoadedRequest = () => {
+    if (!loadedMaster) return;
+    const m = loadedMaster;
+    setDocument_(m.DocumentName);
+    setRefNo(m.ItemTransferRequestRefNo);
+    setRequestDate((m.RequestDate || "").slice(0, 10) || getTodayISO());
+    setTransferType(m.IsInternalTransfer ? "internal" : "external");
+    setRequestFromStore(String(m.RequestFromStoreID));
+    setRequestToBranch(m.ReqToBranch ?? "");
+    setRequestToStore(String(m.RequestToStoreID));
+    setDueDate(m.DueDate ? m.DueDate.slice(0, 10) : "");
+    setRemarks(m.Remarks ?? "");
+
+    const lines: TransferLineItem[] = selectedTransferRequest
+      .filter((r) => r.ItemID)
+      .map((r, i) => ({
+        id: i + 1,
+        barcode: r.Barcode ?? "",
+        itemCode: r.Itemcode ?? "",
+        item: r.Itemcode ?? "",
+        itemName: r.ItemName ?? "",
+        itemId: r.ItemID,
+        batchId: r.BatchID,
+        stock: "",
+        quantity: r.Quantity ? String(r.Quantity) : "",
+        tId: r.ItemTransferRequestTId,
+        stockTypeId: r.StockTypeID,
+        unitId: r.UnitId,
+        unitMultiplier: r.UnitMultiplier,
+      }));
+    setRows(lines.length > 0 ? lines : [makeEmptyRow(1)]);
+    setNextId(lines.length + 2);
+  };
+
+  useEffect(() => {
+    applyLoadedRequest();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [loadedMaster]);
+
+  // ── Prefill Document Name and Ref No once document masters load (create mode only)
+  useEffect(() => {
+    if (isEdit) return;
     if (documentMasters.length === 0) return;
     const defaultDoc = documentMasters.find((d) => d.SetDefault) ?? documentMasters[0];
     setDocument_(defaultDoc.DocumentName);
     setRefNo(`${defaultDoc.Prefix}-${defaultDoc.StartingNo}`);
-  }, [documentMasters]);
+  }, [documentMasters, isEdit]);
 
-  // ── Prefill Request From Store once default store data loads
+  // ── Prefill Request From Store once default store data loads (create mode only)
   useEffect(() => {
+    if (isEdit) return;
     if (defaultStores.length === 0) return;
     setRequestFromStore(String(defaultStores[0].StoreID));
-  }, [defaultStores]);
+  }, [defaultStores, isEdit]);
 
   // ── Handle Request From Store field click / dropdown opening
   const handleRequestFromStoreClick = () => {
@@ -447,8 +514,32 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
       }
     }
 
+    // Edit mode: make sure the saved store is always selectable/visible
+    if (loadedMaster && !activeOptions.some((opt) => opt.value === String(loadedMaster.RequestFromStoreID))) {
+      activeOptions.unshift({
+        label: loadedMaster.RequestFromStore,
+        value: String(loadedMaster.RequestFromStoreID),
+      });
+    }
+
     return activeOptions;
   };
+
+  const toStoreOptions = (() => {
+    const opts = branchStoresStartWith.map((bs) => ({ label: bs.branchStoreName, value: String(bs.ToStoreID) }));
+    if (loadedMaster && !opts.some((o) => o.value === String(loadedMaster.RequestToStoreID))) {
+      opts.unshift({ label: loadedMaster.RequestToStore, value: String(loadedMaster.RequestToStoreID) });
+    }
+    return opts;
+  })();
+
+  const documentOptions = (() => {
+    const opts = documentMasters.map((d) => ({ label: d.DocumentName, value: d.DocumentName }));
+    if (loadedMaster && !opts.some((o) => o.value === loadedMaster.DocumentName)) {
+      opts.unshift({ label: loadedMaster.DocumentName, value: loadedMaster.DocumentName });
+    }
+    return opts;
+  })();
 
   // ── Map raw slice data into Combobox option nodes
   const formattedItemOptions = (itemDetails || []).map((item: any) => ({
@@ -459,6 +550,17 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
   // ── Line items handling
   const [rows, setRows] = useState<TransferLineItem[]>([makeEmptyRow(1)]);
   const [nextId, setNextId] = useState(2);
+
+  // Edit mode: loaded lines must show their item even if it isn't in the searched item list
+  const itemOptionsMerged = (() => {
+    const opts = [...formattedItemOptions];
+    rows.forEach((r) => {
+      if (r.item && !opts.some((o) => o.value === r.item)) {
+        opts.push({ label: r.itemName || r.item, value: r.item });
+      }
+    });
+    return opts;
+  })();
 
   const handleAddRow = () => {
     setRows((prev) => [...prev, makeEmptyRow(nextId)]);
@@ -491,7 +593,8 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
 
     try {
       // Dispatches fetchBatchDetails thunk action and unwraps the response payload
-      const response = await dispatch(fetchBatchDetails({ itemCode })).unwrap();
+      const selectedItemId = (itemDetails || []).find((i: any) => i.ItemCode === itemCode)?.ItemID;
+      const response = await dispatch(fetchBatchDetails({ itemCode, itemId: selectedItemId })).unwrap();
       
       if (response && response.length > 0) {
         const batchInfo = response[0];
@@ -506,6 +609,10 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
                   itemName: batchInfo.ItemName   || "",
                   itemId:   batchInfo.ItemID     ?? 0,
                   batchId:  batchInfo.BatchID    ?? 0,
+                  // item changed → loaded unit/stock-type info no longer applies
+                  stockTypeId: undefined,
+                  unitId: undefined,
+                  unitMultiplier: undefined,
                 }
               : r
           )
@@ -519,6 +626,10 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
   const netQuantity = rows.reduce((sum, r) => sum + (parseFloat(r.quantity) || 0), 0);
 
   const handleClear = () => {
+    if (isEdit) {
+      applyLoadedRequest(); // "Reset" restores the saved values
+      return;
+    }
     setDocument_("");
     setRefNo("");
     setRequestDate(getTodayISO());
@@ -541,9 +652,15 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
   // ── Toast on save result
   useEffect(() => {
     if (saveTransferRequestSuccess) {
-      toast.success("Item transfer request saved successfully.");
       dispatch(clearSaveTransferRequestStatus());
+      if (isEdit) {
+        toast.success("Item transfer request updated successfully.");
+        onBack?.();
+        return;
+      }
+      toast.success("Item transfer request saved successfully.");
       handleClear();
+      dispatch(fetchDocumentMasters()); // reload so the next Ref No is picked up
     }
   }, [saveTransferRequestSuccess]);
 
@@ -570,10 +687,30 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
     }
 
     const docMaster = documentMasters.find((d) => d.DocumentName === document_);
-    const fromStoreName = [...defaultStores, ...storesStartWith]
-      .find((s) => String(s.StoreID) === requestFromStore)?.StoreName ?? "";
-    const toStoreName = branchStoresStartWith
-      .find((s) => String(s.ToStoreID) === requestToStore)?.branchStoreName ?? "";
+    const documentId =
+      docMaster?.DocumentID ??
+      (loadedMaster && loadedMaster.DocumentName === document_ ? loadedMaster.DocumentID : undefined);
+    if (documentId === undefined) { toast.error("Selected Document is invalid. Please reselect it."); return; }
+
+    // ItemID / BatchID come from the batch lookup; 0 means it failed or is still loading
+    const badRow = filledRows.find((r) => !r.itemId || !r.batchId);
+    if (badRow) {
+      toast.error(`Item details are not loaded for "${badRow.itemName || badRow.item}". Please reselect the item.`);
+      return;
+    }
+
+    const toStoreId = parseInt(requestToStore, 10);
+    const fromStoreId = parseInt(requestFromStore, 10);
+    if (Number.isNaN(toStoreId) || Number.isNaN(fromStoreId)) {
+      toast.error("Invalid store selection.");
+      return;
+    }
+    const fromStoreName =
+      [...defaultStores, ...storesStartWith].find((s) => String(s.StoreID) === requestFromStore)?.StoreName ??
+      (loadedMaster && String(loadedMaster.RequestFromStoreID) === requestFromStore ? loadedMaster.RequestFromStore : "");
+    const toStoreName =
+      branchStoresStartWith.find((s) => String(s.ToStoreID) === requestToStore)?.branchStoreName ??
+      (loadedMaster && String(loadedMaster.RequestToStoreID) === requestToStore ? loadedMaster.RequestToStore : "");
 
     const isInternalTransfer = transferType === "internal";
 
@@ -582,33 +719,66 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
     const [yyyy, mm, dd] = requestDate.split("-");
     const transferrequestDateStr = `${dd}-${mm}-${yyyy}`;
 
+    // RequestDate: selected date + current time of day (same form as the working API call)
+    const now = new Date();
+    const requestDateIso = new Date(
+      Number(yyyy), Number(mm) - 1, Number(dd),
+      now.getHours(), now.getMinutes(), now.getSeconds(), now.getMilliseconds()
+    ).toISOString();
+
     const payload = {
       DesignID: 0,
-      DocumentID: docMaster?.DocumentID ?? 0,
+      DocumentID: documentId,
       DocumentName: document_,
       DueDate: dueDate || null,
       IsInternalTransfer: isInternalTransfer,
       ItemTransferRequestRefNo: refNo,
-      LstItemTransferRequestT: filledRows.map((r) => ({
-        ItemName: r.itemName || r.item,
-        ItemID:   r.itemId,
-        ItemCode: r.itemCode,
-        BatchID:  r.batchId,
-        Quantity: parseFloat(r.quantity) || 0,
-        Status:   true,
-      })),
-      Remarks: remarks,
-      RequestDate: new Date(requestDate).toISOString(),
-      RequestFromStoreID: parseInt(requestFromStore, 10),
-      RequestToBranchID: null,
-      RequestToStoreID: parseInt(requestToStore, 10),
+      LstItemTransferRequestT: filledRows.map((r) => {
+        const qty = parseFloat(r.quantity);
+        return {
+          ItemName: r.itemName || r.item,
+          ItemID: r.itemId,
+          ItemCode: r.itemCode,
+          BatchID: r.batchId,
+          // only sent when a quantity was entered (the working request has no Quantity key)
+          ...(qty > 0 ? { Quantity: qty } : {}),
+          Status: true,
+          // edit mode: keep the link to the existing detail row
+          ...(r.tId ? { ItemTransferRequestTId: r.tId } : {}),
+          ...(r.stockTypeId !== undefined ? { StockTypeID: r.stockTypeId } : {}),
+          ...(r.unitId !== undefined ? { UnitId: r.unitId } : {}),
+          ...(r.unitMultiplier !== undefined ? { UnitMultiplier: r.unitMultiplier } : {}),
+          ...(r.barcode ? { Barcode: r.barcode } : {}),
+        };
+      }),
+      // only sent when filled (the working request has no Remarks key)
+      ...(remarks.trim() ? { Remarks: remarks.trim() } : {}),
+      RequestDate: requestDateIso,
+      RequestFromStoreID: fromStoreId,
+      RequestToStoreID: toStoreId,
       SizeID: 0,
       SpecID: 0,
       StoreName: fromStoreName,
       TransferType: isInternalTransfer,
       branchStoreName: toStoreName,
       transferrequestDateStr,
+      // ── update-only fields ──
+      ...(isEdit && loadedMaster
+        ? {
+            ItemTransferRequestMId: loadedMaster.ItemTransferRequestMId,
+            RequestFromBranchID: loadedMaster.RequestFromBranchID,
+            RequestToBranchID: loadedMaster.RequestToBranchID,
+            BranchName: loadedMaster.ReqFromBranch,
+            DueDateStr: dueDate ? dueDate.split("-").reverse().join("-") : null,
+            TotalQuantity: netQuantity,
+          }
+        : {}),
     };
+
+    if (isEdit && !loadedMaster) {
+      toast.error("Transfer request is still loading. Please wait.");
+      return;
+    }
 
     dispatch(saveItemTransferRequest(payload));
   };
@@ -620,58 +790,35 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
   ];
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          {onBack && (
-            <button
-              onClick={onBack}
-              className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors shrink-0"
-            >
-              <ArrowLeft size={15} color="white" />
-            </button>
-          )}
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <ArrowLeftRight size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Item Transfer Request
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Inventory · Stock Transfer
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Layers size={13} />
-          Item Transfer Details
-        </button>
-      </div>
+      <PageHeader
+        title="Item Transfer Request"
+        subtitle={isEdit ? "Edit Item Transfer Request" : "Create Item Transfer Request"}
+        icon={<ArrowLeftRight size={16} className="text-white" />}
+        createButtonLabel="Item Transfer Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form body ────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-5 p-5 flex-1">
 
+        {isEdit && selectedTransferRequestLoading && (
+          <p className="text-xs font-semibold text-[#004687] dark:text-blue-400">Loading transfer request…</p>
+        )}
+
         {/* ── Header Fields Card ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
 
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: BRAND_LIGHT }}>
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               Transfer Details
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1: Document | Ref. No | Request Date | Transfer Type */}
@@ -681,7 +828,7 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
               <SearchableCombobox
                 value={document_}
                 onChange={setDocument_}
-                options={documentMasters.map((d) => ({ label: d.DocumentName, value: d.DocumentName }))}
+                options={documentOptions}
                 placeholder={documentMastersLoading ? "Loading…" : "Select Document"}
                 searchPlaceholder="Search document…"
                 emptyText="No documents found."
@@ -695,6 +842,7 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
                 placeholder="Enter Transfer Request No."
                 value={refNo}
                 onChange={setRefNo}
+                readOnly={isEdit}
               />
             </div>
             <div>
@@ -751,7 +899,7 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
               <SearchableCombobox
                 value={requestToStore}
                 onChange={setRequestToStore}
-                options={branchStoresStartWith.map((bs) => ({ label: bs.branchStoreName, value: String(bs.ToStoreID) }))}
+                options={toStoreOptions}
                 placeholder={branchStoresStartWithLoading ? "Loading…" : "Select Store"}
                 searchPlaceholder="Search store…"
                 emptyText="No stores found."
@@ -777,13 +925,13 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
           onAdd={handleAddRow}
           onRemove={handleRemoveRow}
           onUpdate={handleUpdateRow}
-          itemOptions={formattedItemOptions}
+          itemOptions={itemOptionsMerged}
           itemOptionsLoading={itemDetailsLoading}
-          onItemSelect={handleItemSelect} // Injected handleItemSelect function
+          onItemSelect={handleItemSelect} 
         />
 
         {/* ── Footer Card ────────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div>
               <FieldLabel icon={StickyNote} label="Remarks" />
@@ -793,37 +941,24 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
                   placeholder="Enter Remarks, If Any"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{
-                    borderColor: "#d1dff0",
-                    boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-                  }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = BRAND;
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "#d1dff0";
-                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-                  }}
+                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)]"
                 />
                 <StickyNote
                   size={14}
-                  className="absolute left-3 top-3.5 pointer-events-none"
-                  style={{ color: "#93b8d8" }}
+                  className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500"
                 />
               </div>
             </div>
 
             <div className="flex flex-col justify-end space-y-3">
-              <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
+              <div className="border-t border-[#ccdff2] dark:border-slate-800 pt-3" />
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-base font-bold" style={{ color: BRAND }}>
-                  <Boxes size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-base font-bold text-[#004687] dark:text-blue-400">
+                  <Boxes size={15} className="text-[#004687] dark:text-blue-400" />
                   Net Quantity
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-2xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-2xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {netQuantity.toFixed(2)}
                 </span>
               </div>
@@ -835,22 +970,18 @@ const CreateItemTransferRequest: React.FC<CreateItemTransferRequestProps> = ({ o
         <div className="flex justify-end gap-3 pb-8">
           <button
             onClick={handleClear}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = BRAND_LIGHT; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "white"; }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
           >
             <RefreshCw size={15} />
-            Clear
+            {isEdit ? "Reset" : "Clear"}
           </button>
           <button
             onClick={handleSubmit}
-            disabled={saveTransferRequestLoading}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: BRAND }}
+            disabled={saveTransferRequestLoading || (isEdit && selectedTransferRequestLoading)}
+            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             <Save size={15} />
-            {saveTransferRequestLoading ? "Saving…" : "Submit"}
+            {saveTransferRequestLoading ? "Saving…" : isEdit ? "Update" : "Submit"}
           </button>
         </div>
 

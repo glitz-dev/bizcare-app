@@ -4,31 +4,29 @@ import { useState, useMemo, useCallback, useEffect } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { type Column } from "react-data-grid";
 import { DataTable, ActionsCell, FilterHeader, StatusBadge } from "../../common/DataTable";
+import { PageFilters } from "../../common/PageFilters";
 import { PageHeader } from "../../common/PageHeader";
-import { FileText, User, FileDown, Search, ChevronsUpDown, Check } from "lucide-react";
+import { FileText, User, FileDown } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
-import { cn } from "@/lib/utils";
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { toast } from "sonner";
 import CreateRetailInvoice from "../../components/CreateRetailInvoice";
 import {
     fetchRetailInvoices,
     fetchCustomers,
     clearRetailInvoiceList,
+    deleteRetailInvoice,
+    clearDeleteRetailInvoice,
 } from "../../store/features/inventory/sales/retailInvoiceSlice";
 import type { RetailInvoiceListItem } from "../../store/features/inventory/sales/retailInvoiceSlice";
 import type { AppDispatch, RootState } from "@/store";
@@ -36,6 +34,7 @@ import type { AppDispatch, RootState } from "@/store";
 // ─── Types ────────────────────────────────────────────────────────────────────
 type RetailInvoiceRow = {
     id: number;
+    slNo: number;
     invoiceNo: string;
     invoiceDate: string;
     customer: string;
@@ -54,181 +53,6 @@ function getOneMonthAgo(): string {
     const d = new Date();
     d.setMonth(d.getMonth() - 1);
     return d.toISOString().split("T")[0];
-}
-
-// ─── Customer Combobox ────────────────────────────────────────────────────────
-interface CustomerComboboxProps {
-    customers: { label: string; value: number }[];
-    loading: boolean;
-    selectedId: number | null;
-    onSelect: (id: number | null) => void;
-}
-
-function CustomerCombobox({ customers, loading, selectedId, onSelect }: CustomerComboboxProps) {
-    const [open, setOpen] = useState(false);
-
-    const selectedLabel = customers.find((c) => c.value === selectedId)?.label ?? null;
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Customer
-            </Label>
-            <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        className="w-56 justify-between h-9 text-[12px] font-normal border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300"
-                    >
-                        <span className="truncate">
-                            {selectedLabel ?? (
-                                <span className="text-slate-400">All customers</span>
-                            )}
-                        </span>
-                        <ChevronsUpDown size={13} className="ml-2 shrink-0 text-slate-400" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-64 p-0" align="start">
-                    <Command>
-                        <CommandInput
-                            placeholder="Search customer..."
-                            className="text-[12px] h-9"
-                        />
-                        <CommandList>
-                            {loading ? (
-                                <div className="py-6 text-center text-[12px] text-slate-400">
-                                    Loading…
-                                </div>
-                            ) : (
-                                <>
-                                    <CommandEmpty className="py-6 text-center text-[12px] text-slate-400">
-                                        No customer found.
-                                    </CommandEmpty>
-                                    <CommandGroup>
-                                        {/* "All" option to clear the filter */}
-                                        <CommandItem
-                                            value="__all__"
-                                            onSelect={() => {
-                                                onSelect(null);
-                                                setOpen(false);
-                                            }}
-                                            className="text-[12px]"
-                                        >
-                                            <Check
-                                                size={13}
-                                                className={cn(
-                                                    "mr-2",
-                                                    selectedId === null
-                                                        ? "opacity-100"
-                                                        : "opacity-0"
-                                                )}
-                                            />
-                                            All customers
-                                        </CommandItem>
-
-                                        {customers.map((c) => (
-                                            <CommandItem
-                                                key={c.value}
-                                                value={c.label}
-                                                onSelect={() => {
-                                                    onSelect(c.value === selectedId ? null : c.value);
-                                                    setOpen(false);
-                                                }}
-                                                className="text-[12px]"
-                                            >
-                                                <Check
-                                                    size={13}
-                                                    className={cn(
-                                                        "mr-2 shrink-0",
-                                                        selectedId === c.value
-                                                            ? "opacity-100"
-                                                            : "opacity-0"
-                                                    )}
-                                                />
-                                                {c.label}
-                                            </CommandItem>
-                                        ))}
-                                    </CommandGroup>
-                                </>
-                            )}
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-        </div>
-    );
-}
-
-// ─── Inline Filters Bar ───────────────────────────────────────────────────────
-interface FiltersBarProps {
-    fromDate: string;
-    setFromDate: (v: string) => void;
-    toDate: string;
-    setToDate: (v: string) => void;
-    customers: { label: string; value: number }[];
-    customersLoading: boolean;
-    selectedCustomerId: number | null;
-    setSelectedCustomerId: (id: number | null) => void;
-    loading: boolean;
-    onSearch: () => void;
-}
-
-function FiltersBar({
-    fromDate, setFromDate,
-    toDate, setToDate,
-    customers, customersLoading,
-    selectedCustomerId, setSelectedCustomerId,
-    loading, onSearch,
-}: FiltersBarProps) {
-    return (
-        <div className="flex flex-wrap items-end gap-4 bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm">
-            {/* From Date */}
-            <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                    From
-                </Label>
-                <Input
-                    type="date"
-                    value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    className="h-9 w-40 text-[12px] border-slate-200"
-                />
-            </div>
-
-            {/* To Date */}
-            <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                    To
-                </Label>
-                <Input
-                    type="date"
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="h-9 w-40 text-[12px] border-slate-200"
-                />
-            </div>
-
-            {/* Customer Combobox */}
-            <CustomerCombobox
-                customers={customers}
-                loading={customersLoading}
-                selectedId={selectedCustomerId}
-                onSelect={setSelectedCustomerId}
-            />
-
-            {/* Search Button */}
-            <Button
-                onClick={onSearch}
-                disabled={loading}
-                className="h-9 px-4 bg-[#004687] hover:bg-[#003a73] text-white text-[12px] font-semibold gap-2"
-            >
-                <Search size={13} />
-                {loading ? "Searching…" : "Search"}
-            </Button>
-        </div>
-    );
 }
 
 // ─── PDF Action Button ────────────────────────────────────────────────────────
@@ -263,10 +87,16 @@ const RetailInvoice = () => {
         retailInvoiceListError,
         customers,
         customersLoading,
+        deleteRetailInvoiceLoading,
     } = useSelector((state: RootState) => state.retailInvoice);
 
     // ── View Toggle ─────────────────────────────────────────────────────────────
     const [showCreate, setShowCreate] = useState(false);
+    // null → create mode, number (SalesID) → edit mode
+    const [editInvoiceId, setEditInvoiceId] = useState<number | null>(null);
+
+    // ── Delete confirmation ─────────────────────────────────────────────────────
+    const [deleteTarget, setDeleteTarget] = useState<RetailInvoiceRow | null>(null);
 
     // ── Optimistic prepend for newly saved invoice ──────────────────────────────
     const [pendingInvoice, setPendingInvoice] = useState<RetailInvoiceListItem | null>(null);
@@ -283,6 +113,20 @@ const RetailInvoice = () => {
         dispatch(fetchRetailInvoices({ fromDate, toDate }));
     }, [dispatch, fromDate, toDate]);
 
+    const handleUpdateSuccess = useCallback(() => {
+        // Drop any optimistic copy of this invoice so the refreshed row isn't shadowed
+        setPendingInvoice(null);
+        setEditInvoiceId(null);
+        setShowCreate(false);
+        dispatch(
+            fetchRetailInvoices({
+                fromDate,
+                toDate,
+                ...(selectedCustomerId !== null && { customerId: selectedCustomerId }),
+            })
+        );
+    }, [dispatch, fromDate, toDate, selectedCustomerId]);
+
     // ── Fetch on mount ──────────────────────────────────────────────────────────
     useEffect(() => {
         dispatch(fetchRetailInvoices({ fromDate, toDate }));
@@ -295,23 +139,15 @@ const RetailInvoice = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [dispatch]);
 
-    // ── Customer options for the combobox ───────────────────────────────────────
-    const customerOptions = useMemo(
-        () =>
-            customers.map((c) => ({
-                label: c.CustomerName,
-                value: c.CustomerID,
-            })),
-        [customers]
-    );
 
     // ── Map API response → table rows ───────────────────────────────────────────
     const rows: RetailInvoiceRow[] = useMemo(() => {
         const baseList = pendingInvoice
             ? [pendingInvoice, ...retailInvoiceList.filter((i) => i.SalesID !== pendingInvoice.SalesID)]
             : retailInvoiceList;
-        return baseList.map((item) => ({
+        return baseList.map((item, index) => ({
             id: item.SalesID,
+            slNo: index + 1,
             invoiceNo: item.SalesNo,
             invoiceDate: item.SalesDate,
             customer: item.CustomerName,
@@ -334,12 +170,41 @@ const RetailInvoice = () => {
     }, [dispatch, fromDate, toDate, selectedCustomerId]);
 
     const handleEdit = useCallback((row: RetailInvoiceRow) => {
-        console.log("Edit invoice", row);
+        setEditInvoiceId(row.id); // row.id = SalesID
+        setShowCreate(true);
     }, []);
 
+    // Row action just opens the confirmation dialog
     const handleDelete = useCallback((row: RetailInvoiceRow) => {
-        console.log("Delete invoice", row);
+        setDeleteTarget(row);
     }, []);
+
+    const handleConfirmDelete = useCallback(async () => {
+        if (!deleteTarget) return;
+        try {
+            await dispatch(deleteRetailInvoice({ invoiceId: deleteTarget.id })).unwrap();
+            dispatch(clearDeleteRetailInvoice());
+            toast.success(`Invoice ${deleteTarget.invoiceNo} deleted successfully!`, {
+                style: {
+                    background: "#097969",
+                    color: "white",
+                    border: "1px solid #d97706",
+                },
+            });
+            // Drop the optimistic copy if it's the one just deleted
+            setPendingInvoice((p) => (p?.SalesID === deleteTarget.id ? null : p));
+            setDeleteTarget(null);
+            dispatch(
+                fetchRetailInvoices({
+                    fromDate,
+                    toDate,
+                    ...(selectedCustomerId !== null && { customerId: selectedCustomerId }),
+                })
+            );
+        } catch (err: unknown) {
+            toast.error(typeof err === "string" ? err : "Failed to delete invoice. Please try again.");
+        }
+    }, [dispatch, deleteTarget, fromDate, toDate, selectedCustomerId]);
 
     const handlePdf = useCallback((row: RetailInvoiceRow) => {
         console.log("Download PDF for invoice", row);
@@ -353,9 +218,9 @@ const RetailInvoice = () => {
     const columns: Column<RetailInvoiceRow>[] = useMemo(
         () => [
             {
-                key: "invoiceNo",
-                name: "Invoice No.",
-                width: 160,
+                key: "slNo",
+                name: "#",
+                width: 100,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -364,7 +229,24 @@ const RetailInvoice = () => {
                     />
                 ),
                 renderCell: ({ row }) => (
-                    <span className="font-mono text-[12px] font-bold text-[#004687]">
+                    <span className="text-[12px] text-slate-400 dark:text-white tabular-nums">
+                        {row.slNo}
+                    </span>
+                ),
+            },
+            {
+                key: "invoiceNo",
+                name: "Invoice No.",
+                width: 130,
+                renderHeaderCell: (props: any) => (
+                    <FilterHeader
+                        column={props.column}
+                        filterValue={props.filterValue ?? ""}
+                        onFilterChange={props.onFilterChange}
+                    />
+                ),
+                renderCell: ({ row }) => (
+                    <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-white">
                         {row.invoiceNo}
                     </span>
                 ),
@@ -372,7 +254,7 @@ const RetailInvoice = () => {
             {
                 key: "invoiceDate",
                 name: "Invoice Date",
-                width: 150,
+                width: 130,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -381,13 +263,13 @@ const RetailInvoice = () => {
                     />
                 ),
                 renderCell: ({ row }) => (
-                    <span className="text-[12px] text-slate-500">{row.invoiceDate}</span>
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.invoiceDate}</span>
                 ),
             },
             {
                 key: "customer",
                 name: "Customer",
-                width: 230,
+                width: 210,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -398,9 +280,9 @@ const RetailInvoice = () => {
                 renderCell: ({ row }) => (
                     <div className="flex items-center gap-2">
                         <div className="w-6 h-6 rounded-full bg-[#004687]/10 flex items-center justify-center shrink-0">
-                            <User size={11} className="text-[#004687]" />
+                            <User size={11} className="text-[#004687] dark:text-white" />
                         </div>
-                        <span className="text-[12px] font-medium text-slate-700">
+                        <span className="text-[12px] font-medium text-slate-700 dark:text-white">
                             {row.customer}
                         </span>
                     </div>
@@ -409,7 +291,7 @@ const RetailInvoice = () => {
             {
                 key: "amount",
                 name: "Amount",
-                width: 150,
+                width: 130,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -418,15 +300,15 @@ const RetailInvoice = () => {
                     />
                 ),
                 renderCell: ({ row }) => (
-                    <span className="text-[12px] font-semibold text-slate-800 tabular-nums">
-                        ₹{row.amount.toLocaleString("en-IN")}
+                    <span className="text-[12px] font-semibold text-slate-800 dark:text-white tabular-nums">
+                        ₹{row.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </span>
                 ),
             },
             {
                 key: "createdBy",
                 name: "Created By",
-                width: 150,
+                width: 120,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -435,7 +317,7 @@ const RetailInvoice = () => {
                     />
                 ),
                 renderCell: ({ row }) => (
-                    <span className="text-[12px] text-slate-600 font-medium">
+                    <span className="text-[12px] font-medium text-slate-700 dark:text-white">
                         {row.createdBy}
                     </span>
                 ),
@@ -443,7 +325,7 @@ const RetailInvoice = () => {
             {
                 key: "status",
                 name: "Status",
-                width: 120,
+                width: 150,
                 renderHeaderCell: (props: any) => (
                     <FilterHeader
                         column={props.column}
@@ -465,7 +347,7 @@ const RetailInvoice = () => {
                     />
                 ),
                 renderCell: ({ row }) => (
-                    <span className="text-[12px] font-medium text-slate-700">
+                    <span className="text-[12px] font-medium text-slate-700 dark:text-white">
                         {row.approvedBy || <span className="text-slate-300">—</span>}
                     </span>
                 ),
@@ -473,7 +355,7 @@ const RetailInvoice = () => {
             {
                 key: "actions",
                 name: "Actions",
-                width: 160,
+                width: 150,
                 renderCell: ({ row }) => (
                     <div className="flex items-center">
                         <ActionsCell
@@ -493,8 +375,14 @@ const RetailInvoice = () => {
     if (showCreate) {
         return (
             <CreateRetailInvoice
-                onBack={() => setShowCreate(false)}
+                key={editInvoiceId ?? "new"}
+                invoiceId={editInvoiceId ?? undefined}
+                onBack={() => {
+                    setShowCreate(false);
+                    setEditInvoiceId(null);
+                }}
                 onSaveSuccess={handleSaveSuccess}
+                onUpdateSuccess={handleUpdateSuccess}
             />
         );
     }
@@ -503,22 +391,29 @@ const RetailInvoice = () => {
         <>
             <PageHeader
                 title="RETAIL INVOICE"
-                subtitle="Overview"
+                subtitle="Details"
                 icon={<FileText size={16} className="text-white" />}
                 createButtonLabel="CREATE RETAIL INVOICE"
-                onCreateClick={() => setShowCreate(true)}
+                onCreateClick={() => {
+                    setEditInvoiceId(null);
+                    setShowCreate(true);
+                }}
             />
 
-            <div className="min-h-screen bg-slate-50 p-6 space-y-6">
-                <FiltersBar
+            <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
+                <PageFilters
                     fromDate={fromDate}
                     setFromDate={setFromDate}
                     toDate={toDate}
                     setToDate={setToDate}
-                    customers={customerOptions}
-                    customersLoading={customersLoading}
-                    selectedCustomerId={selectedCustomerId}
-                    setSelectedCustomerId={setSelectedCustomerId}
+                    selectedItem={selectedCustomerId !== null ? String(selectedCustomerId) : ""}
+                    setSelectedItem={(v: string) => setSelectedCustomerId(v ? Number(v) : null)}
+                    items={customers ?? []}
+                    itemsLoading={customersLoading}
+                    label="Customer"
+                    icon={<User size={10} />}
+                    idKey="CustomerID"
+                    nameKey="CustomerName"
                     loading={retailInvoiceListLoading}
                     onSearch={handleSearch}
                 />
@@ -533,6 +428,41 @@ const RetailInvoice = () => {
                     headerRowHeight={60}
                 />
             </div>
+
+            <AlertDialog
+                open={deleteTarget !== null}
+                onOpenChange={(open) => {
+                    if (!open && !deleteRetailInvoiceLoading) setDeleteTarget(null);
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete retail invoice?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Invoice{" "}
+                            <span className="font-semibold text-[#004687] dark:text-blue-400">
+                                {deleteTarget?.invoiceNo}
+                            </span>{" "}
+                            will be permanently deleted. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deleteRetailInvoiceLoading} className="cursor-pointer">
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={deleteRetailInvoiceLoading}
+                            onClick={(e) => {
+                                e.preventDefault(); // keep the dialog open until the API call finishes
+                                handleConfirmDelete();
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white cursor-pointer"
+                        >
+                            {deleteRetailInvoiceLoading ? "Deleting…" : "Delete"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 };

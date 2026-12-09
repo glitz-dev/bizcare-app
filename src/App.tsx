@@ -57,6 +57,44 @@ import MachineRegistration from './pages/Settings/Machineregistration'
 import Majorgroup from './pages/Settings/Majorgroup'
 import Accountgroup from './pages/Settings/Accountgroup'
 import { AccountHead } from './pages/Settings/Accounthead'
+import Item from './pages/Settings/Item'
+import Itemtype from './pages/Settings/Itemtype'
+import BrandCompany from './pages/Settings/Brandcompany'
+import ItemBrand from './pages/Settings/Itembrand'
+import ItemUnit from './pages/Settings/Itemunit'
+import UnitConverter from './pages/Settings/Unitconverter'
+import StockType from './pages/Settings/Stocktype'
+import ItemLocation from './pages/Settings/Itemlocation'
+import Store from './pages/Settings/Store'
+import Department from './pages/Settings/Department'
+import Itemcategory from './pages/Settings/Itemcategory'
+import Itemsubcategory from './pages/Settings/Itemsubcategory'
+import Itemgroup from './pages/Settings/Itemgroup'
+import Itemspecifications from './pages/Settings/Itemspecifications'
+import Priceeditor from './pages/Settings/Priceeditor'
+import User from './pages/User-details/User'
+import UserRole from './pages/User-details/Userrole'
+import UserDocument from './pages/User-details/Userdocument'
+import UserStore from './pages/User-details/Userstore'
+import UserPartyCategory from './pages/User-details/Userpartycategory'
+import GeneralReport from './pages/User-details/Generalreport'
+import Localpurchase from './pages/procurement/Localpurchase'
+import AccountLedger from './pages/Accounts/Reports/Accountledger'
+import Gstr2purchase from './pages/Accounts/GSTR-2/Gstr2puchase'
+import Procurementreport from './pages/Reports/Procurementreport'
+import SalesReport from './pages/Reports/Salesreport'
+import Inventoryreports from './pages/Reports/Inventoryreports'
+import ProcessOrder from './pages/Production/Processorder'
+import Outpass from './pages/Production/Outpass'
+import ServiceBillReturn from './pages/procurement/Servicebillreturn'
+import VoucherView from './pages/Accounts/Reports/Voucherview'
+import Daybook from './pages/Accounts/Reports/Daybook'
+import Generalreport from './pages/Accounts/Reports/Generalreport'
+import Accountgroupledger from './pages/Accounts/Reports/Accountgroupledger'
+import Cashdaybankbooks from './pages/Accounts/Reports/Cashdaybankbooks'
+import Accountgroupsummary from './pages/Accounts/Reports/Accountgroupsummary'
+import ProfitabilityReport from './pages/Accounts/Reports/Profitabilityreport'
+import MonthwiseProfitAndLoss from './pages/Accounts/Reports/Monthlyp&l'
 
 const App = () => {
   return (
@@ -75,6 +113,7 @@ const App = () => {
           <Route path="/Inventory/indentdetail" element={<PurchaseIndent />} />
           <Route path="/Inventory/purchase-order" element={<PurchaseOrder />} />
           <Route path="/Inventory/purchase" element={<Purchase />} />
+          <Route path="/Inventory/local-purchase" element={<Localpurchase />} />
           <Route path="/Inventory/goods-receipt" element={<GoodsReceipt />} />
           <Route path="/Inventory/purchase-return" element={<PurchaseReturn />} />
           <Route path="/Inventory/service-bill" element={<ServiceBill />} />
@@ -100,6 +139,7 @@ const App = () => {
           <Route path="/Accounts/accounts/bank-reconciliation" element={<BankReconciliationPage />} />
           <Route path="/Accounts/accounts/supplier-payment-entry" element={<SupplierPaymentEntryPage />} />
           <Route path="/Accounts/accounts/customer-receipt-entry" element={<CustomerReceiptEntry />} />
+          <Route path="/Accounts/reports/account-ledger" element={<AccountLedger />} />
           <Route path="/Accounts/reports/trial-balance" element={<TrialBalance />} />
           <Route path="/Accounts/reports/profit-and-loss" element={<ProfitAndLoss />} />
           <Route path="/Accounts/reports/balance-sheet" element={<BalanceSheet />} />
@@ -122,6 +162,42 @@ const App = () => {
           <Route path="/settings/account-major-group" element={<Majorgroup />} />
           <Route path="/settings/account-group" element={<Accountgroup />} />
           <Route path="/settings/account-head" element={<AccountHead />} />
+          <Route path="/settings/item" element={<Item />} />
+          <Route path="/settings/type" element={<Itemtype />} />
+          <Route path="/settings/brand-company" element={<BrandCompany />} />
+          <Route path="/settings/brand" element={<ItemBrand />} />
+          <Route path="/settings/unit" element={<ItemUnit />} />
+          <Route path="/settings/unit-converter" element={<UnitConverter />} />
+          <Route path="/settings/stock-type" element={<StockType />} />
+          <Route path="/settings/location" element={<ItemLocation />} /> 
+          <Route path="/settings/store" element={<Store />} />
+          <Route path="/settings/department" element={<Department />} />
+          <Route path="/settings/category" element={<Itemcategory />} />
+          <Route path="/settings/sub-category" element={<Itemsubcategory />} />
+          <Route path="/settings/item-group" element={<Itemgroup />} />
+          <Route path="/settings/item-specifications" element={<Itemspecifications />} />
+          <Route path="/settings/price-editor" element={<Priceeditor />} />
+          <Route path="/users/user" element={<User />} />
+          <Route path="/users/user-roles" element={<UserRole />} />
+          <Route path="/users/user-document" element={<UserDocument />} />
+          <Route path="/users/user-store" element={<UserStore />} />
+          <Route path="/users/user-party-category" element={<UserPartyCategory />} />
+          <Route path="/users/general-report" element={<GeneralReport />} />
+          <Route path="/Accounts/gstr2/purchase" element={<Gstr2purchase />} />
+          <Route path="/inventory/reports/procurement/general-report" element={<Procurementreport />} />
+          <Route path="/inventory/reports/sales/general-report" element={<SalesReport />} />
+          <Route path="/inventory/reports/inventory/general-report" element={<Inventoryreports />} />  
+          <Route path="/inventory/production/process-order" element={<ProcessOrder />} />
+          <Route path="/inventory/production/outpass" element={<Outpass />} /> 
+          <Route path="/Inventory/service-bill-return" element={<ServiceBillReturn />} />
+          <Route path="/Accounts/reports/voucher-view" element={<VoucherView />} />
+          <Route path="/Accounts/reports/day-book" element={<Daybook />} />
+          <Route path="/Accounts/reports/general-report" element={<Generalreport />} />
+          <Route path="/Accounts/reports/account-group-ledger" element={<Accountgroupledger />} />
+          <Route path="/Accounts/reports/cash-day-bank-books" element={<Cashdaybankbooks />} />
+          <Route path="/Accounts/reports/account-group-summary" element={<Accountgroupsummary />} />
+          <Route path="/Accounts/reports/profitability-report" element={<ProfitabilityReport />} />
+          <Route path="/Accounts/reports/monthly-p-and-l" element={<MonthwiseProfitAndLoss />} />
         </Route>
 
         {/* 404 Route */}

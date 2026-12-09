@@ -3,8 +3,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
-import { fetchCustomers, fetchBanks, fetchPaymentTypes, fetchPaymentTerms, fetchPendingSalesQuotations, fetchProductDetails, fetchProductionItemDetail, fetchSalesOrderDocuments, fetchInvoiceTaxTypes, fetchDefaultStore, fetchStoreStartWith, fetchCurrencyList, fetchCustomerCodes, saveSalesOrder, clearSaveSalesOrder } from "../store/features/inventory/sales/salesOrder";
-import type { PendingSalesQuotation, ProductDetail, SalesOrderDocument, InvoiceTaxType, SaveSalesOrderPayload, SalesOrderDetailItem } from "../store/features/inventory/sales/salesOrder";
+import { fetchCustomers, fetchBanks, fetchPaymentTypes, fetchPaymentTerms, fetchPendingSalesQuotations, fetchProductDetails, fetchProductionItemDetail, fetchSalesOrderDocuments, fetchInvoiceTaxTypes, fetchDefaultStore, fetchStoreStartWith, fetchCurrencyList, fetchCustomerCodes, fetchPartyCategories, fetchTaxPayerTypes, fetchCountries, fetchStates, clearStates, createNewParty, clearCreateNewParty, saveSalesOrder, clearSaveSalesOrder } from "../store/features/inventory/sales/salesOrder";
+import type { PendingSalesQuotation, ProductDetail, SalesOrderDocument, InvoiceTaxType, SaveSalesOrderPayload, SalesOrderDetailItem, CreateNewPartyPayload } from "../store/features/inventory/sales/salesOrder";
 import { DataGrid, type Column } from "react-data-grid";
 import "react-data-grid/lib/styles.css";
 import {
@@ -40,29 +40,36 @@ import {
   RefreshCw,
   Settings2,
   Receipt,
-  StickyNote,
   CreditCard,
   ClipboardList,
   AlertCircle,
-  ArrowLeft,
   Check,
   ChevronsUpDown,
   Loader2,
   X,
   RefreshCcw,
   ClipboardCheck,
+  CheckCircle2,
+  MessageSquare,
+  SlidersHorizontal,
 } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Brand tokens ────────────────────────────────────────────────────────────
 const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
 const BRAND_MID = "#ccdff2";
+
+// ─── Shared style tokens (mirrors SalesQuotationCreate) ──────────────────────
+const fieldInputCls = "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const fieldInputReadOnlyCls = "w-full h-9 px-3 text-[13px] text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg cursor-not-allowed";
+const textareaCls = "w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 placeholder:text-slate-300 resize-none transition-all";
+const textareaReadOnlyCls = "w-full px-3 py-2 text-[13px] text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg cursor-not-allowed resize-none placeholder:text-slate-300 dark:placeholder:text-slate-500";
+const comboTriggerCls = "flex items-center gap-2 h-9 px-3 text-[13px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls = "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls = "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm h-full";
+const sectionHeaderCls = "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
 
 // ─── Toast ───────────────────────────────────────────────────────────────────
 type ToastType = "success" | "error";
@@ -72,34 +79,18 @@ function Toast({ message, type, onClose }: ToastProps) {
     const t = setTimeout(onClose, 4000);
     return () => clearTimeout(t);
   }, [onClose]);
+  const Icon = type === "success" ? CheckCircle2 : AlertCircle;
   return (
-    <div
-      className="fixed bottom-6 right-6 z-[9999] flex items-start gap-3 px-5 py-4 rounded-2xl shadow-2xl min-w-[280px] max-w-sm"
-      style={{
-        background: type === "success" ? "#f0fdf4" : "#fef2f2",
-        border: `1.5px solid ${type === "success" ? "#bbf7d0" : "#fecaca"}`,
-        fontFamily: "'DM Sans', sans-serif",
-      }}
-    >
+    <div className="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none">
       <div
-        className="w-8 h-8 rounded-xl flex items-center justify-center shrink-0"
-        style={{ background: type === "success" ? "#dcfce7" : "#fee2e2" }}
+        className={`pointer-events-auto flex items-start gap-2.5 px-4 py-3 rounded-xl shadow-lg min-w-[280px] max-w-[360px] text-[13px] font-medium animate-fade-in ${type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white"}`}
       >
-        {type === "success"
-          ? <Check size={16} strokeWidth={2.5} style={{ color: "#16a34a" }} />
-          : <AlertCircle size={16} strokeWidth={2.5} style={{ color: "#dc2626" }} />}
+        <Icon size={16} className="shrink-0 mt-0.5" />
+        <span className="flex-1 leading-snug break-words">{message}</span>
+        <button onClick={onClose} className="shrink-0 opacity-70 hover:opacity-100 transition-opacity">
+          <X size={14} />
+        </button>
       </div>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold" style={{ color: type === "success" ? "#15803d" : "#b91c1c" }}>
-          {type === "success" ? "Order Saved" : "Save Failed"}
-        </p>
-        <p className="text-xs mt-0.5 break-words" style={{ color: type === "success" ? "#166534" : "#991b1b" }}>
-          {message}
-        </p>
-      </div>
-      <button onClick={onClose} className="shrink-0 mt-0.5 hover:opacity-60 transition-opacity">
-        <X size={14} style={{ color: type === "success" ? "#16a34a" : "#dc2626" }} />
-      </button>
     </div>
   );
 }
@@ -166,25 +157,21 @@ const emptyGstRow = (): GstBreakdownRow => ({
 // ─── Shared sub-components ───────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className={labelCls}>
+      <span className={labelIconCls}><Icon size={11} /></span>
       {label}
     </label>
   );
 }
 
 function InputField({
-  icon,
   placeholder,
   value,
   onChange,
   type = "text",
   readOnly,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   placeholder: string;
   value?: string;
   onChange?: (v: string) => void;
@@ -192,59 +179,27 @@ function InputField({
   readOnly?: boolean;
 }) {
   return (
-    <div className="relative">
-      <input
-        type={type}
-        value={value}
-        readOnly={readOnly}
-        onChange={(e) => onChange?.(e.target.value)}
-        placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none placeholder:text-gray-300 text-gray-700 font-medium"
-        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-        onFocus={(e) => {
-          e.currentTarget.style.borderColor = BRAND;
-          e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-        }}
-        onBlur={(e) => {
-          e.currentTarget.style.borderColor = "#d1dff0";
-          e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-        }}
-      />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-        {icon}
-      </span>
-    </div>
+    <input
+      type={type}
+      value={value}
+      readOnly={readOnly}
+      onChange={(e) => onChange?.(e.target.value)}
+      placeholder={placeholder}
+      className={readOnly ? fieldInputReadOnlyCls : fieldInputCls}
+    />
   );
 }
 
-
-function AccordionLabel({
-  icon: Icon,
-  title,
-  extra,
-}: {
-  icon: React.ElementType;
-  title: string;
-  extra?: React.ReactNode;
-}) {
+function SectionHeader({ icon: Icon, title }: { icon: React.ElementType; title: string }) {
   return (
-    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-      <div
-        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: BRAND_LIGHT }}
-      >
-        <Icon size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
       </div>
-      <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
-        {title}
-      </span>
-      <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
-      {extra}
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">{title}</span>
     </div>
   );
 }
-
-
 
 // ─── FilterHeader (inline from DataTable.tsx) ─────────────────────────────────
 function FilterHeader({
@@ -258,14 +213,14 @@ function FilterHeader({
 }) {
   return (
     <div className="flex flex-col gap-1 py-1 px-2">
-      <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap">
         {column.name}
       </div>
       <Input
         placeholder="Filter..."
         value={filterValue}
         onChange={(e) => onFilterChange(column.key, e.target.value)}
-        className="h-6 text-[10px] border-slate-200 bg-slate-50 placeholder:text-slate-300 focus-visible:ring-1 focus-visible:ring-[#004687]/30"
+        className="h-6 text-[10px] border-slate-200 bg-slate-50 placeholder:text-slate-300 focus-visible:ring-1 focus-visible:ring-[#004687]/30 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:placeholder:text-slate-500 dark:focus-visible:ring-blue-500/40"
       />
     </div>
   );
@@ -320,17 +275,21 @@ function QuotationDataTable({
     [rows, filters]
   );
 
+  // every row gets an explicit background, so light zebra stripes and dark rows can't clash
   const getRowClass = useCallback(
-    (_row: PendingSalesQuotation, rowIndex: number) => (rowIndex % 2 === 1 ? "!bg-blue-50" : ""),
+    (_row: PendingSalesQuotation, rowIndex: number) =>
+      rowIndex % 2 === 1
+        ? "!bg-blue-50 dark:!bg-slate-800"
+        : "dark:!bg-slate-900",
     []
   );
 
   if (loading) {
     return (
-      <div className="bg-white rounded-xl border border-slate-100 shadow-sm min-h-[200px] flex items-center justify-center">
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 min-h-[200px] flex items-center justify-center">
         <div className="flex flex-col items-center gap-2">
-          <RefreshCcw size={22} className="text-slate-300 animate-spin" />
-          <p className="text-sm font-medium text-slate-400">Loading quotations…</p>
+          <RefreshCcw size={22} className="text-slate-300 dark:text-slate-600 animate-spin" />
+          <p className="text-sm font-medium text-slate-400 dark:text-slate-500">Loading quotations…</p>
         </div>
       </div>
     );
@@ -338,41 +297,41 @@ function QuotationDataTable({
 
   if (error) {
     return (
-      <div className="bg-white rounded-xl border border-slate-100 shadow-sm min-h-[200px] flex items-center justify-center">
+      <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 min-h-[200px] flex items-center justify-center">
         <div className="text-center">
-          <p className="text-sm font-semibold text-red-500">Error: {error}</p>
-          <p className="text-xs text-slate-300 mt-1">Please try again</p>
+          <p className="text-sm font-semibold text-red-500 dark:text-red-400">Error: {error}</p>
+          <p className="text-xs text-slate-300 dark:text-slate-600 mt-1">Please try again</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+    <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
       <DataGrid
         columns={columnsWithFilters}
         rows={filteredRows}
         rowKeyGetter={(row) => row.SalesQuotationID}
-        className="rdg"
+        className="rdg dark:[color-scheme:dark] dark:!bg-slate-900 dark:[&_.rdg-header-row]:!bg-slate-800 dark:[&_.rdg-cell]:!bg-transparent dark:[&_.rdg-cell]:!border-slate-800"
         style={{ height: "auto", width: "100%" }}
         rowHeight={36}
         headerRowHeight={58}
         enableVirtualization
         rowClass={getRowClass}
       />
-      <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-between">
-        <p className="text-[11px] text-slate-400">
+      <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+        <p className="text-[11px] text-slate-400 dark:text-slate-500">
           Showing{" "}
-          <span className="font-semibold text-slate-600">1–{filteredRows.length}</span>{" "}
+          <span className="font-semibold text-slate-600 dark:text-slate-300">1–{filteredRows.length}</span>{" "}
           of{" "}
-          <span className="font-semibold text-slate-600">{rows.length}</span> results
+          <span className="font-semibold text-slate-600 dark:text-slate-300">{rows.length}</span> results
         </p>
         {Object.values(filters).some((v) => v) && (
           <Button
             variant="ghost"
             size="sm"
             onClick={clearFilters}
-            className="h-7 text-xs flex items-center gap-1 text-slate-500 hover:text-slate-700"
+            className="h-7 text-xs flex items-center gap-1 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-slate-800"
           >
             <X size={13} />
             Clear Filters
@@ -433,16 +392,10 @@ function GstItemDropdown({
           aria-expanded={open}
           tabIndex={0}
           onKeyDown={(e) => e.key === "Enter" && handleOpen(true)}
-          className="flex items-center gap-1.5 w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white outline-none font-medium text-gray-700 cursor-pointer select-none transition-all"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 2px rgba(0,70,135,0.04)",
-            minWidth: 160,
-            color: value ? "#374151" : "#d1d5db",
-          }}
+          className={`flex items-center gap-1.5 w-full min-w-[160px] h-7 px-2 text-[12px] rounded-md border bg-white dark:bg-slate-800 outline-none cursor-pointer select-none transition-all ${open ? "ring-1 ring-sky-400 border-sky-400" : "border-slate-200 dark:border-slate-700"} ${value ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
         >
           <span className="flex-1 truncate">{value || "Select Item"}</span>
-          <ChevronsUpDown size={11} className="shrink-0" style={{ color: "#93b8d8" }} />
+          <ChevronsUpDown size={11} className="shrink-0 text-slate-400" />
         </div>
       </PopoverTrigger>
       <PopoverContent
@@ -459,12 +412,12 @@ function GstItemDropdown({
           />
           <CommandList className="max-h-52 overflow-y-auto">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-xs text-gray-400">
+              <div className="flex items-center justify-center gap-2 py-6 text-xs text-slate-400">
                 <Loader2 size={13} className="animate-spin" />
                 Loading items…
               </div>
             ) : filtered.length === 0 ? (
-              <CommandEmpty className="text-xs py-4 text-center text-gray-400">
+              <CommandEmpty className="text-xs py-4 text-center text-slate-400">
                 No items found.
               </CommandEmpty>
             ) : (
@@ -486,9 +439,9 @@ function GstItemDropdown({
                       style={{ color: BRAND }}
                     />
                     <div className="flex flex-col min-w-0">
-                      <span className="text-xs font-semibold text-gray-700 truncate">{p.ItemName}</span>
+                      <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">{p.ItemName}</span>
                       {p.ItemCode && (
-                        <span className="text-[10px] text-gray-400 truncate">{p.ItemCode}</span>
+                        <span className="text-[10px] text-slate-400 truncate">{p.ItemCode}</span>
                       )}
                     </div>
                   </CommandItem>
@@ -631,27 +584,18 @@ function GstBreakdownTable({
     setGstRows((prev) => (prev.length > 1 ? prev.filter((r) => r.id !== id) : prev));
 
   return (
-    <div
-      className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-      style={{ borderColor: BRAND_MID }}
-    >
+    <div className={sectionCls}>
       {/* Section header */}
-      <div
-        className="px-6 py-3.5 flex items-center justify-between"
-        style={{ background: BRAND, borderBottom: `2px solid ${BRAND}` }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/20">
-            <Receipt size={14} strokeWidth={2.2} color="white" />
+      <div className="px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+            <Receipt size={13} className="text-white" />
           </div>
-          <span className="text-sm font-bold tracking-widest uppercase text-white">
-            GST Breakdown
-          </span>
+          <span className="text-[13px] font-semibold text-white uppercase tracking-wide">GST Breakdown</span>
         </div>
         <button
           onClick={openColSettings}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer hover:opacity-90 active:scale-95"
-          style={{ color: BRAND, background: BRAND_LIGHT }}
+          className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer"
         >
           <Settings2 size={13} />
           Column Settings
@@ -666,7 +610,7 @@ function GstBreakdownTable({
           onClick={() => setColSettingsOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col overflow-hidden"
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col overflow-hidden"
             style={{ border: `1.5px solid ${BRAND_MID}` }}
             onClick={(e) => e.stopPropagation()}
           >
@@ -693,10 +637,9 @@ function GstBreakdownTable({
 
             {/* Select All / Clear All */}
             <div
-              className="flex items-center justify-between px-5 py-3 border-b"
-              style={{ borderColor: BRAND_MID, background: BRAND_LIGHT }}
+              className="flex items-center justify-between px-5 py-3 border-b bg-white dark:bg-slate-900"
             >
-              <span className="text-xs font-semibold text-gray-500">
+              <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
                 {draftVisible.size} of {GST_COLS.length} columns visible
               </span>
               <div className="flex items-center gap-2">
@@ -718,7 +661,7 @@ function GstBreakdownTable({
             </div>
 
             {/* Column checkboxes */}
-            <div className="overflow-y-auto max-h-72 px-5 py-3 grid grid-cols-2 gap-x-4 gap-y-1.5">
+            <div className="overflow-y-auto max-h-72 px-5 py-3 grid grid-cols-2 gap-x-4 gap-y-1.5 dark:text-white">
               {GST_COLS.map((col) => {
                 const checked = draftVisible.has(col.key);
                 return (
@@ -737,8 +680,10 @@ function GstBreakdownTable({
                       {checked && <Check size={10} color="white" strokeWidth={3} />}
                     </span>
                     <span
-                      className="text-xs font-medium truncate"
-                      style={{ color: checked ? "#1f2937" : "#9ca3af" }}
+                      className={`text-xs font-medium truncate ${checked
+                          ? "text-slate-800 dark:text-white"
+                          : "text-slate-400 dark:text-slate-500"
+                        }`}
                       onClick={() => toggleDraft(col.key)}
                     >
                       {col.label}
@@ -773,125 +718,98 @@ function GstBreakdownTable({
       )}
 
       {/* Scrollable table */}
-      <div className="overflow-x-auto">
-        <table className="w-full border-collapse text-xs" style={{ minWidth: 2000 }}>
-          <thead>
-            <tr style={{ background: BRAND }}>
-              <th
-                className="py-2.5 px-3 text-left font-semibold text-white text-[11px] tracking-wide whitespace-nowrap"
-                style={{ width: 36 }}
-              >
-                #
-              </th>
-              {GST_COLS.filter((col) => visibleCols.has(col.key)).map((col) => (
+      <div className="px-5 py-4">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+          <table className="w-full text-[12px] text-left border-collapse" style={{ minWidth: 2000 }}>
+            <thead>
+              <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
                 <th
-                  key={col.key}
-                  className="py-2.5 px-3 text-left font-semibold text-white text-[11px] tracking-wide whitespace-nowrap"
+                  className="py-2.5 px-3 text-left font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide whitespace-nowrap"
+                  style={{ width: 36 }}
                 >
-                  {col.label}
+                  #
                 </th>
-              ))}
-              <th
-                className="py-2.5 px-3 text-center font-semibold text-white text-[11px] tracking-wide"
-                style={{ width: 44 }}
-              >
-                ···
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {gstRows.map((row, idx) => (
-              <tr
-                key={row.id}
-                className="transition-colors"
-                style={{ background: idx % 2 === 0 ? "white" : BRAND_LIGHT }}
-              >
-                <td className="py-1.5 px-3 text-center font-semibold" style={{ color: BRAND }}>
-                  {loadingRowId === row.id ? (
-                    <Loader2 size={13} className="animate-spin mx-auto" style={{ color: BRAND }} />
-                  ) : (
-                    idx + 1
-                  )}
-                </td>
                 {GST_COLS.filter((col) => visibleCols.has(col.key)).map((col) => (
-                  <td key={col.key} className="py-1.5 px-2">
-                    {col.isItemDropdown ? (
-                      <GstItemDropdown
-                        value={(row as any)[col.key]}
-                        onSelect={(product) => selectItem(row.id, product)}
-                      />
-                    ) : col.isImage ? (
-                      <input
-                        type="text"
-                        value={(row as any)[col.key]}
-                        onChange={(e) => updateRow(row.id, col.key, e.target.value)}
-                        placeholder="Image URL"
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white outline-none font-medium text-gray-700 placeholder:text-gray-300 transition-all"
-                        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 2px rgba(0,70,135,0.04)", minWidth: 80 }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.borderColor = BRAND;
-                          e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.borderColor = "#d1dff0";
-                          e.currentTarget.style.boxShadow = "0 1px 2px rgba(0,70,135,0.04)";
-                        }}
-                      />
-                    ) : col.isText ? (
-                      <input
-                        type="text"
-                        value={(row as any)[col.key]}
-                        onChange={(e) => updateRow(row.id, col.key, e.target.value)}
-                        placeholder={col.label}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white outline-none font-medium text-gray-700 placeholder:text-gray-300 transition-all"
-                        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 2px rgba(0,70,135,0.04)" }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.borderColor = BRAND;
-                          e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.borderColor = "#d1dff0";
-                          e.currentTarget.style.boxShadow = "0 1px 2px rgba(0,70,135,0.04)";
-                        }}
-                      />
+                  <th
+                    key={col.key}
+                    className="py-2.5 px-3 text-left font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide whitespace-nowrap"
+                  >
+                    {col.label}
+                  </th>
+                ))}
+                <th
+                  className="py-2.5 px-3 text-center font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide"
+                  style={{ width: 44 }}
+                >
+                  ···
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {gstRows.map((row, idx) => (
+                <tr
+                  key={row.id}
+                  className={`border-t border-slate-100 dark:border-slate-800 transition-colors group ${idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/40 dark:bg-slate-800/50"} hover:bg-sky-50/30 dark:hover:bg-blue-900/30`}
+                >
+                  <td className="px-3 py-1 text-center">
+                    {loadingRowId === row.id ? (
+                      <Loader2 size={13} className="animate-spin mx-auto text-[#004687] dark:text-blue-400" />
                     ) : (
-                      <input
-                        type="number"
-                        min={0}
-                        step={col.isPct ? "0.01" : "0.01"}
-                        value={(row as any)[col.key]}
-                        onChange={(e) => updateRow(row.id, col.key, e.target.value)}
-                        placeholder={col.label}
-                        className="w-full px-2.5 py-1.5 text-xs rounded-lg border bg-white outline-none font-medium text-gray-700 placeholder:text-gray-300 transition-all"
-                        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 2px rgba(0,70,135,0.04)" }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.borderColor = BRAND;
-                          e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.borderColor = "#d1dff0";
-                          e.currentTarget.style.boxShadow = "0 1px 2px rgba(0,70,135,0.04)";
-                        }}
-                      />
+                      <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+                        {idx + 1}
+                      </span>
                     )}
                   </td>
-                ))}
-                <td className="py-1.5 px-2 text-center">
-                  <button
-                    onClick={() => removeRow(row.id)}
-                    className="w-7 h-7 rounded-lg flex items-center justify-center mx-auto transition-colors"
-                    style={{ color: "#ef4444", background: "#fef2f2" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "#fee2e2")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "#fef2f2")}
-                    title="Remove row"
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+                  {GST_COLS.filter((col) => visibleCols.has(col.key)).map((col) => (
+                    <td key={col.key} className="px-1 py-1">
+                      {col.isItemDropdown ? (
+                        <GstItemDropdown
+                          value={(row as any)[col.key]}
+                          onSelect={(product) => selectItem(row.id, product)}
+                        />
+                      ) : col.isImage ? (
+                        <input
+                          type="text"
+                          value={(row as any)[col.key]}
+                          onChange={(e) => updateRow(row.id, col.key, e.target.value)}
+                          placeholder="Image URL"
+                          className="w-full min-w-[80px] h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
+                        />
+                      ) : col.isText ? (
+                        <input
+                          type="text"
+                          value={(row as any)[col.key]}
+                          onChange={(e) => updateRow(row.id, col.key, e.target.value)}
+                          placeholder={col.label}
+                          className="w-full min-w-[80px] h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
+                        />
+                      ) : (
+                        <input
+                          type="number"
+                          min={0}
+                          step={col.isPct ? "0.01" : "0.01"}
+                          value={(row as any)[col.key]}
+                          onChange={(e) => updateRow(row.id, col.key, e.target.value)}
+                          placeholder={col.label}
+                          className="w-full min-w-[80px] h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
+                        />
+                      )}
+                    </td>
+                  ))}
+                  <td className="py-1.5 px-2 text-center">
+                    <button
+                      onClick={() => removeRow(row.id)}
+                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 dark:text-slate-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all mx-auto cursor-pointer"
+                      title="Remove row"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
@@ -933,7 +851,7 @@ function SalesQuotationSection() {
           />
         ),
         renderCell: ({ row }: { row: PendingSalesQuotation }) => (
-          <span className="font-semibold text-[#004687] text-xs">{row.QuotationNo}</span>
+          <span className="font-semibold text-[#004687] dark:text-blue-400 text-xs">{row.QuotationNo}</span>
         ),
       },
       {
@@ -948,7 +866,7 @@ function SalesQuotationSection() {
           />
         ),
         renderCell: ({ row }: { row: PendingSalesQuotation }) => (
-          <span className="text-xs text-slate-600">{row.QuotationDate}</span>
+          <span className="text-xs text-slate-600 dark:text-slate-300">{row.QuotationDate}</span>
         ),
       },
       {
@@ -963,7 +881,7 @@ function SalesQuotationSection() {
           />
         ),
         renderCell: ({ row }: { row: PendingSalesQuotation }) => (
-          <span className="text-xs text-slate-700 font-medium">{row.CustomerName ?? "—"}</span>
+          <span className="text-xs text-slate-700 dark:text-slate-200 font-medium">{row.CustomerName ?? "—"}</span>
         ),
       },
       {
@@ -978,7 +896,7 @@ function SalesQuotationSection() {
           />
         ),
         renderCell: ({ row }: { row: PendingSalesQuotation }) => (
-          <span className="text-xs font-semibold text-slate-800 tabular-nums">
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
             {row.NetAmount.toLocaleString("en-IN")}
           </span>
         ),
@@ -989,7 +907,7 @@ function SalesQuotationSection() {
         width: 70,
         renderHeaderCell: () => (
           <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Add
             </div>
             <div className="h-6" />
@@ -1001,7 +919,7 @@ function SalesQuotationSection() {
               type="checkbox"
               checked={checkedIds.has(row.SalesQuotationID)}
               onChange={() => toggleCheck(row)}
-              className="w-4 h-4 rounded accent-[#004687] cursor-pointer"
+              className="w-4 h-4 rounded accent-[#004687] dark:accent-blue-500 dark:[color-scheme:dark] cursor-pointer"
             />
           </div>
         ),
@@ -1014,14 +932,11 @@ function SalesQuotationSection() {
     <div className="space-y-4">
       {checkedIds.size > 0 && (
         <div className="flex items-center gap-2 px-1">
-          <ClipboardCheck size={14} style={{ color: BRAND }} />
-          <span className="text-xs font-semibold" style={{ color: BRAND }}>
+          <ClipboardCheck size={14} className="text-[#004687] dark:text-blue-400" />
+          <span className="text-xs font-semibold text-[#004687] dark:text-blue-400">
             {checkedIds.size} quotation{checkedIds.size > 1 ? "s" : ""} selected
           </span>
-          <span
-            className="text-[10px] px-2 py-0.5 rounded-full font-bold"
-            style={{ background: BRAND_LIGHT, color: BRAND, border: `1px solid ${BRAND}33` }}
-          >
+          <span className="text-[10px] px-2 py-0.5 rounded-full font-bold bg-[#e8f0f9] dark:bg-blue-900/30 text-[#004687] dark:text-blue-300 border border-[#004687]/20 dark:border-blue-700/40">
             {checkedIds.size}
           </span>
         </div>
@@ -1037,8 +952,89 @@ function SalesQuotationSection() {
   );
 }
 
+// ─── Party Master searchable select ───────────────────────────────────────────
+interface PmOption { id: number; label: string; hint?: string }
+
+function PmCombobox({
+  options, value, onSelect, loading = false, disabled = false,
+  placeholder, searchPlaceholder, emptyText,
+}: {
+  options: PmOption[];
+  value: number | null;
+  onSelect: (id: number) => void;
+  loading?: boolean;
+  disabled?: boolean;
+  placeholder: string;
+  searchPlaceholder: string;
+  emptyText: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const selected = options.find((o) => o.id === value);
+
+  return (
+    <Popover open={open} onOpenChange={(o) => !disabled && setOpen(o)}>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          disabled={disabled}
+          className={`w-full flex items-center gap-2 px-3 py-2 text-sm rounded border outline-none font-medium text-left transition-all cursor-pointer
+            bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700
+            focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400
+            disabled:opacity-60 disabled:cursor-not-allowed disabled:bg-slate-50 dark:disabled:bg-slate-800/50
+            ${open ? "ring-2 ring-sky-500/30 border-sky-400" : ""}
+            ${selected ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
+        >
+          <span className={`flex-1 truncate ${loading ? "text-slate-400 dark:text-slate-500" : ""}`}>
+            {loading && options.length === 0 ? "Loading..." : selected ? selected.label : placeholder}
+          </span>
+          {loading
+            ? <Loader2 size={13} className="animate-spin shrink-0 text-slate-400 dark:text-slate-500" />
+            : <ChevronsUpDown size={13} className="shrink-0 text-slate-400 dark:text-slate-500" />}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className="p-0 w-[--radix-popover-trigger-width] dark:bg-slate-900 dark:border-slate-700"
+        align="start"
+        style={{ zIndex: 60 }}
+      >
+        <Command className="dark:bg-slate-900">
+          <CommandInput placeholder={searchPlaceholder} className="text-sm dark:text-slate-200 dark:placeholder:text-slate-500" />
+          <CommandList>
+            {loading && options.length === 0 ? (
+              <div className="py-6 text-center text-sm text-slate-400 dark:text-slate-500">Loading...</div>
+            ) : (
+              <>
+                <CommandEmpty className="text-slate-400 dark:text-slate-500">{emptyText}</CommandEmpty>
+                <CommandGroup>
+                  {options.map((o) => (
+                    <CommandItem
+                      key={o.id}
+                      value={`${o.label} ${o.hint ?? ""}`}
+                      onSelect={() => { onSelect(o.id); setOpen(false); }}
+                      className="flex items-center gap-2 cursor-pointer dark:data-[selected=true]:bg-slate-800"
+                    >
+                      <Check
+                        size={14}
+                        className={`text-[#004687] dark:text-blue-400 ${value === o.id ? "opacity-100" : "opacity-0"}`}
+                      />
+                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200 flex-1">{o.label}</span>
+                      {o.hint && <span className="text-xs text-slate-400 dark:text-slate-500 font-mono">{o.hint}</span>}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ─── Party Master Modal ───────────────────────────────────────────────────────
-function PartyMasterModal({ onClose }: { onClose: () => void }) {
+function PartyMasterModal({ onClose, onSaved }: { onClose: () => void; onSaved?: (message: string) => void }) {
   const [pmName, setPmName] = useState("");
   const [pmCode, setPmCode] = useState("");
   const [pmPhone, setPmPhone] = useState("");
@@ -1053,37 +1049,142 @@ function PartyMasterModal({ onClose }: { onClose: () => void }) {
   const [pmActive, setPmActive] = useState(true);
   const [pmCommon, setPmCommon] = useState(true);
 
+  // ── Lookup data (Redux) ─────────────────────────────────────────────────────
+  const dispatch = useDispatch<AppDispatch>();
+  const partyCategories = useSelector((state: RootState) => state.salesOrder?.partyCategories ?? []);
+  const partyCategoriesLoading = useSelector((state: RootState) => state.salesOrder?.partyCategoriesLoading ?? false);
+  const taxPayerTypes = useSelector((state: RootState) => state.salesOrder?.taxPayerTypes ?? []);
+  const taxPayerTypesLoading = useSelector((state: RootState) => state.salesOrder?.taxPayerTypesLoading ?? false);
+  const currencyList = useSelector((state: RootState) => state.salesOrder?.currencyList ?? []);
+  const currencyListLoading = useSelector((state: RootState) => state.salesOrder?.currencyListLoading ?? false);
+  const countries = useSelector((state: RootState) => state.salesOrder?.countries ?? []);
+  const countriesLoading = useSelector((state: RootState) => state.salesOrder?.countriesLoading ?? false);
+  const states = useSelector((state: RootState) => state.salesOrder?.states ?? []);
+  const statesLoading = useSelector((state: RootState) => state.salesOrder?.statesLoading ?? false);
+
+  const [pmPartyCategoryId, setPmPartyCategoryId] = useState<number | null>(null);
+  const [pmTaxPayerTypeId, setPmTaxPayerTypeId] = useState<number | null>(null);
+  const [pmCurrencyId, setPmCurrencyId] = useState<number | null>(null);
+  const [pmCountryId, setPmCountryId] = useState<number | null>(null);
+  const [pmStateId, setPmStateId] = useState<number | null>(null);
+  const [pmError, setPmError] = useState<string | null>(null);
+  const createNewPartyLoading = useSelector((state: RootState) => state.salesOrder?.createNewPartyLoading ?? false);
+
+  useEffect(() => {
+    dispatch(fetchPartyCategories());
+    dispatch(fetchTaxPayerTypes());
+    dispatch(fetchCurrencyList());
+    dispatch(fetchCountries());
+    return () => {
+      dispatch(clearStates());
+    };
+  }, [dispatch]);
+
+  // Default Party Category to CUSTOMER once the list arrives
+  useEffect(() => {
+    if (pmPartyCategoryId === null && partyCategories.length > 0) {
+      const def = partyCategories.find((c) => c.PartyCategory?.trim().toUpperCase() === "CUSTOMER");
+      if (def) setPmPartyCategoryId(def.ID);
+    }
+  }, [partyCategories, pmPartyCategoryId]);
+
+  // ── Submit ──────────────────────────────────────────────────────────────────
+  const handleSubmit = async () => {
+    const name = pmName.trim();
+    const category = partyCategories.find((c) => c.ID === pmPartyCategoryId);
+    const taxType = taxPayerTypes.find((t) => t.TaxPayerTypeId === pmTaxPayerTypeId);
+    const currencyItem = currencyList.find((c) => c.CurrencyID === pmCurrencyId);
+    const country = countries.find((c) => c.CountryID === pmCountryId);
+    const stateItem = states.find((st) => st.StateID === pmStateId);
+
+    if (!name) return setPmError("Name is required.");
+    if (!category) return setPmError("Please select a Party Category.");
+    if (!taxType) return setPmError("Please select a Taxpayer Type.");
+    if (!currencyItem) return setPmError("Please select a Currency.");
+    if (!country) return setPmError("Please select a Country.");
+    if (states.length > 0 && !stateItem) return setPmError("Please select a State.");
+
+    setPmError(null);
+
+    const body: CreateNewPartyPayload = {
+      PartyID: 0,
+      PartyCode: pmCode.trim(),
+      PartyName: name,
+      PartyAcHeadName: name,
+      PartyPhone1: pmPhone.trim(),
+      PartyCategoryID: category.ID,
+      PartyCategory: category.PartyCategory,
+      TaxPayerTypeID: taxType.TaxPayerTypeId,
+      TaxPayerType: taxType.TaxPayerType,
+      TaxApplicable: taxType.TaxApplicable,
+      CurrencyID: currencyItem.CurrencyID,
+      Currency: currencyItem.Currency,
+      CountryName: country.CountryName,
+      StateName: stateItem?.StateName ?? "",
+      PartyCreditLimitAmt: pmCreditAmount.trim() || "0",
+      PartyCreditLimitDays: pmCreditDays.trim() || "0",
+      DrorCr: "Dr",
+      Active: pmActive,
+      Common: pmCommon,
+      StoreID: null,
+      StoreName: "",
+      PartyMasterT: null,
+      PartyBankT: [],
+      LoyalityCardCutomerT: { IsValid: true },
+      LstCustomerItems: [],
+      LstCustomerSizes: [],
+      LstCustomerSampleAddress: [],
+      LstCustomerSampleAddressDetails: { Name: name },
+      LstCustomerShippingAddress: [],
+      LstCustomerShippingAddressDetails: { ShippingName: name },
+    };
+
+    try {
+      await dispatch(createNewParty({ body })).unwrap();
+      dispatch(clearCreateNewParty());
+      onSaved?.(`Party "${name}" saved successfully.`);
+    } catch (err: any) {
+      dispatch(clearCreateNewParty());
+      setPmError(typeof err === "string" ? err : "Failed to save party.");
+    }
+  };
+
+  // States depend on the selected country
+  const handleCountrySelect = (countryId: number) => {
+    setPmCountryId(countryId);
+    setPmStateId(null);
+    dispatch(clearStates());
+    dispatch(fetchStates({ countryId }));
+  };
+
   // Close on backdrop click
   const handleBackdropClick = (e: React.MouseEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget) onClose();
   };
 
+  // ── Theme-aware classes (same tokens as the rest of the page) ───────────────
   const fieldBase =
-    "w-full px-3 py-2 text-sm rounded border bg-white outline-none font-medium text-gray-700 placeholder:text-gray-300 transition-all";
-  const fieldStyle = { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" };
-  const focusField = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    e.currentTarget.style.borderColor = BRAND;
-    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-  };
-  const blurField = (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
-    e.currentTarget.style.borderColor = "#d1dff0";
-    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-  };
+    "w-full px-3 py-2 text-sm rounded border outline-none font-medium " +
+    "text-slate-700 dark:text-slate-200 " +
+    "bg-white dark:bg-slate-800 " +
+    "border-slate-200 dark:border-slate-700 " +
+    "placeholder:text-slate-300 dark:placeholder:text-slate-500 " +
+    "focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 " +
+    "transition-all dark:[color-scheme:dark]";
 
-  const labelCls = "block text-xs font-semibold mb-1";
+  const labelCls = "block text-xs font-semibold mb-1 text-[#004687] dark:text-blue-400";
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ background: "rgba(0,0,0,0.45)" }}
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/45 dark:bg-black/65"
       onClick={handleBackdropClick}
     >
       <div
-        className="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden"
+        className="w-full max-w-4xl bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-transparent dark:border-slate-700"
         style={{ fontFamily: "'DM Sans', sans-serif" }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-3.5" style={{ background: BRAND }}>
+        <div className="flex items-center justify-between px-6 py-3.5 bg-[#004687] dark:bg-[#0278ff]">
           <div className="flex items-center gap-2.5">
             <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center">
               <User size={14} color="white" strokeWidth={2.2} />
@@ -1092,100 +1193,123 @@ function PartyMasterModal({ onClose }: { onClose: () => void }) {
           </div>
           <button
             onClick={onClose}
-            className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors"
+            className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors cursor-pointer"
           >
             <X size={15} color="white" strokeWidth={2.5} />
           </button>
         </div>
 
         {/* Body */}
-        <div className="px-6 py-5 space-y-4 max-h-[80vh] overflow-y-auto">
+        <div className="px-6 py-5 space-y-4 max-h-[80vh] overflow-y-auto bg-white dark:bg-slate-900">
           {/* Row 1: Name / Code / Party Category */}
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="sm:col-span-1">
-              <label className={labelCls} style={{ color: BRAND }}>Name</label>
-              <input className={fieldBase} style={fieldStyle} placeholder="Name" value={pmName}
-                onChange={(e) => setPmName(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Name</label>
+              <input className={fieldBase} placeholder="Name" value={pmName}
+                onChange={(e) => setPmName(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Code</label>
-              <input className={fieldBase} style={fieldStyle} placeholder="Code" value={pmCode}
-                onChange={(e) => setPmCode(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Code</label>
+              <input className={fieldBase} placeholder="Code" value={pmCode}
+                onChange={(e) => setPmCode(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Party Category</label>
-              <div className="relative">
-                <select
-                  className={`${fieldBase} appearance-none pr-8`} style={fieldStyle}
-                  defaultValue="CUSTOMER" onFocus={focusField} onBlur={blurField}
-                >
-                  <option value="CUSTOMER">CUSTOMER</option>
-                  <option value="SUPPLIER">SUPPLIER</option>
-                  <option value="BOTH">BOTH</option>
-                </select>
-                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }} />
-              </div>
+              <label className={labelCls}>Party Category</label>
+              <PmCombobox
+                options={partyCategories.map((c) => ({ id: c.ID, label: c.PartyCategory }))}
+                value={pmPartyCategoryId}
+                onSelect={setPmPartyCategoryId}
+                loading={partyCategoriesLoading}
+                placeholder="Select Party Category"
+                searchPlaceholder="Search party category..."
+                emptyText="No party category found."
+              />
             </div>
           </div>
 
           {/* Row 2: Phone / Taxpayer Type / Currency / Credit Days / Credit Amount */}
           <div className="grid grid-cols-2 sm:grid-cols-5 gap-4">
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Phone</label>
-              <input className={fieldBase} style={fieldStyle} placeholder="Phone" value={pmPhone}
-                onChange={(e) => setPmPhone(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Phone</label>
+              <input className={fieldBase} placeholder="Phone" value={pmPhone}
+                onChange={(e) => setPmPhone(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Taxpayer Type</label>
-              <div className="relative">
-                <select className={`${fieldBase} appearance-none pr-8`} style={fieldStyle} defaultValue="" onFocus={focusField} onBlur={blurField}>
-                  <option value="" disabled>Select Taxpayer Type</option>
-                  <option>Regular</option>
-                  <option>Composition</option>
-                  <option>Unregistered</option>
-                </select>
-                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }} />
-              </div>
+              <label className={labelCls}>Taxpayer Type</label>
+              <PmCombobox
+                options={taxPayerTypes.map((t) => ({ id: t.TaxPayerTypeId, label: t.TaxPayerType }))}
+                value={pmTaxPayerTypeId}
+                onSelect={setPmTaxPayerTypeId}
+                loading={taxPayerTypesLoading}
+                placeholder="Select Taxpayer Type"
+                searchPlaceholder="Search taxpayer type..."
+                emptyText="No taxpayer type found."
+              />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Currency</label>
-              <div className="relative">
-                <select className={`${fieldBase} appearance-none pr-8`} style={fieldStyle} defaultValue="" onFocus={focusField} onBlur={blurField}>
-                  <option value="" disabled>Select Currency</option>
-                  <option>INR</option>
-                  <option>USD</option>
-                  <option>EUR</option>
-                </select>
-                <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }} />
-              </div>
+              <label className={labelCls}>Currency</label>
+              <PmCombobox
+                options={currencyList
+                  .filter((c) => c.Currency?.trim())
+                  .map((c) => ({ id: c.CurrencyID, label: c.Currency, hint: c.CurrencyCode?.trim() || undefined }))}
+                value={pmCurrencyId}
+                onSelect={setPmCurrencyId}
+                loading={currencyListLoading}
+                placeholder="Select Currency"
+                searchPlaceholder="Search currency..."
+                emptyText="No currency found."
+              />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Credit Days</label>
-              <input className={fieldBase} style={fieldStyle} placeholder="Days" value={pmCreditDays}
-                onChange={(e) => setPmCreditDays(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Credit Days</label>
+              <input className={fieldBase} placeholder="Days" value={pmCreditDays}
+                onChange={(e) => setPmCreditDays(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Credit Amount</label>
-              <input className={fieldBase} style={fieldStyle} placeholder="Credit Amount" value={pmCreditAmount}
-                onChange={(e) => setPmCreditAmount(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Credit Amount</label>
+              <input className={fieldBase} placeholder="Credit Amount" value={pmCreditAmount}
+                onChange={(e) => setPmCreditAmount(e.target.value)} />
             </div>
           </div>
 
           {/* Row 3: Country / State / Grade / Loading Port */}
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            <div>
+              <label className={labelCls}>Country</label>
+              <PmCombobox
+                options={countries.map((c) => ({ id: c.CountryID, label: c.CountryName }))}
+                value={pmCountryId}
+                onSelect={handleCountrySelect}
+                loading={countriesLoading}
+                placeholder="Select Country"
+                searchPlaceholder="Search country..."
+                emptyText="No country found."
+              />
+            </div>
+            <div>
+              <label className={labelCls}>State</label>
+              <PmCombobox
+                options={states.map((st) => ({ id: st.StateID, label: st.StateName }))}
+                value={pmStateId}
+                onSelect={setPmStateId}
+                loading={statesLoading}
+                disabled={pmCountryId === null}
+                placeholder={pmCountryId === null ? "Select Country first" : "Select State"}
+                searchPlaceholder="Search state..."
+                emptyText="No state found."
+              />
+            </div>
             {[
-              { label: "Country", placeholder: "Select Country" },
-              { label: "State", placeholder: "Select State" },
               { label: "Grade", placeholder: "Select Grade" },
               { label: "Loading Port", placeholder: "Select Port" },
             ].map(({ label, placeholder }) => (
               <div key={label}>
-                <label className={labelCls} style={{ color: BRAND }}>{label}</label>
+                <label className={labelCls}>{label}</label>
                 <div className="relative">
-                  <select className={`${fieldBase} appearance-none pr-8`} style={fieldStyle} defaultValue="" onFocus={focusField} onBlur={blurField}>
+                  <select className={`${fieldBase} appearance-none pr-8`} defaultValue="">
                     <option value="" disabled>{placeholder}</option>
                   </select>
-                  <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }} />
+                  <ChevronDown size={13} className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400 dark:text-slate-500" />
                 </div>
               </div>
             ))}
@@ -1194,14 +1318,14 @@ function PartyMasterModal({ onClose }: { onClose: () => void }) {
           {/* Row 4: Address / Remarks */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Address</label>
-              <textarea rows={3} className={`${fieldBase} resize-none`} style={fieldStyle} placeholder="Address"
-                value={pmAddress} onChange={(e) => setPmAddress(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Address</label>
+              <textarea rows={3} className={`${fieldBase} resize-none`} placeholder="Address"
+                value={pmAddress} onChange={(e) => setPmAddress(e.target.value)} />
             </div>
             <div>
-              <label className={labelCls} style={{ color: BRAND }}>Remarks</label>
-              <textarea rows={3} className={`${fieldBase} resize-none`} style={fieldStyle} placeholder="Remarks"
-                value={pmRemarks} onChange={(e) => setPmRemarks(e.target.value)} onFocus={focusField} onBlur={blurField} />
+              <label className={labelCls}>Remarks</label>
+              <textarea rows={3} className={`${fieldBase} resize-none`} placeholder="Remarks"
+                value={pmRemarks} onChange={(e) => setPmRemarks(e.target.value)} />
             </div>
           </div>
 
@@ -1217,37 +1341,41 @@ function PartyMasterModal({ onClose }: { onClose: () => void }) {
             ].map(({ label, value, set }) => (
               <label key={label} className="flex items-center gap-1.5 cursor-pointer select-none">
                 <span
-                  className="w-4 h-4 rounded flex items-center justify-center border-2 transition-all shrink-0"
-                  style={{
-                    borderColor: value ? BRAND : "#d1dff0",
-                    background: value ? BRAND : "white",
-                  }}
+                  className={`w-4 h-4 rounded flex items-center justify-center border-2 transition-all shrink-0 ${value
+                      ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+                      : "bg-white border-slate-300 dark:bg-slate-800 dark:border-slate-600"
+                    }`}
                   onClick={() => set(!value)}
                 >
                   {value && <Check size={10} color="white" strokeWidth={3} />}
                 </span>
-                <span className="text-xs font-medium text-gray-600">{label}</span>
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">{label}</span>
               </label>
             ))}
           </div>
+
+          {pmError && (
+            <div className="flex items-center gap-2 text-xs font-medium text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800/50 rounded-lg px-3 py-2">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>{pmError}</span>
+            </div>
+          )}
         </div>
 
         {/* Footer */}
-        <div className="flex justify-end gap-3 px-6 py-4 border-t" style={{ borderColor: BRAND_MID }}>
+        <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#ccdff2] dark:border-slate-700 bg-white dark:bg-slate-900">
           <button
             onClick={onClose}
-            className="px-5 py-2 rounded-xl text-xs font-semibold border-2 transition-all hover:opacity-80"
-            style={{ borderColor: "#f59e0b", color: "#f59e0b", background: "white" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = "#fffbeb")}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "white")}
+            className="px-5 py-2 rounded-xl text-xs font-semibold border-2 transition-all cursor-pointer bg-white dark:bg-transparent border-amber-500 dark:border-amber-500/60 text-amber-500 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20"
           >
             CLEAR
           </button>
           <button
-            className="px-6 py-2 rounded-xl text-xs font-bold text-white shadow-md transition-all hover:opacity-90"
-            style={{ background: BRAND }}
+            onClick={handleSubmit}
+            disabled={createNewPartyLoading}
+            className="px-6 py-2 rounded-xl text-xs font-bold text-white shadow-md transition-all disabled:opacity-70 disabled:cursor-not-allowed flex items-center gap-2 cursor-pointer bg-[#004687] hover:bg-[#003a73] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
-            SUBMIT
+            {createNewPartyLoading ? <><Loader2 size={13} className="animate-spin" /> SAVING...</> : "SUBMIT"}
           </button>
         </div>
       </div>
@@ -1533,12 +1661,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
   };
 
   return (
-    <div className="min-h-screen bg-gray-50" style={{ fontFamily: "'DM Sans', sans-serif" }}>
-      <link
-        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&display=swap"
-        rel="stylesheet"
-      />
-
+    <div>
       {/* ── Toast ── */}
       {toast && (
         <Toast
@@ -1548,68 +1671,24 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
         />
       )}
 
-      {/* ── Top Bar ── */}
-      <div className="sticky top-0 z-30 shadow-md" style={{ background: BRAND }}>
-        <div className="max-w-screen-xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {onBack && (
-              <button
-                onClick={onBack}
-                className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors"
-                title="Back to Sales Orders"
-              >
-                <ArrowLeft size={18} color="white" strokeWidth={2.2} />
-              </button>
-            )}
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-              <ShoppingCart size={18} color="white" strokeWidth={2.2} />
-            </div>
-            <div>
-              <p className="text-white/60 text-[10px] uppercase tracking-widest font-semibold leading-none">
-                Document
-              </p>
-              <h1 className="text-white text-base font-bold tracking-tight leading-tight">
-                Sales Order — GST
-              </h1>
-            </div>
-          </div>
-          <span
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg hidden sm:block"
-            style={{ background: "rgba(255,255,255,0.15)", color: "white" }}
-          >
-            SOG-19 &nbsp;·&nbsp; Sales Order Details ↗
-          </span>
-        </div>
-      </div>
+      {/* ── Page Header ── */}
+      <PageHeader
+        title="Sales Order"
+        subtitle="Create Sales Order"
+        icon={<ShoppingCart size={16} className="text-white" />}
+        createButtonLabel="Sales Order List"
+        onCreateClick={() => onBack?.()}
+      />
 
-      {/* ── Page body ── */}
-      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8 space-y-4">
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
 
-        <Accordion
-          type="multiple"
-          defaultValue={["general", "payment", "quotation"]}
-          className="space-y-4"
-        >
-
-          {/* ═══════════════ GENERAL ═══════════════ */}
-          <AccordionItem
-            value="general"
-            className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger
-              className="px-6 py-4 hover:no-underline hover:bg-blue-50/40 transition-colors [&>svg]:hidden"
-            >
-              <AccordionLabel icon={FileText} title="General" />
-              <ChevronDown
-                size={16}
-                className="ml-3 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                style={{ color: BRAND }}
-              />
-            </AccordionTrigger>
-
-            <AccordionContent className="px-6 pb-6 pt-2 data-[state=open]:animate-accordion-down data-[state=closed]:animate-accordion-up">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {/* ── GENERAL INFORMATION ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={FileText} title="General Information" />
+            <div className={sectionBodyCls}>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <FieldLabel icon={FileText} label="Document" />
                   <InputField icon={<FileText size={14} />} placeholder="SALES ORDER - GST" value={document} readOnly />
@@ -1626,7 +1705,14 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                   <FieldLabel icon={User} label="Customer" />
                   {/* Party Master Modal */}
                   {partyMasterOpen && (
-                    <PartyMasterModal onClose={() => setPartyMasterOpen(false)} />
+                    <PartyMasterModal
+                      onClose={() => setPartyMasterOpen(false)}
+                      onSaved={(message) => {
+                        setPartyMasterOpen(false);
+                        setToast({ message, type: "success" });
+                        dispatch(fetchCustomers());
+                      }}
+                    />
                   )}
                   <div className="flex items-center gap-1.5">
                     <Popover open={customerOpen} onOpenChange={setCustomerOpen}>
@@ -1636,22 +1722,12 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           aria-expanded={customerOpen}
                           tabIndex={0}
                           onKeyDown={(e) => e.key === "Enter" && setCustomerOpen(true)}
-                          className="flex-1 flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                          style={{
-                            borderColor: customerOpen ? BRAND : "#d1dff0",
-                            boxShadow: customerOpen
-                              ? `0 0 0 3px ${BRAND}22`
-                              : "0 1px 3px rgba(0,70,135,0.05)",
-                            color: selectedCustomer ? "#374151" : "#d1d5db",
-                          }}
+                          className={`${comboTriggerCls} flex-1 ${customerOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedCustomer ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                         >
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                            <User size={14} />
-                          </span>
                           <span className="flex-1 truncate">
                             {selectedCustomer ? selectedCustomer.CustomerName : "Select Customer"}
                           </span>
-                          <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                          <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                         </div>
                       </PopoverTrigger>
                       <PopoverContent
@@ -1663,7 +1739,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           <CommandInput placeholder="Search customer..." className="text-sm" />
                           <CommandList>
                             {customersLoading ? (
-                              <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                              <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                             ) : (
                               <>
                                 <CommandEmpty>No customer found.</CommandEmpty>
@@ -1684,11 +1760,11 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                         style={{ color: BRAND }}
                                       />
                                       <div className="flex flex-col min-w-0">
-                                        <span className="text-sm font-medium text-gray-700 truncate">
+                                        <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                                           {customer.CustomerName}
                                         </span>
                                         {customer.CustomerCode && (
-                                          <span className="text-xs text-gray-400">{customer.CustomerCode}</span>
+                                          <span className="text-xs text-slate-400">{customer.CustomerCode}</span>
                                         )}
                                       </div>
                                     </CommandItem>
@@ -1705,10 +1781,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                       type="button"
                       title="Add New Customer"
                       onClick={() => setPartyMasterOpen(true)}
-                      className="shrink-0 w-9 h-9 flex items-center justify-center rounded-xl border-2 transition-all hover:shadow-md cursor-pointer"
-                      style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-                      onMouseEnter={(e) => (e.currentTarget.style.background = BRAND_LIGHT)}
-                      onMouseLeave={(e) => (e.currentTarget.style.background = "white")}
+                      className="shrink-0 w-9 h-9 flex items-center justify-center rounded-lg border border-[#004687]/40 dark:border-blue-500/50 text-[#004687] dark:text-blue-400 bg-white dark:bg-slate-900 hover:bg-[#004687]/5 dark:hover:bg-blue-900/30 transition-colors cursor-pointer"
                     >
                       <Plus size={15} strokeWidth={2.5} />
                     </button>
@@ -1726,22 +1799,12 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         aria-expanded={storeOpen}
                         tabIndex={0}
                         onKeyDown={(e) => e.key === "Enter" && setStoreOpen(true)}
-                        className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                        style={{
-                          borderColor: storeOpen ? BRAND : "#d1dff0",
-                          boxShadow: storeOpen
-                            ? `0 0 0 3px ${BRAND}22`
-                            : "0 1px 3px rgba(0,70,135,0.05)",
-                          color: (selectedStore || defaultStore) ? "#374151" : "#d1d5db",
-                        }}
+                        className={`${comboTriggerCls} w-full ${storeOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${(selectedStore || defaultStore) ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                       >
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                          <Store size={14} />
-                        </span>
                         <span className="flex-1 truncate">
                           {selectedStore?.StoreName ?? defaultStore?.StoreName ?? "Select Store"}
                         </span>
-                        <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                        <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                       </div>
                     </PopoverTrigger>
                     <PopoverContent
@@ -1753,7 +1816,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         <CommandInput placeholder="Search store..." className="text-sm" />
                         <CommandList>
                           {storeStartWithLoading ? (
-                            <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                            <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                           ) : (
                             <>
                               <CommandEmpty>No store found.</CommandEmpty>
@@ -1773,7 +1836,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                       className={selectedStoreId === store.StoreID ? "opacity-100" : "opacity-0"}
                                       style={{ color: BRAND }}
                                     />
-                                    <span className="text-sm font-medium text-gray-700 truncate">
+                                    <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                                       {store.StoreName}
                                     </span>
                                   </CommandItem>
@@ -1801,16 +1864,8 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         aria-expanded={currencyOpen}
                         tabIndex={0}
                         onKeyDown={(e) => e.key === "Enter" && setCurrencyOpen(true)}
-                        className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                        style={{
-                          borderColor: currencyOpen ? BRAND : "#d1dff0",
-                          boxShadow: currencyOpen ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                          color: selectedCurrency ? "#374151" : "#d1d5db",
-                        }}
+                        className={`${comboTriggerCls} w-full ${currencyOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedCurrency ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                       >
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                          {currencyListLoading ? <Loader2 size={14} className="animate-spin" /> : <DollarSign size={14} />}
-                        </span>
                         <span className="flex-1 truncate" style={{ color: currencyListLoading ? "#93b8d8" : undefined }}>
                           {currencyListLoading
                             ? "Loading..."
@@ -1818,7 +1873,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                               ? `${selectedCurrency.Currency}${selectedCurrency.CurrencyCode ? ` (${selectedCurrency.CurrencyCode})` : ""}`
                               : currency || "Select Currency"}
                         </span>
-                        <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                        <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                       </div>
                     </PopoverTrigger>
                     <PopoverContent
@@ -1830,7 +1885,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         <CommandInput placeholder="Search currency..." className="text-sm" />
                         <CommandList>
                           {currencyListLoading ? (
-                            <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                            <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                           ) : (
                             <>
                               <CommandEmpty>No currency found.</CommandEmpty>
@@ -1853,11 +1908,11 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                         className={selectedCurrencyId === c.CurrencyID ? "opacity-100" : "opacity-0"}
                                         style={{ color: BRAND }}
                                       />
-                                      <span className="text-sm font-medium text-gray-700 flex-1">
+                                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200 flex-1">
                                         {c.Currency}
                                       </span>
                                       {c.CurrencyCode?.trim() && (
-                                        <span className="text-xs text-gray-400 font-mono">
+                                        <span className="text-xs text-slate-400 font-mono">
                                           {c.CurrencyCode}
                                         </span>
                                       )}
@@ -1901,16 +1956,8 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         aria-expanded={customerCodeOpen}
                         tabIndex={0}
                         onKeyDown={(e) => e.key === "Enter" && setCustomerCodeOpen(true)}
-                        className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                        style={{
-                          borderColor: customerCodeOpen ? BRAND : "#d1dff0",
-                          boxShadow: customerCodeOpen ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                          color: selectedCustomerCode ? "#374151" : "#d1d5db",
-                        }}
+                        className={`${comboTriggerCls} w-full ${customerCodeOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedCustomerCode ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                       >
-                        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                          {customerCodesLoading ? <Loader2 size={14} className="animate-spin" /> : <Tag size={14} />}
-                        </span>
                         <span className="flex-1 truncate" style={{ color: customerCodesLoading ? "#93b8d8" : undefined }}>
                           {customerCodesLoading
                             ? "Loading..."
@@ -1918,7 +1965,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                               ? selectedCustomerCode.CustomerCode ?? selectedCustomerCode.CustomerName
                               : "Select Customer Code"}
                         </span>
-                        <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                        <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                       </div>
                     </PopoverTrigger>
                     <PopoverContent
@@ -1930,7 +1977,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                         <CommandInput placeholder="Search customer code..." className="text-sm" />
                         <CommandList>
                           {customerCodesLoading ? (
-                            <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                            <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                           ) : (
                             <>
                               <CommandEmpty>No customer code found.</CommandEmpty>
@@ -1952,11 +1999,11 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                     />
                                     <div className="flex flex-col min-w-0">
                                       {cc.CustomerCode && (
-                                        <span className="text-sm font-semibold text-gray-700 truncate">
+                                        <span className="text-sm font-semibold text-slate-700 dark:text-slate-200 truncate">
                                           {cc.CustomerCode}
                                         </span>
                                       )}
-                                      <span className="text-xs text-gray-400 truncate">{cc.CustomerName}</span>
+                                      <span className="text-xs text-slate-400 truncate">{cc.CustomerName}</span>
                                     </div>
                                   </CommandItem>
                                 ))}
@@ -1968,49 +2015,31 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                     </PopoverContent>
                   </Popover>
                 </div>
-                <div className="sm:col-span-2">
+                <div className="col-span-2">
                   <FieldLabel icon={MapPin} label="Address" />
-                  <div className="relative">
-                    <textarea
-                      placeholder="Customer Address"
-                      rows={3}
-                      value={selectedCustomer?.CustomerAddress ?? ""}
-                      readOnly
-                      className="w-full pl-9 pr-3 pt-2.5 pb-2.5 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 font-medium"
-                      style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                    />
-                    <MapPin size={14} className="absolute left-3 top-3 pointer-events-none" style={{ color: "#93b8d8" }} />
-                  </div>
+                  <textarea
+                    placeholder="Customer Address"
+                    rows={3}
+                    value={selectedCustomer?.CustomerAddress ?? ""}
+                    readOnly
+                    className={textareaReadOnlyCls}
+                  />
                 </div>
               </div>
-            </AccordionContent>
-          </AccordionItem>
+            </div>
+          </div>
 
-          {/* ═══════════════ PAYMENT DETAILS ═══════════════ */}
-          <AccordionItem
-            value="payment"
-            className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger
-              className="px-6 py-4 hover:no-underline hover:bg-blue-50/40 transition-colors [&>svg]:hidden"
-            >
-              <AccordionLabel icon={CreditCard} title="Payment Details" />
-              <ChevronDown
-                size={16}
-                className="ml-3 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                style={{ color: BRAND }}
-              />
-            </AccordionTrigger>
-
-            <AccordionContent className="px-6 pb-6 pt-2 h-full">
+          {/* ── PAYMENT DETAILS ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={CreditCard} title="Payment Details" />
+            <div className={sectionBodyCls}>
               {!selectedCustomer ? (
-                <div className="flex items-center gap-2 text-sm text-gray-400 italic">
+                <div className="flex items-center gap-2 text-[13px] text-slate-400 italic">
                   <AlertCircle size={14} style={{ color: "#93b8d8" }} />
                   <span>Payment details will appear here once a customer is selected.</span>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div>
                     <FieldLabel icon={CreditCard} label="Bank" />
                     <Popover open={bankOpen} onOpenChange={setBankOpen}>
@@ -2020,20 +2049,12 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           aria-expanded={bankOpen}
                           tabIndex={0}
                           onKeyDown={(e) => e.key === "Enter" && setBankOpen(true)}
-                          className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                          style={{
-                            borderColor: bankOpen ? BRAND : "#d1dff0",
-                            boxShadow: bankOpen ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                            color: selectedBank ? "#374151" : "#d1d5db",
-                          }}
+                          className={`${comboTriggerCls} w-full ${bankOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedBank ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                         >
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                            {banksLoading ? <Loader2 size={14} className="animate-spin" /> : <CreditCard size={14} />}
-                          </span>
                           <span className="flex-1 truncate" style={{ color: banksLoading ? "#93b8d8" : undefined }}>
                             {banksLoading ? "Loading..." : selectedBank ? selectedBank.BankName : "Select Bank"}
                           </span>
-                          <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                          <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                         </div>
                       </PopoverTrigger>
                       <PopoverContent
@@ -2045,7 +2066,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           <CommandInput placeholder="Search bank..." className="text-sm" />
                           <CommandList>
                             {banksLoading ? (
-                              <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                              <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                             ) : (
                               <>
                                 <CommandEmpty>No bank found.</CommandEmpty>
@@ -2066,11 +2087,11 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                         style={{ color: BRAND }}
                                       />
                                       <div className="flex flex-col min-w-0">
-                                        <span className="text-sm font-medium text-gray-700 truncate">
+                                        <span className="text-sm font-medium text-slate-700 dark:text-slate-200 truncate">
                                           {bank.BankName}
                                         </span>
                                         {bank.AccountNo && (
-                                          <span className="text-xs text-gray-400">{bank.AccountNo}</span>
+                                          <span className="text-xs text-slate-400">{bank.AccountNo}</span>
                                         )}
                                       </div>
                                     </CommandItem>
@@ -2092,20 +2113,12 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           aria-expanded={paymentTypeOpen}
                           tabIndex={0}
                           onKeyDown={(e) => e.key === "Enter" && setPaymentTypeOpen(true)}
-                          className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                          style={{
-                            borderColor: paymentTypeOpen ? BRAND : "#d1dff0",
-                            boxShadow: paymentTypeOpen ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                            color: selectedPaymentType ? "#374151" : "#d1d5db",
-                          }}
+                          className={`${comboTriggerCls} w-full ${paymentTypeOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedPaymentType ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                         >
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                            {paymentTypesLoading ? <Loader2 size={14} className="animate-spin" /> : <DollarSign size={14} />}
-                          </span>
                           <span className="flex-1 truncate" style={{ color: paymentTypesLoading ? "#93b8d8" : undefined }}>
                             {paymentTypesLoading ? "Loading..." : selectedPaymentType ? selectedPaymentType.PaymentTypeName : "Select Payment Type"}
                           </span>
-                          <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                          <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                         </div>
                       </PopoverTrigger>
                       <PopoverContent
@@ -2117,7 +2130,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           <CommandInput placeholder="Search payment type..." className="text-sm" />
                           <CommandList>
                             {paymentTypesLoading ? (
-                              <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                              <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                             ) : (
                               <>
                                 <CommandEmpty>No payment type found.</CommandEmpty>
@@ -2137,7 +2150,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                         className={selectedPaymentTypeId === pt.PaymentTypeID ? "opacity-100" : "opacity-0"}
                                         style={{ color: BRAND }}
                                       />
-                                      <span className="text-sm font-medium text-gray-700">
+                                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                                         {pt.PaymentTypeName}
                                       </span>
                                     </CommandItem>
@@ -2159,20 +2172,12 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           aria-expanded={paymentTermOpen}
                           tabIndex={0}
                           onKeyDown={(e) => e.key === "Enter" && setPaymentTermOpen(true)}
-                          className="w-full flex items-center gap-2 pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium relative cursor-pointer select-none"
-                          style={{
-                            borderColor: paymentTermOpen ? BRAND : "#d1dff0",
-                            boxShadow: paymentTermOpen ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-                            color: selectedPaymentTerm ? "#374151" : "#d1d5db",
-                          }}
+                          className={`${comboTriggerCls} w-full ${paymentTermOpen ? "ring-2 ring-sky-500/30 border-sky-400" : ""} ${selectedPaymentTerm ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}`}
                         >
-                          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-                            {paymentTermsLoading ? <Loader2 size={14} className="animate-spin" /> : <Receipt size={14} />}
-                          </span>
                           <span className="flex-1 truncate" style={{ color: paymentTermsLoading ? "#93b8d8" : undefined }}>
                             {paymentTermsLoading ? "Loading..." : selectedPaymentTerm ? selectedPaymentTerm.PaymentTerm : "Select Payment Terms"}
                           </span>
-                          <ChevronsUpDown size={14} className="shrink-0" style={{ color: "#93b8d8" }} />
+                          <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
                         </div>
                       </PopoverTrigger>
                       <PopoverContent
@@ -2184,7 +2189,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                           <CommandInput placeholder="Search payment terms..." className="text-sm" />
                           <CommandList>
                             {paymentTermsLoading ? (
-                              <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
+                              <div className="py-6 text-center text-sm text-slate-400">Loading...</div>
                             ) : (
                               <>
                                 <CommandEmpty>No payment term found.</CommandEmpty>
@@ -2204,7 +2209,7 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                                         className={selectedPaymentTermId === term.TermsID ? "opacity-100" : "opacity-0"}
                                         style={{ color: BRAND }}
                                       />
-                                      <span className="text-sm font-medium text-gray-700">
+                                      <span className="text-sm font-medium text-slate-700 dark:text-slate-200">
                                         {term.PaymentTerm}
                                       </span>
                                     </CommandItem>
@@ -2219,95 +2224,67 @@ export default function CreateSalesOrder({ onBack, onSaveSuccess }: CreateSalesO
                   </div>
                 </div>
               )}
-            </AccordionContent>
-          </AccordionItem>
-
-          {/* ═══════════════ SALES QUOTATION ═══════════════ */}
-          <AccordionItem
-            value="quotation"
-            className="bg-white rounded-2xl shadow-sm border"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger
-              className="px-6 py-4 hover:no-underline hover:bg-blue-50/40 transition-colors [&>svg]:hidden"
-            >
-              <AccordionLabel
-                icon={ClipboardList}
-                title="Sales Quotation"
-              />
-              <ChevronDown
-                size={16}
-                className="ml-3 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                style={{ color: BRAND }}
-              />
-            </AccordionTrigger>
-
-            <AccordionContent className="px-6 pb-6 pt-2">
-              <SalesQuotationSection />
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-
-        {/* ── GST BREAKDOWN TABLE ── */}
-        <GstBreakdownTable gstRows={gstRows} setGstRows={setGstRows} />
-
-        {/* ── REMARKS (outside accordion) ── */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: BRAND_LIGHT }}>
-              <StickyNote size={15} strokeWidth={2.2} style={{ color: BRAND }} />
             </div>
-            <h2 className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
-              Remarks
-            </h2>
-            <div className="flex-1 h-px" style={{ background: BRAND_MID }} />
           </div>
-          <div className="relative">
-            <textarea
-              rows={3}
-              placeholder="Enter any remarks or notes here..."
-              value={remarks}
-              onChange={(e) => setRemarks(e.target.value)}
-              className="w-full pl-10 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-              style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-              onFocus={(e) => {
-                e.currentTarget.style.borderColor = BRAND;
-                e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-              }}
-              onBlur={(e) => {
-                e.currentTarget.style.borderColor = "#d1dff0";
-                e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-              }}
-            />
-            <StickyNote size={15} className="absolute left-3.5 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
+
+          {/* ── SALES QUOTATION ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={ClipboardList} title="Sales Quotation" />
+            <div className={sectionBodyCls}>
+              <SalesQuotationSection />
+            </div>
           </div>
+
+          {/* ── GST BREAKDOWN TABLE ── */}
+          <GstBreakdownTable gstRows={gstRows} setGstRows={setGstRows} />
+
+          {/* ── REMARKS ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={MessageSquare} title="Remarks" />
+            <div className={sectionBodyCls}>
+              <textarea
+                rows={3}
+                placeholder="Enter any remarks or notes here..."
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                className={textareaCls}
+              />
+            </div>
+          </div>
+
         </div>
 
-        {/* ── Action buttons ── */}
-        <div className="flex justify-end gap-3 pb-8">
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => (e.currentTarget.style.background = BRAND_LIGHT)}
-            onMouseLeave={(e) => (e.currentTarget.style.background = "white")}
-          >
-            <RefreshCw size={15} />
-            Clear
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={saveSalesOrderLoading}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: BRAND }}
-          >
-            {saveSalesOrderLoading
-              ? <><Loader2 size={15} className="animate-spin" /> Saving...</>
-              : <><Save size={15} /> Submit Order</>}
-          </button>
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <SlidersHorizontal size={10} /> Sales Order Management
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onBack}
+              className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              Clear
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={saveSalesOrderLoading}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {saveSalesOrderLoading ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                <>
+                  <Save size={13} />
+                  Submit Order
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </div>
     </div>

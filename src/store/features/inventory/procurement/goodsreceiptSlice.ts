@@ -284,6 +284,205 @@ export interface SaveGoodsReceiptResult {
     id: number;
 }
 
+// POST /InPass/UpdateChanges
+// Same shape as the save payload, plus InPassID and the extra audit/approval fields the
+// update endpoint receives. Fields that arrive as null on update are widened to allow null.
+export interface UpdateGoodsReceiptPayload
+    extends Omit<
+        SaveGoodsReceiptPayload,
+        | "InPassDocument"
+        | "LstInPass"
+        | "PartyCode"
+        | "ProfNo"
+        | "OtherAdditionalAmount"
+        | "OtherDeductionAmount"
+    > {
+    InPassID: number;
+    InPassDocument?: unknown;
+    LstInPass?: unknown[];
+    PartyCode: string | null;
+    ProfNo: string | null;
+    OtherAdditionalAmount: number | null;
+    OtherDeductionAmount: number | null;
+
+    AgainstDocument?: string | null;
+    Approve?: boolean;
+    ApprovedBy?: number | null;
+    ApprovedDate?: string | null;
+    BillReceivedDate?: string | null;
+    BranchID?: number;
+    CompanyID?: number;
+    DisApprovedBy?: number | null;
+    DisApprovedDate?: string | null;
+    DisapproveRemark?: string | null;
+    DisplayDocName?: string;
+    Document?: string | null;
+    EntryDate?: string;
+    FinYearID?: number;
+    InPassGuid?: string;
+    InPassTimeVal?: string | null;
+    InspectionDateStr?: string | null;
+    InvalidationUserID?: number | null;
+    LandedDate?: string | null;
+    LstInpassAdditionalDetails?: unknown[] | null;
+    ModifiedDate?: string | null;
+    ModifiedUserID?: number | null;
+    ProcessName?: string | null;
+    PurchaseEntry?: boolean;
+    QCApprove?: boolean;
+    QCApprovedBy?: number | null;
+    QCApprovedDate?: string | null;
+    QcApproveDelayRemark?: string | null;
+    Remarks?: string | null;
+    SecurityInwardDateStr?: string | null;
+    Status?: boolean;
+    Store?: string | null;
+    Supplier?: string | null;
+    Through?: string | null;
+    UserID?: number;
+}
+
+// GET /InPass/GetSelectedInpass?inPassId=...
+// Returns an envelope-wrapped single object (the InPass master with its detail lines) used to prefill the edit form.
+export interface SelectedInPassDetail {
+    InPassTID: number;
+    InPassMID: number;
+    POTID: number;
+    POID: number;
+    OrderedQty: number;
+    LandedQty: number;
+    ExcessQty: number;
+    RejectedQty: number | null;
+    Rate: number;
+    Amount: number;
+    Remarks: string | null;
+    ItemID: number;
+    ItemName: string;
+    UnitID: number;
+    UnitName: string;
+    BillUnitID: number;
+    BillUnit: string;
+    UnitMultiplier: number;
+    BatchID: number;
+    SpecID: number | null;
+    BillQty: number;
+    TotalLandedQty: number;
+    RemainingQty: number;
+    PrevLandedQty: number;
+    InpassQty: number;
+    Damaged: boolean;
+    ShowRate: boolean;
+    ExactStockCheck: boolean;
+    InsufficientStock: boolean;
+    Status: boolean;
+    CompanyID: number;
+    BranchID: number | null;
+    FinYearID: number | null;
+    UserID: number;
+    EntryDate: string;
+    PhyStkDate: string;
+}
+
+export interface SelectedInPass {
+    InPassID: number;
+    InPassNo: string;
+    InPassDate: string;
+    InPassTime: string;
+    DocumentID: number;
+    DocumentName: string;
+    DocumentTypeName: string;
+    AgainstDocument: string | null;
+    AgainstDocumentName: string;
+    DisplayDocName: string;
+    PODocID: number;
+    POID: number;
+    SelectedDocNo: string;
+    SupplierID: number;
+    SupplierName: string;
+    SupplierStoreID: number;
+    StoreID: number;
+    StoreName: string;
+    LocationName: string | null;
+    Through: string | null;
+    Remarks: string | null;
+    BillNo: string | null;
+    BillNeeded: boolean;
+    BillReceivedDate: string | null;
+    CurrencyID: number;
+    ExRate: number;
+    OtherAdditionalAmount: number | null;
+    OtherDeductionAmount: number | null;
+    PartyCode: string | null;
+    ProfNo: string | null;
+    ProcessName: string | null;
+    Approve: boolean;
+    ApprovedBy: number | null;
+    ApprovedDate: string | null;
+    DisApprovedBy: number | null;
+    DisApprovedDate: string | null;
+    DisapproveRemark: string | null;
+    QCApprove: boolean;
+    QCApprovedBy: number | null;
+    QCApprovedDate: string | null;
+    QcApproveDelayRemark: string | null;
+    PurchaseEntry: boolean;
+    LandedDate: string | null;
+    InvalidationUserID: number | null;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    InPassGuid: string;
+    Document: string | null;
+    Supplier: string | null;
+    Store: string | null;
+    LstInPassDetails: SelectedInPassDetail[] | null;
+    LstInPassBOMTDetails: unknown[] | null;
+    LstInpassAdditionalDetails: unknown[] | null;
+}
+
+// GET /Inpass/GetInpassStockTrans?InpassId=...
+// Returns an envelope-wrapped array: the stock transactions a goods receipt posted.
+export interface InPassStockTransItem {
+    ItemID: number;
+    ItemName: string;
+    SizeID: number;
+    SizeName: string | null;
+    DesignID: number;
+    DesignCode: string | null;
+    SpecID: number;
+    Spec: string | null;
+    StockTypeID: number;
+    StockType: string;
+    StoreID: number;
+    StoreName: string;
+    StockStatus: string;           // "In" / "Out"
+    ItemQuantity: number;
+    CurrentQuantity: number;
+}
+
+// Same trimmed result as save: Message carries the GRN (e.g. "GR-53") and Id the InPass ID (e.g. 2064).
+export type UpdateGoodsReceiptResult = SaveGoodsReceiptResult;
+
+// POST /InPass/Disapprove
+export interface DisapproveGoodsReceiptPayload {
+    InPassID: number;
+    InPassNo: string;
+    DisapproveRemark: string;
+    LstInPassDetails: unknown[];
+}
+
+// Data carries the InPass ID (e.g. 2065) and Info the GRN (e.g. "GR-54").
+export interface DisapproveGoodsReceiptResult {
+    message: string;
+    id: number;
+    inPassNo: string;
+}
+
 // GET /InPass/GetSelectedPurchaseOrderForInPass?PurchaseOrderID=...
 // Returns an envelope-wrapped array (single-element array holding the InPass master with its detail lines)
 export interface SelectedPurchaseOrderInPassDetailItem {
@@ -559,6 +758,30 @@ export interface SaveGoodsReceiptParams {
     finYearId?: number;            // default 2
 }
 
+export interface FetchSelectedInPassParams {
+    inPassId: number;              // e.g. 2064
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface FetchInPassStockTransParams {
+    inPassId: number;              // e.g. 2064
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface UpdateGoodsReceiptParams {
+    payload: UpdateGoodsReceiptPayload;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface DisapproveGoodsReceiptParams {
+    payload: DisapproveGoodsReceiptPayload;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
 export interface FetchGoodsReceiptListParams {
     from: string;                  // DD-MM-YYYY, e.g. "28-06-2020"
     to: string;                    // DD-MM-YYYY, e.g. "28-07-2026"
@@ -634,9 +857,25 @@ export interface GoodsReceiptState {
     saveGoodsReceiptLoading: boolean;
     saveGoodsReceiptError: string | null;
 
+    selectedInPass: SelectedInPass | null;
+    selectedInPassLoading: boolean;
+    selectedInPassError: string | null;
+
+    inPassStockTransList: InPassStockTransItem[];
+    inPassStockTransLoading: boolean;
+    inPassStockTransError: string | null;
+
+    updateGoodsReceiptResult: UpdateGoodsReceiptResult | null;
+    updateGoodsReceiptLoading: boolean;
+    updateGoodsReceiptError: string | null;
+
     goodsReceiptListList: GoodsReceiptListItem[];
     goodsReceiptListLoading: boolean;
     goodsReceiptListError: string | null;
+
+    disapproveGoodsReceiptResult: DisapproveGoodsReceiptResult | null;
+    disapproveGoodsReceiptLoading: boolean;
+    disapproveGoodsReceiptError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -704,9 +943,25 @@ const initialState: GoodsReceiptState = {
     saveGoodsReceiptLoading: false,
     saveGoodsReceiptError: null,
 
+    selectedInPass: null,
+    selectedInPassLoading: false,
+    selectedInPassError: null,
+
+    inPassStockTransList: [],
+    inPassStockTransLoading: false,
+    inPassStockTransError: null,
+
+    updateGoodsReceiptResult: null,
+    updateGoodsReceiptLoading: false,
+    updateGoodsReceiptError: null,
+
     goodsReceiptListList: [],
     goodsReceiptListLoading: false,
     goodsReceiptListError: null,
+
+    disapproveGoodsReceiptResult: null,
+    disapproveGoodsReceiptLoading: false,
+    disapproveGoodsReceiptError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -1252,7 +1507,7 @@ export const fetchSelectedPurchaseOrderForInPass = createAsyncThunk<
         const finYearId = params.finYearId ?? 2;
 
         try {
-            const url = `https://erp.glitzit.com/service/api/InPass/GetSelectedPurchaseOrderForInPass?PurchaseOrderID=${params.purchaseOrderID}`;
+            const url = `http://localhost:1393/api/InPass/GetSelectedPurchaseOrderForInPass?PurchaseOrderID=${params.purchaseOrderID}`;
 
             const response = await fetch(url, {
                 method: "GET",
@@ -1340,7 +1595,7 @@ export const saveGoodsReceipt = createAsyncThunk<
         const finYearId = params.finYearId ?? 2;
 
         try {
-            const url = `https://erp.glitzit.com/service/api/InPass/SaveChanges`;
+            const url = `http://localhost:1393/api/InPass/SaveChanges`;
 
             const response = await fetch(url, {
                 method: "POST",
@@ -1361,6 +1616,134 @@ export const saveGoodsReceipt = createAsyncThunk<
                 return { message: json.Server.Message ?? "", id: json.Server.Id };
             } else {
                 return rejectWithValue(json.Server?.Message || "Failed to save goods receipt.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 15a. GetSelectedInpass — envelope-wrapped single object; loads one goods receipt for editing
+export const fetchSelectedInPass = createAsyncThunk<
+    SelectedInPass,
+    FetchSelectedInPassParams,
+    { state: RootState; rejectValue: string }
+>(
+    "goodsReceipt/fetchSelectedInPass",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/InPass/GetSelectedInpass?inPassId=${params.inPassId}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<SelectedInPass> = await response.json();
+
+            if (json.Server?.Success && json.Server.Data) {
+                return json.Server.Data;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to load goods receipt.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 15c. GetInpassStockTrans — envelope-wrapped array; stock transactions for one goods receipt
+export const fetchInPassStockTrans = createAsyncThunk<
+    InPassStockTransItem[],
+    FetchInPassStockTransParams,
+    { state: RootState; rejectValue: string }
+>(
+    "goodsReceipt/fetchInPassStockTrans",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Inpass/GetInpassStockTrans?InpassId=${params.inPassId}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<InPassStockTransItem[]> = await response.json();
+
+            if (json.Server?.Success) {
+                return json.Server.Data ?? [];
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to load stock transactions.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 15b. UpdateChanges — POST, envelope-wrapped response (Data is null; Message holds the
+// GRN and Id holds the InPass ID that was updated)
+export const updateGoodsReceipt = createAsyncThunk<
+    UpdateGoodsReceiptResult,
+    UpdateGoodsReceiptParams,
+    { state: RootState; rejectValue: string }
+>(
+    "goodsReceipt/updateGoodsReceipt",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/InPass/UpdateChanges`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<null> = await response.json();
+
+            if (json.Server?.Success) {
+                return { message: json.Server.Message ?? "", id: json.Server.Id };
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to update goods receipt.");
             }
         } catch (err: unknown) {
             return rejectWithValue(err instanceof Error ? err.message : "Network error");
@@ -1410,6 +1793,53 @@ export const fetchGoodsReceiptList = createAsyncThunk<
                 return json.Server.Data ?? [];
             } else {
                 return rejectWithValue(json.Server?.Message || "Failed to fetch goods receipt list.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 17. Disapprove — POST, envelope-wrapped response (Data = InPass ID, Info = GRN)
+export const disapproveGoodsReceipt = createAsyncThunk<
+    DisapproveGoodsReceiptResult,
+    DisapproveGoodsReceiptParams,
+    { state: RootState; rejectValue: string }
+>(
+    "goodsReceipt/disapproveGoodsReceipt",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/InPass/Disapprove`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<number> = await response.json();
+
+            if (json.Server?.Success) {
+                return {
+                    message: json.Server.Message ?? "",
+                    id: json.Server.Data,
+                    inPassNo: json.Server.Info ?? "",
+                };
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to disapprove goods receipt.");
             }
         } catch (err: unknown) {
             return rejectWithValue(err instanceof Error ? err.message : "Network error");
@@ -1492,9 +1922,25 @@ const goodsReceiptSlice = createSlice({
             state.saveGoodsReceiptResult = null;
             state.saveGoodsReceiptError = null;
         },
+        clearInPassStockTrans(state) {
+            state.inPassStockTransList = [];
+            state.inPassStockTransError = null;
+        },
+        clearSelectedInPass(state) {
+            state.selectedInPass = null;
+            state.selectedInPassError = null;
+        },
+        clearUpdateGoodsReceipt(state) {
+            state.updateGoodsReceiptResult = null;
+            state.updateGoodsReceiptError = null;
+        },
         clearGoodsReceiptList(state) {
             state.goodsReceiptListList = [];
             state.goodsReceiptListError = null;
+        },
+        clearDisapproveGoodsReceipt(state) {
+            state.disapproveGoodsReceiptResult = null;
+            state.disapproveGoodsReceiptError = null;
         },
         resetGoodsReceipt() {
             return initialState;
@@ -1730,6 +2176,50 @@ const goodsReceiptSlice = createSlice({
                 state.saveGoodsReceiptError = action.payload ?? "Unknown error";
             })
 
+            // GetSelectedInpass
+            .addCase(fetchSelectedInPass.pending, (state) => {
+                state.selectedInPassLoading = true;
+                state.selectedInPassError = null;
+            })
+            .addCase(fetchSelectedInPass.fulfilled, (state, action) => {
+                state.selectedInPassLoading = false;
+                state.selectedInPass = action.payload;
+            })
+            .addCase(fetchSelectedInPass.rejected, (state, action) => {
+                state.selectedInPassLoading = false;
+                state.selectedInPassError = action.payload ?? "Unknown error";
+            })
+
+            // GetInpassStockTrans
+            .addCase(fetchInPassStockTrans.pending, (state) => {
+                state.inPassStockTransLoading = true;
+                state.inPassStockTransError = null;
+                state.inPassStockTransList = [];
+            })
+            .addCase(fetchInPassStockTrans.fulfilled, (state, action) => {
+                state.inPassStockTransLoading = false;
+                state.inPassStockTransList = action.payload;
+            })
+            .addCase(fetchInPassStockTrans.rejected, (state, action) => {
+                state.inPassStockTransLoading = false;
+                state.inPassStockTransError = action.payload ?? "Unknown error";
+            })
+
+            // UpdateChanges
+            .addCase(updateGoodsReceipt.pending, (state) => {
+                state.updateGoodsReceiptLoading = true;
+                state.updateGoodsReceiptError = null;
+                state.updateGoodsReceiptResult = null;
+            })
+            .addCase(updateGoodsReceipt.fulfilled, (state, action) => {
+                state.updateGoodsReceiptLoading = false;
+                state.updateGoodsReceiptResult = action.payload;
+            })
+            .addCase(updateGoodsReceipt.rejected, (state, action) => {
+                state.updateGoodsReceiptLoading = false;
+                state.updateGoodsReceiptError = action.payload ?? "Unknown error";
+            })
+
             // GetInPasssDetails
             .addCase(fetchGoodsReceiptList.pending, (state) => {
                 state.goodsReceiptListLoading = true;
@@ -1742,6 +2232,21 @@ const goodsReceiptSlice = createSlice({
             .addCase(fetchGoodsReceiptList.rejected, (state, action) => {
                 state.goodsReceiptListLoading = false;
                 state.goodsReceiptListError = action.payload ?? "Unknown error";
+            })
+
+            // Disapprove
+            .addCase(disapproveGoodsReceipt.pending, (state) => {
+                state.disapproveGoodsReceiptLoading = true;
+                state.disapproveGoodsReceiptError = null;
+                state.disapproveGoodsReceiptResult = null;
+            })
+            .addCase(disapproveGoodsReceipt.fulfilled, (state, action) => {
+                state.disapproveGoodsReceiptLoading = false;
+                state.disapproveGoodsReceiptResult = action.payload;
+            })
+            .addCase(disapproveGoodsReceipt.rejected, (state, action) => {
+                state.disapproveGoodsReceiptLoading = false;
+                state.disapproveGoodsReceiptError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -1765,7 +2270,11 @@ export const {
     clearReceiptItems,
     clearSupplyInvoiceExist,
     clearSaveGoodsReceipt,
+    clearInPassStockTrans,
+    clearSelectedInPass,
+    clearUpdateGoodsReceipt,
     clearGoodsReceiptList,
+    clearDisapproveGoodsReceipt,
     resetGoodsReceipt,
 } = goodsReceiptSlice.actions;
 

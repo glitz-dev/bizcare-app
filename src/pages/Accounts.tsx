@@ -5,8 +5,9 @@ import { useNavigate } from "react-router-dom";
 import {
   FileText, RefreshCw, BarChart2, Receipt, ChevronDown, CreditCard,
   Landmark, BookOpen, HandCoins, Scale, ScrollText, ClipboardCheck,
-  Wallet, Building2, FileBarChart, BookMarked, CalendarDays, Layers,
-  StickyNote, ShieldCheck, TrendingUp,
+  Wallet, FileBarChart, BookMarked, CalendarDays, Layers,
+  TrendingUp, FileSearch, FileSpreadsheet, Percent, Banknote, Book,
+  Building2, Clock, History, Boxes, FileClock,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -72,32 +73,38 @@ const sections: Section[] = [
     subSectionLabelColor: "text-violet-700 dark:text-violet-400",
     subSectionDivider: "border-violet-100 dark:border-violet-900",
     subSections: [
-      {
-        label: "General Reports",
-        items: [
-          { label: "General Reports", icon: <StickyNote size={20} />},
-          { label: "Statement Of Accounts", icon: <FileText size={20} />},
-          { label: "Voucher View", icon: <FileText size={20} /> },
-          { label: "Account Ledger", icon: <BookMarked size={20} /> },
-          { label: "Day Book", icon: <CalendarDays size={20} /> },
-          { label: "Cash Book", icon: <Wallet size={20} /> },
-          { label: "TDS", icon: <FileText size={20} /> },
-          { label: "TCS", icon: <FileText size={20} /> },
-          { label: "Bank Book", icon: <Landmark size={20} /> },
-          { label: "Account Group Sum...", icon: <Layers size={20} /> },
-          { label: "Account Group", icon: <Building2 size={20} /> },
-          { label: "Groupwise Ledger", icon: <BookOpen size={20} /> },
-          { label: "Trial Balance", icon: <Scale size={20} />, href:"/Accounts/reports/trial-balance" },
-          { label: "Pending Payments", icon: <StickyNote size={20} /> },
-          { label: "P&L Reports", icon: <TrendingUp size={20} />, href:"/Accounts/reports/profit-and-loss" },
-          { label: "Balance Sheet", icon: <FileBarChart size={20} />, href:"/Accounts/reports/balance-sheet" },
-          { label: "Bank Reconciliation...", icon: <Landmark size={20} /> },
-          { label: "Fixed Assets Schedu...", icon: <Building2 size={20} /> },
-          { label: "Audit Log", icon: <ShieldCheck size={20} /> },
-          { label: "P&L Report (FY Base...)", icon: <TrendingUp size={20} /> },
-        ],
-      },
+  {
+    label: "General Reports",
+    items: [
+      // existing
+      { label: "A/C Ledger", icon: <BookMarked size={20} />, href:"/Accounts/reports/account-ledger" },
+      { label: "A/C Group Ledger", icon: <BookOpen size={20} />, href:"/Accounts/reports/account-group-ledger" },
+      { label: "Cash-Day-Bank Books", icon: <Wallet size={20} />, href:"/Accounts/reports/cash-day-bank-books" },
+      { label: "A/C Group Summary", icon: <Layers size={20} />, href:"/Accounts/reports/account-group-summary" },
+      { label: "Trial Balance", icon: <Scale size={20} />, href:"/Accounts/reports/trial-balance" },
+      { label: "P&L Reports", icon: <TrendingUp size={20} />, href:"/Accounts/reports/profit-and-loss" },
+      { label: "Balance Sheet", icon: <FileBarChart size={20} />, href:"/Accounts/reports/balance-sheet" },
+      { label: "Profitability Report", icon: <HandCoins size={20} />, href:"/Accounts/reports/profitability-report" },
+      { label: "Monthly P & L", icon: <CalendarDays size={20} />, href:"/Accounts/reports/monthly-p-and-l" },
+
+      // newly added (from screenshot)
+      // { label: "General Reports", icon: <FileText size={20} />, href:"/Accounts/reports/general-report" },
+      // { label: "Statement Of Accounts", icon: <FileSpreadsheet size={20} /> },
+      // { label: "Voucher View", icon: <FileSearch size={20} />, href:"/Accounts/reports/voucher-view" },
+      // { label: "Day Book", icon: <Book size={20} /> , href:"/Accounts/reports/day-book" },
+      // { label: "Cash Book", icon: <Banknote size={20} /> },
+      // { label: "Bank Book", icon: <Landmark size={20} /> },
+      // { label: "TDS", icon: <Percent size={20} /> },
+      // { label: "TCS", icon: <Percent size={20} /> },
+      // { label: "Account Group", icon: <Layers size={20} /> },
+      // { label: "Pending Payments", icon: <Clock size={20} /> },
+      // { label: "Bank Reconciliation Report", icon: <Building2 size={20} /> },
+      // { label: "Fixed Assets Schedule", icon: <Boxes size={20} /> },
+      // { label: "Audit Log", icon: <History size={20} /> },
+      // { label: "P&L Report (FY Based)", icon: <FileClock size={20} /> },
     ],
+  },
+],
   },
   {
     id: "gstr1",
@@ -127,7 +134,7 @@ const sections: Section[] = [
     subSectionLabelColor: "text-amber-700 dark:text-amber-400",
     subSectionDivider: "border-amber-100 dark:border-amber-900",
     items: [
-      { label: "GSTR2-Purchase", icon: <FileText size={20} /> },
+      { label: "GSTR2-Purchase", icon: <FileText size={20} />,  href:"/Accounts/gstr2/purchase" },
     ],
   },
 ];

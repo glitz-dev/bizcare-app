@@ -130,15 +130,11 @@ export default function POIndentTable({ onItemsSelected }: POIndentTableProps) {
     return (
         <div className="p-4">
             {/* Table Container */}
-            <div className="rounded-xl overflow-hidden border border-sky-200 shadow-sm">
+            <div className="rounded-xl overflow-hidden border border-sky-200 dark:border-[#30363d] shadow-sm">
                 <table className="w-full border-collapse table-fixed">
                     {/* Header */}
                     <thead>
-                        <tr
-                            style={{
-                                background: "linear-gradient(135deg, #1a6dbf 0%, #185FA5 60%, #0c4a8a 100%)",
-                            }}
-                        >
+                        <tr className="bg-[linear-gradient(135deg,#1a6dbf_0%,#185FA5_60%,#0c4a8a_100%)] dark:bg-[linear-gradient(135deg,#0f172a_0%,#1e293b_100%)]">
                             {/* Sl No */}
                             <th className="w-12 px-3 py-3 text-left">
                                 <div className="flex items-center gap-1.5">
@@ -219,49 +215,49 @@ export default function POIndentTable({ onItemsSelected }: POIndentTableProps) {
                         {rows.map((row, idx) => (
                             <tr
                                 key={row.id}
-                                className="border-b border-slate-100 hover:bg-sky-50/50 transition-colors bg-white"
+                                className="border-b border-slate-100 dark:border-[#30363d] hover:bg-sky-50/50 dark:hover:bg-[#1f2a3d] transition-colors bg-white dark:bg-[#161b22]"
                             >
                                 {/* Sl No */}
                                 <td className="px-3 py-2.5">
-                                    <div className="w-7 h-7 rounded-md bg-[#185FA5] text-sky-100 text-[11px] font-medium flex items-center justify-center">
+                                    <div className="w-7 h-7 rounded-md bg-[#185FA5] dark:bg-[#58a6ff]/15 text-sky-100 dark:text-[#58a6ff] text-[11px] font-medium flex items-center justify-center">
                                         {idx + 1}
                                     </div>
                                 </td>
 
                                 {/* Barcode */}
-                                <td className="px-2 py-2.5 border-l border-slate-100">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d]">
                                     <input
                                         type="text"
                                         placeholder="Barcode"
                                         value={row.barcode}
-                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 transition-all"
+                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-md bg-transparent dark:bg-[#0d1117] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                         readOnly
                                     />
                                 </td>
 
                                 {/* Item Code */}
-                                <td className="px-2 py-2.5 border-l border-slate-100">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d]">
                                     <input
                                         type="text"
                                         placeholder="Item Code"
                                         value={row.itemCode}
                                         onChange={(e) => updateRow(row.id, { itemCode: e.target.value })}
-                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 transition-all"
+                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-md bg-transparent dark:bg-[#0d1117] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                         readOnly
                                     />
                                 </td>
 
                                 {/* Item */}
-                                <td className="px-2 py-2.5 border-l border-slate-100">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d]">
                                     <div className="flex items-center gap-1">
                                         <select
                                             value={row.item}
                                             onChange={(e) => handleItemSelect(row.id, e.target.value)}  
-                                            className="flex-1 h-8 px-2 text-[12px] text-slate-600 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 appearance-none bg-white transition-all cursor-pointer"
+                                            className="flex-1 h-8 px-2 text-[12px] text-slate-600 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 appearance-none bg-white dark:bg-[#0d1117] dark:[color-scheme:dark] transition-all cursor-pointer"
                                         >
                                             <option value="" disabled>Select Item</option>
                                             {itemDetailsForOpeningStock.map((item) => (
-                                                <option key={item.ItemID} value={item.ItemName}>
+                                                <option key={item.ItemID} value={item.ItemName} className="dark:bg-[#161b22]">
                                                     {item.ItemName}
                                                 </option>
                                             ))}
@@ -281,45 +277,45 @@ export default function POIndentTable({ onItemsSelected }: POIndentTableProps) {
                                 </td>
 
                                 {/* Qty */}
-                                <td className="px-2 py-2.5 border-l border-slate-100">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d]">
                                     <input
                                         type="number"
                                         placeholder="0"
                                         min={0}
                                         value={row.qty}
                                         onChange={(e) => updateRow(row.id, { qty: e.target.value })}
-                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 text-right border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 transition-all"
+                                        className="w-full h-8 px-2.5 text-right text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-md bg-transparent dark:bg-[#0d1117] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                     />
                                 </td>
 
                                 {/* HSN */}
-                                <td className="px-2 py-2.5 border-l border-slate-100">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d]">
                                     <input
                                         type="text"
                                         placeholder="HSN"
                                         value={row.hsn}
                                         onChange={(e) => updateRow(row.id, { hsn: e.target.value })}
-                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 border border-slate-200 rounded-md focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 transition-all"
+                                        className="w-full h-8 px-2.5 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-[#30363d] rounded-md bg-transparent dark:bg-[#0d1117] dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-sky-400/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                         readOnly
                                     />
                                 </td>
 
                                 {/* Select checkbox */}
-                                <td className="px-2 py-2.5 border-l border-slate-100 text-center">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d] text-center">
                                     <input
                                         type="checkbox"
                                         checked={row.selected}
                                         onChange={(e) => handleCheckboxChange(row.id, e.target.checked)}
-                                        className="w-4 h-4 rounded accent-[#185FA5] cursor-pointer"
+                                        className="w-4 h-4 rounded accent-[#185FA5] dark:accent-[#58a6ff] dark:[color-scheme:dark] cursor-pointer"
                                     />
                                 </td>
 
                                 {/* Delete */}
-                                <td className="px-2 py-2.5 border-l border-slate-100 text-center">
+                                <td className="px-2 py-2.5 border-l border-slate-100 dark:border-[#30363d] text-center">
                                     <button
                                         onClick={() => deleteRow(row.id)}
                                         disabled={rows.length === 1}
-                                        className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
+                                        className="p-1.5 rounded-md text-slate-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-500/10 disabled:opacity-30 disabled:cursor-not-allowed transition-all"
                                     >
                                         <Trash2 size={14} />
                                     </button>
@@ -333,7 +329,7 @@ export default function POIndentTable({ onItemsSelected }: POIndentTableProps) {
             {/* Add Row Button */}
             <button
                 onClick={addRow}
-                className="mt-3 flex items-center gap-2 px-4 py-2 text-[12px] font-medium text-[#185FA5] border border-dashed border-sky-300 rounded-lg hover:bg-sky-50 transition-colors"
+                className="mt-3 flex items-center gap-2 px-4 py-2 text-[12px] font-medium text-[#185FA5] dark:text-[#58a6ff] border border-dashed border-sky-300 dark:border-[#58a6ff]/40 rounded-lg hover:bg-sky-50 dark:hover:bg-[#58a6ff]/10 transition-colors"
             >
                 <Plus size={14} />
                 Add Row

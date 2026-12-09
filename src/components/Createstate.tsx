@@ -6,14 +6,16 @@ import {
   Globe2,
   ChevronDown,
   X,
-  Check,
-  RotateCcw,
+  Check as CheckIcon,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
   Loader2,
+  type LucideIcon,
 } from "lucide-react";
 import { useDispatch, useSelector } from "react-redux";
+import { toast } from "sonner";
 import { PageHeader } from "../common/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Popover,
   PopoverContent,
@@ -35,13 +37,38 @@ import {
   fetchCountryStartWith,
   checkStateDuplication,
   createNewState,
-} from "../store/features/settings/stateSlice"; 
+  updateState,
+  type StateDetail,
+} from "../store/features/settings/stateSlice";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (mirrors Createbank) ────────────────────────────────
+const fieldInputCls =
+  "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const comboTriggerCls =
+  "flex items-center gap-2 h-9 px-3 text-[13px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls =
+  "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls =
+  "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm";
+const sectionHeaderCls =
+  "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
 
-// ─── Shared labeled-field wrapper (sourced from Createbank.tsx) ───────────
+// ─── Shared sub-components ───────────────────────────────────────────────────
+function SectionHeader({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+        {title}
+      </span>
+    </div>
+  );
+}
+
 function FieldShell({
   icon,
   label,
@@ -52,24 +79,17 @@ function FieldShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
-          {icon}
-        </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </label>
-      </div>
+    <div>
+      <label className={labelCls}>
+        <span className={labelIconCls}>{icon}</span>
+        {label}
+      </label>
       {children}
     </div>
   );
 }
 
-// ─── Searchable dropdown (Radix Popover + Command, sourced from Createbank.tsx)
+// ─── Searchable dropdown (Radix Popover + Command) ───────────────────────────
 interface SearchableOption {
   value: string;
   label: string;
@@ -106,13 +126,18 @@ function SearchableSelect({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white pl-3 pr-2 text-sm outline-none focus:ring-1 transition-shadow cursor-pointer"
-          style={{ ["--tw-ring-color" as any]: BRAND }}
+          className={cn(
+            comboTriggerCls,
+            "w-full justify-between pr-2",
+            open && "ring-2 ring-sky-500/30 border-sky-400"
+          )}
         >
           <span
             className={cn(
               "truncate",
-              selected ? "text-slate-700" : "text-slate-400"
+              selected
+                ? "text-slate-700 dark:text-slate-200"
+                : "text-slate-300 dark:text-slate-500"
             )}
           >
             {selected ? selected.label : placeholder}
@@ -126,7 +151,7 @@ function SearchableSelect({
                   e.stopPropagation();
                   onChange("");
                 }}
-                className="hover:text-slate-600"
+                className="hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X size={13} />
               </span>
@@ -164,15 +189,16 @@ function SearchableSelect({
                   }}
                   className="text-sm cursor-pointer"
                 >
-                  <Check
+                  <CheckIcon
                     size={14}
-                    className="mr-2 shrink-0"
-                    style={{
-                      color: BRAND,
-                      opacity: value === option.value ? 1 : 0,
-                    }}
+                    className={cn(
+                      "mr-2 shrink-0 text-[#004687] dark:text-blue-400",
+                      value === option.value ? "opacity-100" : "opacity-0"
+                    )}
                   />
-                  <span className="truncate">{option.label}</span>
+                  <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                    {option.label}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -186,9 +212,12 @@ function SearchableSelect({
 interface CreateStateProps {
   /** Called when the user clicks "State Details" — typically navigates back to the State list. */
   onBack?: () => void;
+  /** When provided, the form works in edit mode and updates this state. */
+  editState?: StateDetail | null;
 }
 
-export default function CreateState({ onBack }: CreateStateProps) {
+export default function CreateState({ onBack, editState = null }: CreateStateProps) {
+  const isEdit = !!editState;
   const dispatch = useDispatch<AppDispatch>();
   const { countryList, countryListLoading } = useSelector(
     (state: RootState) => state.state
@@ -204,7 +233,7 @@ export default function CreateState({ onBack }: CreateStateProps) {
     return () => clearTimeout(handle);
   }, [dispatch, countrySearch]);
 
-  const countryOptions: SearchableOption[] = countryList.map((c) => ({
+  const baseCountryOptions: SearchableOption[] = countryList.map((c) => ({
     value: String(c.CountryID),
     label: c.CountryName,
   }));
@@ -219,54 +248,117 @@ export default function CreateState({ onBack }: CreateStateProps) {
   const [country, setCountry] = useState("");
   const [common, setCommon] = useState(true);
   const [active, setActive] = useState(true);
+  const [countryLabel, setCountryLabel] = useState("");
+
+  // Keep the selected country visible even when the server-side search no longer returns it
+  const countryOptions: SearchableOption[] =
+    country && !baseCountryOptions.some((o) => o.value === country)
+      ? [{ value: country, label: countryLabel }, ...baseCountryOptions]
+      : baseCountryOptions;
+
+  const handleCountryChange = (value: string) => {
+    setCountry(value);
+    setCountryLabel(countryOptions.find((o) => o.value === value)?.label ?? "");
+  };
+
+  const fillFromEditState = (st: StateDetail) => {
+    setCode(st.StateCode ?? "");
+    setNumber(st.StateNumber ?? "");
+    setStateName(st.StateName ?? "");
+    setCountry(String(st.CountryID));
+    setCountryLabel(st.CountryM?.CountryName ?? st.CountryName ?? "");
+    setCommon(st.Common);
+    setActive(st.Active);
+  };
+
+  // Prefill the form in edit mode
+  useEffect(() => {
+    if (editState) fillFromEditState(editState);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editState]);
 
   const handleClear = () => {
+    // In edit mode, "Reset" restores the loaded values instead of blanking the form
+    if (editState) {
+      fillFromEditState(editState);
+      return;
+    }
     setCode("");
     setNumber("");
     setStateName("");
     setCountry("");
+    setCountryLabel("");
     setCommon(true);
     setActive(true);
   };
 
   const handleSubmit = async () => {
     if (!stateName.trim() || !country) {
-      alert("Please enter a State Name and select a Country.");
+      toast.error("Please enter a State Name and select a Country.");
       return;
     }
 
     try {
       setIsSubmitting(true);
-      
-      // 1. Check for duplication
+
+      // 1. Check for duplication (excluding the current record when editing)
       const isDuplicate = await dispatch(
-        checkStateDuplication({ stateName: stateName.trim() })
+        checkStateDuplication({
+          stateName: stateName.trim(),
+          stateId: editState?.StateID ?? 0,
+        })
       ).unwrap();
 
       if (isDuplicate) {
-        alert("State name already exists.");
+        toast.error("State name already exists.");
         setIsSubmitting(false);
         return;
       }
 
-      // 2. Create new state if not duplicate
       const selectedCountryLabel =
-        countryOptions.find((c) => c.value === country)?.label || "";
+        countryOptions.find((c) => c.value === country)?.label || countryLabel;
 
-      await dispatch(
-        createNewState({
-          payload: {
-            StateID: 0,
-            StateName: stateName.trim(),
-            StateCode: code.trim(),
-            StateNumber: number.trim(),
-            CountryID: Number(country),
-            CountryName: selectedCountryLabel,
-            Common: common,
-            Active: active,
-          },
-        })
-      ).unwrap();
+      if (editState) {
+        // 2a. Update the existing state
+        const countryChanged = Number(country) !== editState.CountryID;
+
+        await dispatch(
+          updateState({
+            payload: {
+              ...editState,
+              StateName: stateName.trim(),
+              StateCode: code.trim(),
+              StateNumber: number.trim(),
+              CountryID: Number(country),
+              CountryName: selectedCountryLabel,
+              // The nested country object only describes the old country, so drop it when changed
+              CountryM: countryChanged ? null : editState.CountryM,
+              Common: common,
+              Active: active,
+            },
+          })
+        ).unwrap();
+
+        toast.success("State updated successfully");
+      } else {
+        // 2b. Create new state
+        await dispatch(
+          createNewState({
+            payload: {
+              StateID: 0,
+              StateName: stateName.trim(),
+              StateCode: code.trim(),
+              StateNumber: number.trim(),
+              CountryID: Number(country),
+              CountryName: selectedCountryLabel,
+              Common: common,
+              Active: active,
+            },
+          })
+        ).unwrap();
+
+        toast.success("State created successfully");
+      }
 
       // 3. Return to previous page to refetch data
       if (onBack) {
@@ -274,17 +366,27 @@ export default function CreateState({ onBack }: CreateStateProps) {
       }
     } catch (error) {
       console.error("Submission error:", error);
-      alert(typeof error === "string" ? error : "Failed to create new state.");
+      toast.error(
+        typeof error === "string"
+          ? error
+          : isEdit
+            ? "Failed to update state."
+            : "Failed to create new state."
+      );
     } finally {
       setIsSubmitting(false);
     }
   };
 
+  const checkboxCls =
+    "h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]";
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
+      {/* ── Page Header ── */}
       <PageHeader
         title="State"
-        subtitle="State Setup"
+        subtitle={isEdit ? "State Edit" : "State Setup"}
         icon={<MapPinned size={16} className="text-white" />}
         {...(onBack
           ? {
@@ -295,104 +397,113 @@ export default function CreateState({ onBack }: CreateStateProps) {
           : {})}
       />
 
-      <div className="p-5 space-y-5">
-        {/* ── State details card ───────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="p-6 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <FieldShell icon={<Hash size={11} />} label="Code">
-                <Input
-                  value={code}
-                  onChange={(e) => setCode(e.target.value)}
-                  placeholder="Code"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
+          {/* ── STATE DETAILS ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={MapPinned} title="State Details" />
+            <div className={cn(sectionBodyCls, "space-y-4")}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <FieldShell icon={<Hash size={11} />} label="Code">
+                  <input
+                    value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    placeholder="Code"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<ListOrdered size={11} />} label="Number">
-                <Input
-                  value={number}
-                  onChange={(e) => setNumber(e.target.value)}
-                  placeholder="Number"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+                <FieldShell icon={<ListOrdered size={11} />} label="Number">
+                  <input
+                    value={number}
+                    onChange={(e) => setNumber(e.target.value)}
+                    placeholder="Number"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<MapPinned size={11} />} label="State">
-                <Input
-                  value={stateName}
-                  onChange={(e) => setStateName(e.target.value)}
-                  placeholder="State"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+                <FieldShell icon={<MapPinned size={11} />} label="State">
+                  <input
+                    value={stateName}
+                    onChange={(e) => setStateName(e.target.value)}
+                    placeholder="State"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<Globe2 size={11} />} label="Country">
-                <SearchableSelect
-                  options={countryOptions}
-                  value={country}
-                  onChange={setCountry}
-                  placeholder="Select Country"
-                  loading={countryListLoading}
-                  searchValue={countrySearch}
-                  onSearchValueChange={setCountrySearch}
-                  emptyText={countryEmptyText}
-                />
-              </FieldShell>
-            </div>
+                <FieldShell icon={<Globe2 size={11} />} label="Country">
+                  <SearchableSelect
+                    options={countryOptions}
+                    value={country}
+                    onChange={handleCountryChange}
+                    placeholder="Select Country"
+                    loading={countryListLoading}
+                    searchValue={countrySearch}
+                    onSearchValueChange={setCountrySearch}
+                    emptyText={countryEmptyText}
+                  />
+                </FieldShell>
+              </div>
 
-            <div className="flex flex-wrap items-center gap-5 pt-1">
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={common}
-                  onChange={(e) => setCommon(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
-                />
-                <span className="text-xs font-medium text-slate-600">Common</span>
-              </label>
+              <div className="flex flex-wrap items-center gap-5 pt-1">
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={common}
+                    onChange={(e) => setCommon(e.target.checked)}
+                    className={checkboxCls}
+                  />
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Common
+                  </span>
+                </label>
 
-              <label className="flex items-center gap-2 cursor-pointer select-none">
-                <input
-                  type="checkbox"
-                  checked={active}
-                  onChange={(e) => setActive(e.target.checked)}
-                  className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
-                />
-                <span className="text-xs font-medium text-slate-600">Active</span>
-              </label>
+                <label className="flex items-center gap-2 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={active}
+                    onChange={(e) => setActive(e.target.checked)}
+                    className={checkboxCls}
+                  />
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                    Active
+                  </span>
+                </label>
+              </div>
             </div>
           </div>
         </div>
 
-        {/* ── Footer actions ───────────────────────────────────────────── */}
-        <div className="flex items-center justify-end gap-2 bg-white rounded-xl border border-slate-100 shadow-sm px-6 py-4">
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed"
-            style={{ backgroundColor: BRAND }}
-          >
-            {isSubmitting ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Check size={14} />
-            )}
-            {isSubmitting ? "Submitting..." : "Submit"}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleClear}
-            disabled={isSubmitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            <RotateCcw size={13} />
-            Clear
-          </Button>
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <SlidersHorizontal size={10} /> State Master
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={isSubmitting}
+              className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <RefreshCw size={13} />
+              {isEdit ? "Reset" : "Clear"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Save size={13} />
+              )}
+              {isSubmitting ? "Saving..." : isEdit ? "Update" : "Submit"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

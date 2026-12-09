@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { RootState } from "@/store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -27,6 +27,34 @@ export interface FinancialYearListItem {
     ActiveFinYear: "Yes" | "No";
     FromDate: string;                // "DD-MM-YYYY"
     ToDate: string;                   // "DD-MM-YYYY"
+}
+
+// GET /FinancialYear/GetFinancialYear/{finYearId}
+// Returns a single plain object (no envelope). Dates are ISO strings.
+export interface FinancialYearDetail {
+    FinYearID: number;
+    FinYearName: string;
+    FromDate: string;                // ISO string e.g. "2026-07-31T18:30:00"
+    ToDate: string;                  // ISO string
+    ActiveFinYear: boolean;
+    CompanyID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;               // ISO string
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    AcFinYearGUID: string;
+    Code: string | null;
+    OpBalEdit: boolean;
+    Closed: boolean;
+}
+
+// POST /FinancialYear/UpdateFinancialYear
+// Payload is the full record from GetFinancialYear plus the edited values and
+// the "DD-MM-YYYY" display strings. Returns plain text "OK" on success.
+export interface UpdateFinancialYearPayload extends FinancialYearDetail {
+    FromDatestr: string;             // "DD-MM-YYYY"
+    ToDatestr: string;               // "DD-MM-YYYY"
 }
 
 export interface ApiResponseWrapper<T> {
@@ -61,6 +89,18 @@ export interface FetchAllFinYearsParams {
     finYearId?: number;            // default 2
 }
 
+export interface FetchFinancialYearByIdParams {
+    finYearID: number;             // the record to load (path param)
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface UpdateFinancialYearParams {
+    payload: UpdateFinancialYearPayload;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface FinancialYearState {
@@ -75,6 +115,14 @@ export interface FinancialYearState {
     finYearList: FinancialYearListItem[];
     finYearListLoading: boolean;
     finYearListError: string | null;
+
+    selectedFinYear: FinancialYearDetail | null;
+    selectedFinYearLoading: boolean;
+    selectedFinYearError: string | null;
+
+    updateFinYearLoading: boolean;
+    updateFinYearError: string | null;
+    updateFinYearSuccess: boolean;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -91,6 +139,14 @@ const initialState: FinancialYearState = {
     finYearList: [],
     finYearListLoading: false,
     finYearListError: null,
+
+    selectedFinYear: null,
+    selectedFinYearLoading: false,
+    selectedFinYearError: null,
+
+    updateFinYearLoading: false,
+    updateFinYearError: null,
+    updateFinYearSuccess: false,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -222,6 +278,84 @@ export const fetchAllFinYears = createAsyncThunk<
     }
 );
 
+// 4. GetFinancialYear/{id} — single plain object response (no envelope)
+export const fetchFinancialYearById = createAsyncThunk<
+    FinancialYearDetail,
+    FetchFinancialYearByIdParams,
+    { state: RootState; rejectValue: string }
+>(
+    "financialYear/fetchFinancialYearById",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/FinancialYear/GetFinancialYear/${params.finYearID}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const data: FinancialYearDetail | null = await response.json();
+            if (!data) return rejectWithValue("Financial year not found.");
+            return data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 5. UpdateFinancialYear — plain text "OK" response (no envelope)
+export const updateFinancialYear = createAsyncThunk<
+    void,
+    UpdateFinancialYearParams,
+    { state: RootState; rejectValue: string }
+>(
+    "financialYear/updateFinancialYear",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/FinancialYear/UpdateFinancialYear`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const text = (await response.text()).trim();
+            if (text.toUpperCase() !== "OK") {
+                return rejectWithValue(text || "Failed to update financial year.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const financialYearSlice = createSlice({
     name: "financialYear",
     initialState,
@@ -237,6 +371,14 @@ const financialYearSlice = createSlice({
         clearFinYearList(state) {
             state.finYearList = [];
             state.finYearListError = null;
+        },
+        clearSelectedFinYear(state) {
+            state.selectedFinYear = null;
+            state.selectedFinYearError = null;
+        },
+        clearUpdateFinYearStatus(state) {
+            state.updateFinYearError = null;
+            state.updateFinYearSuccess = false;
         },
         resetFinancialYear() {
             return initialState;
@@ -285,6 +427,36 @@ const financialYearSlice = createSlice({
             .addCase(fetchAllFinYears.rejected, (state, action) => {
                 state.finYearListLoading = false;
                 state.finYearListError = action.payload ?? "Unknown error";
+            })
+
+            // GetFinancialYear/{id}
+            .addCase(fetchFinancialYearById.pending, (state) => {
+                state.selectedFinYearLoading = true;
+                state.selectedFinYearError = null;
+                state.selectedFinYear = null;
+            })
+            .addCase(fetchFinancialYearById.fulfilled, (state, action) => {
+                state.selectedFinYearLoading = false;
+                state.selectedFinYear = action.payload;
+            })
+            .addCase(fetchFinancialYearById.rejected, (state, action) => {
+                state.selectedFinYearLoading = false;
+                state.selectedFinYearError = action.payload ?? "Unknown error";
+            })
+
+            // UpdateFinancialYear
+            .addCase(updateFinancialYear.pending, (state) => {
+                state.updateFinYearLoading = true;
+                state.updateFinYearError = null;
+                state.updateFinYearSuccess = false;
+            })
+            .addCase(updateFinancialYear.fulfilled, (state) => {
+                state.updateFinYearLoading = false;
+                state.updateFinYearSuccess = true;
+            })
+            .addCase(updateFinancialYear.rejected, (state, action) => {
+                state.updateFinYearLoading = false;
+                state.updateFinYearError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -295,6 +467,8 @@ export const {
     clearDuplicateCheck,
     clearCreateFinYearStatus,
     clearFinYearList,
+    clearSelectedFinYear,
+    clearUpdateFinYearStatus,
     resetFinancialYear,
 } = financialYearSlice.actions;
 

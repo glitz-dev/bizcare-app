@@ -38,10 +38,13 @@ const Purchase = () => {
   const [toDate, setToDate] = useState(todayIso);
 
   const [showForm, setShowForm] = useState(false);
+  // null → create mode; a PurchaseID → edit mode
+  const [editPurchaseId, setEditPurchaseId] = useState<number | null>(null);
 
   // Called by the form on both cancel (no arg) and successful save (with invoiceNo)
   const handleFormClose = useCallback((invoiceNo?: string) => {
     setShowForm(false);
+    setEditPurchaseId(null);
     if (invoiceNo) {
       // Re-fetch the list so the new record appears immediately
       dispatch(
@@ -61,6 +64,7 @@ const Purchase = () => {
   const rows = useMemo(
     () =>
       data.map((item: PurchaseRecord) => ({
+        PurchaseID: item.PurchaseID,
         InvoiceNo: item.InvoiceNo,
         InvoiceDate: item.InvoiceDate,
         PaymentType: item.PaymentType,
@@ -110,7 +114,10 @@ const Purchase = () => {
   };
 
   const handleView = (row: (typeof rows)[number]) => console.log("View", row);
-  const handleEdit = (row: (typeof rows)[number]) => console.log("Edit", row);
+  const handleEdit = (row: (typeof rows)[number]) => {
+    setEditPurchaseId(row.PurchaseID);
+    setShowForm(true);
+  };
   const handleAnnounce = (row: (typeof rows)[number]) =>
     console.log("Announce", row);
 
@@ -248,7 +255,7 @@ const Purchase = () => {
         frozen: true,
         renderHeaderCell: () => (
           <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
               Actions
             </div>
             <div className="h-6" />
@@ -258,21 +265,21 @@ const Purchase = () => {
           <div className="flex items-center gap-1">
             <button
               onClick={() => handleView(row)}
-              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-blue-50 text-blue-500 transition-colors cursor-pointer"
+              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-blue-50 dark:hover:bg-blue-500/10 text-blue-500 transition-colors cursor-pointer"
               title="View Items"
             >
               <Eye size={13} />
             </button>
             <button
               onClick={() => handleEdit(row)}
-              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-amber-50 text-amber-500 transition-colors cursor-pointer"
+              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-amber-50 dark:hover:bg-amber-500/10 text-amber-500 transition-colors cursor-pointer"
               title="Edit"
             >
               <Pencil size={13} />
             </button>
             <button
               onClick={() => handleAnnounce(row)}
-              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-sky-50 text-sky-500 transition-colors cursor-pointer"
+              className="h-7 w-7 rounded-lg flex items-center justify-center hover:bg-sky-50 dark:hover:bg-sky-500/10 text-sky-500 transition-colors cursor-pointer"
               title="Announce"
             >
               <Megaphone size={13} />
@@ -286,11 +293,17 @@ const Purchase = () => {
 
   // ── Full-page form ──
   if (showForm) {
-    return <CreatePurchaseForm onClose={handleFormClose} />;
+    return (
+      <CreatePurchaseForm
+        key={editPurchaseId ?? "new"}
+        purchaseId={editPurchaseId ?? undefined}
+        onClose={handleFormClose}
+      />
+    );
   }
 
   return (
-    <div className="flex flex-col h-full min-h-screen bg-slate-50">
+    <div className="flex flex-col h-full min-h-screen bg-slate-50 dark:bg-[#0d1117]">
       {/* Header */}
       <PageHeader
         title="PURCHASE"
@@ -298,13 +311,16 @@ const Purchase = () => {
         icon={<ShoppingCart size={16} color="white" />}
         createButtonLabel="Create New Purchase"
         showCreateButton
-        onCreateClick={() => setShowForm(true)}
+        onCreateClick={() => {
+          setEditPurchaseId(null);
+          setShowForm(true);
+        }}
       />
 
       {/* Body */}
       <div className="flex flex-col gap-4 p-4 flex-1">
         {/* Filters */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3">
+        <div className="bg-white dark:bg-[#161b22] rounded-xl border border-slate-100 dark:border-[#30363d] shadow-sm px-4 py-3">
           <div className="flex items-end gap-3 flex-wrap">
             <div className="flex flex-col gap-1">
               <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
@@ -314,7 +330,7 @@ const Purchase = () => {
                 type="date"
                 value={fromDate}
                 onChange={(e) => setFromDate(e.target.value)}
-                className="h-8 px-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#004687]/20 focus:border-[#004687]"
+                className="h-8 px-3 text-sm border border-slate-200 dark:border-[#30363d] rounded-lg dark:bg-[#0d1117] dark:text-slate-200 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[#004687]/20 dark:focus:ring-[#58a6ff]/30 focus:border-[#004687] dark:focus:border-[#58a6ff]"
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -325,13 +341,13 @@ const Purchase = () => {
                 type="date"
                 value={toDate}
                 onChange={(e) => setToDate(e.target.value)}
-                className="h-8 px-3 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#004687]/20 focus:border-[#004687]"
+                className="h-8 px-3 text-sm border border-slate-200 dark:border-[#30363d] rounded-lg dark:bg-[#0d1117] dark:text-slate-200 dark:[color-scheme:dark] focus:outline-none focus:ring-2 focus:ring-[#004687]/20 dark:focus:ring-[#58a6ff]/30 focus:border-[#004687] dark:focus:border-[#58a6ff]"
               />
             </div>
             <button
               onClick={handleSearch}
               disabled={loading}
-              className="h-8 px-5 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
+              className="h-8 px-5 bg-[#004687] hover:bg-[#003a70] dark:bg-[#58a6ff] dark:hover:bg-[#79b8ff] text-white dark:text-[#0d1117] text-xs font-semibold rounded-lg flex items-center gap-1.5 disabled:opacity-60 cursor-pointer transition-colors"
             >
               {loading ? "Searching…" : "Search"}
             </button>
@@ -339,7 +355,7 @@ const Purchase = () => {
 
           {/* Error banner */}
           {error && (
-            <p className="mt-2 text-xs text-red-500 font-medium">{error}</p>
+            <p className="mt-2 text-xs text-red-500 dark:text-red-400 font-medium">{error}</p>
           )}
         </div>
 

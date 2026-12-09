@@ -88,6 +88,7 @@ const mapListItemToRow = (item: GoodsReceiptListItem): GoodsReceiptRow => {
 export default function GoodsReceipt() {
   // ─── View Toggle State ──────────────────────────────────────────────────────
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null); // InPassID being edited (null = create)
 
   // ─── Filter & State Management ──────────────────────────────────────────────
   const [fromDate, setFromDate] = useState("2026-07-20");
@@ -117,15 +118,21 @@ export default function GoodsReceipt() {
 
   // Handler for Action Buttons
   const handleView = (row: GoodsReceiptRow) => console.log("View:", row);
-  const handleEdit = (row: GoodsReceiptRow) => console.log("Edit:", row);
+  const handleEdit = (row: GoodsReceiptRow) => {
+    setEditId(Number(row.receiptId));
+    setShowCreateForm(true);
+  };
   const handleDelete = (row: GoodsReceiptRow) => console.log("Delete:", row);
 
   const handleCreateNew = () => {
+    setEditId(null);
     setShowCreateForm(true);
   };
 
   const handleCloseForm = () => {
     setShowCreateForm(false);
+    setEditId(null);
+    handleSearch(); // refresh the list so saved/updated receipts show up
   };
 
   const handleSearch = () => {
@@ -161,7 +168,7 @@ export default function GoodsReceipt() {
           <FilterHeader {...props} filterValue="" onFilterChange={() => {}} />
         ),
         renderCell: (props) => (
-          <span className="font-medium text-slate-800 text-xs">
+          <span className="font-medium text-slate-800 text-xs dark:text-white">
             {props.row.goodsReceiptNo}
           </span>
         ),
@@ -198,7 +205,7 @@ export default function GoodsReceipt() {
           <FilterHeader {...props} filterValue="" onFilterChange={() => {}} />
         ),
         renderCell: (props) => (
-          <span className="font-semibold text-slate-700 text-xs">
+          <span className="font-semibold text-slate-700 text-xs dark:text-white">
             ${props.row.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })}
           </span>
         ),
@@ -295,7 +302,7 @@ export default function GoodsReceipt() {
 
   // Conditional Rendering: Show Creation Form if `showCreateForm` is true
   if (showCreateForm) {
-    return <CreateGoodsreceipt onClose={handleCloseForm} />;
+    return <CreateGoodsreceipt onClose={handleCloseForm} editId={editId ?? undefined} />;
   }
 
   return (
@@ -312,7 +319,7 @@ export default function GoodsReceipt() {
         />
       </div>
 
-      <div className="flex flex-col gap-4 p-4 bg-slate-50 min-h-screen">
+      <div className="flex flex-col gap-4 p-4 bg-slate-50 min-h-screen dark:bg-[#161b22]">
         {/* 2. Top Filter Bar */}
         <PageFilters
           fromDate={fromDate}

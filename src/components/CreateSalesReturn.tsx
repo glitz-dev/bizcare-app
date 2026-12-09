@@ -26,31 +26,21 @@ import {
   Users,
   CreditCard,
   BookOpen,
-  ArrowLeft,
   Plus,
   Trash2,
   Settings2,
   Package,
-  StickyNote,
-  DollarSign,
-  Percent,
-  RotateCcw,
+  MessageSquare,
   Check,
   X,
-  ChevronDown,
   Save,
-  RefreshCw,
+  RefreshCcw,
   Loader2,
   ChevronsUpDown,
   Receipt,
   ReceiptText,
+  Info,
 } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
 import {
   Popover,
@@ -65,11 +55,22 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { PageHeader } from "@/common/PageHeader";
 
-// ─── Brand tokens ─────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+// ─── Shared style tokens (mirrors CreateSalesInvoice) ─────────────────────────
+const fieldInputCls = "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const textareaCls = "w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 placeholder:text-slate-300 resize-none transition-all";
+const comboTriggerCls = "flex items-center gap-2 h-9 px-3 text-[13px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls = "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls = "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm h-full";
+const sectionHeaderCls = "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
+const tableInputCls = "w-full min-w-[80px] h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500";
+const thCls = "py-2.5 px-3 font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide whitespace-nowrap";
+const headerBtnCls = "h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer";
+const primaryBtnCls = "bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white";
+const amberBtnCls = "border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800";
 
 // ─── Toast ────────────────────────────────────────────────────────────────────
 function Toast({ message, onDone, type = "success" }: { message: string; onDone: () => void; type?: "success" | "error" }) {
@@ -151,56 +152,65 @@ function makeEmptyRow(id: number): ReturnLineItem {
 // ─── Shared sub-components ────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className={labelCls}>
+      <span className={labelIconCls}><Icon size={11} /></span>
       {label}
     </label>
   );
 }
 
-function InputField({
+function SectionHeader({ icon: Icon, title }: { icon: React.ElementType; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">{title}</span>
+    </div>
+  );
+}
+
+function SectionCard({
+  title,
   icon,
+  children,
+}: {
+  title: string;
+  icon: React.ElementType;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={sectionCls}>
+      <SectionHeader icon={icon} title={title} />
+      <div className={sectionBodyCls}>{children}</div>
+    </div>
+  );
+}
+
+function InputField({
   placeholder,
   value,
   onChange,
   type = "text",
   readOnly,
+  className,
 }: {
-  icon: React.ReactNode;
   placeholder: string;
   value?: string;
   onChange?: (v: string) => void;
   type?: string;
   readOnly?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="relative">
-      <input
-        type={type}
-        value={value}
-        readOnly={readOnly}
-        onChange={(e) => onChange?.(e.target.value)}
-        placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none placeholder:text-gray-300 text-gray-700 font-medium"
-        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          e.currentTarget.style.borderColor = "#d1dff0";
-          e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-        }}
-      />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-        {icon}
-      </span>
-    </div>
+    <input
+      type={type}
+      value={value}
+      readOnly={readOnly}
+      onChange={(e) => onChange?.(e.target.value)}
+      placeholder={placeholder}
+      className={cn(fieldInputCls, className)}
+    />
   );
 }
 
@@ -212,7 +222,6 @@ function SearchableCombobox({
   placeholder,
   searchPlaceholder,
   emptyText,
-  icon,
   onOpenAttempt,
 }: {
   value: string;
@@ -222,7 +231,6 @@ function SearchableCombobox({
   placeholder: string;
   searchPlaceholder: string;
   emptyText: string;
-  icon: React.ReactNode;
   onOpenAttempt?: () => boolean;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -243,54 +251,54 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          className={cn(
+            comboTriggerCls,
+            "w-full",
+            open && "ring-2 ring-sky-500/30 border-sky-400",
+            selectedLabel ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"
+          )}
         >
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-            {loading ? <Loader2 size={14} className="animate-spin" /> : icon}
-          </span>
           <span className="flex-1 truncate">
             {loading ? "Loading…" : selectedLabel || placeholder}
           </span>
-          <ChevronsUpDown
-            size={14}
-            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          />
+          {loading ? (
+            <Loader2 size={14} className="shrink-0 animate-spin text-slate-400" />
+          ) : (
+            <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
+          )}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0 w-[var(--radix-popover-trigger-width)]"
+        className="p-0 w-[var(--radix-popover-trigger-width)] dark:bg-slate-900 dark:border-slate-700"
         style={{ zIndex: 50 }}
         align="start"
+        sideOffset={4}
       >
-        <Command key={loading ? "loading" : "ready"}>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+        <Command key={loading ? "loading" : "ready"} className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-6 text-sm text-gray-400">
-                <Loader2 size={15} className="animate-spin" style={{ color: BRAND }} />
+              <div className="flex items-center justify-center gap-2 py-6 text-sm text-slate-400 dark:text-slate-500">
+                <Loader2 size={15} className="animate-spin text-[#004687] dark:text-blue-400" />
                 Loading…
               </div>
             ) : (
               <>
-                <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+                <CommandEmpty className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">{emptyText}</CommandEmpty>
                 <CommandGroup>
                   {options.map((opt) => (
                     <CommandItem
                       key={opt.value}
                       value={opt.label}
                       onSelect={() => { onChange(opt.value); setOpen(false); }}
-                      className="flex items-center gap-2 text-sm cursor-pointer"
+                      className="flex items-center gap-2 cursor-pointer text-sm font-medium text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                     >
                       <Check
-                        size={13}
-                        className={cn("shrink-0 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
-                        style={{ color: BRAND }}
+                        size={14}
+                        className={cn("shrink-0 text-[#004687] dark:text-blue-400", value === opt.value ? "opacity-100" : "opacity-0")}
                       />
                       {opt.label}
                     </CommandItem>
@@ -302,32 +310,6 @@ function SearchableCombobox({
         </Command>
       </PopoverContent>
     </Popover>
-  );
-}
-
-function AccordionLabel({
-  icon: Icon,
-  title,
-  extra,
-}: {
-  icon: React.ElementType;
-  title: string;
-  extra?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-      <div
-        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: BRAND_LIGHT }}
-      >
-        <Icon size={15} strokeWidth={2.2} style={{ color: BRAND }} />
-      </div>
-      <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
-        {title}
-      </span>
-      <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
-      {extra}
-    </div>
   );
 }
 
@@ -399,117 +381,106 @@ function ReturnItemsTable({
       value={row[field]}
       onChange={(e) => onUpdate(row.id, field, e.target.value)}
       placeholder={placeholder}
-      className={`h-7 text-xs border rounded-lg px-2 ${width} outline-none transition-all bg-white`}
-      style={{ borderColor: "#d1dff0" }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+      className={cn(tableInputCls, width, numeric && "text-right")}
     />
   );
 
   return (
-    <div
-      className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-      style={{ borderColor: BRAND_MID }}
-    >
+    <div className={sectionCls}>
       {/* Header */}
-      <div
-        className="px-6 py-3.5 flex items-center justify-between"
-        style={{ background: BRAND, borderBottom: `2px solid ${BRAND}` }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/20">
-            <Package size={14} strokeWidth={2.2} color="white" />
+      <div className="px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+            <Package size={13} className="text-white" />
           </div>
-          <span className="text-sm font-bold tracking-widest uppercase text-white">
-            Return Items
-          </span>
+          <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Return Items</span>
+          <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold">{items.length}</span>
         </div>
         <button
+          type="button"
           onClick={openColSettings}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer hover:opacity-90 active:scale-95"
-          style={{ color: BRAND, background: BRAND_LIGHT }}
+          className={headerBtnCls}
         >
-          <Settings2 size={13} />
-          Column Settings
+          <Settings2 size={13} /> Column Settings
         </button>
       </div>
 
       {/* Column Settings Modal */}
       {colSettingsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.35)" }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 dark:bg-black/65"
           onClick={() => setColSettingsOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col overflow-hidden"
-            style={{ border: `1.5px solid ${BRAND_MID}` }}
+            className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-transparent dark:border-slate-700 w-full max-w-md mx-4 flex flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between px-5 py-4" style={{ background: BRAND }}>
+            <div className="flex items-center justify-between px-6 py-3.5 bg-[#004687] dark:bg-[#0278ff]">
               <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                  <Settings2 size={14} color="white" strokeWidth={2.2} />
+                <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center">
+                  <Settings2 size={14} className="text-white" />
                 </div>
-                <span className="text-sm font-bold tracking-widest uppercase text-white">Column Settings</span>
+                <span className="text-sm font-bold text-white tracking-widest uppercase">Column Settings</span>
               </div>
               <button
+                type="button"
                 onClick={() => setColSettingsOpen(false)}
-                className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center hover:bg-white/30 transition-colors"
+                className="w-7 h-7 flex items-center justify-center rounded-lg bg-white/15 hover:bg-white/25 text-white transition-colors cursor-pointer"
               >
-                <X size={14} color="white" />
+                <X size={15} strokeWidth={2.5} />
               </button>
             </div>
 
-            <div className="px-5 py-4 flex gap-2 border-b" style={{ borderColor: BRAND_MID }}>
+            <div className="px-5 py-3.5 flex gap-2 bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-700">
               <button
+                type="button"
                 onClick={() => setDraftVisible(new Set(allCols.map((c) => c.key)))}
-                className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-                style={{ background: BRAND_LIGHT, color: BRAND }}
+                className="flex-1 h-8 text-[12px] font-semibold rounded-lg bg-[#004687]/10 dark:bg-blue-900/30 text-[#004687] dark:text-blue-400 hover:bg-[#004687]/15 dark:hover:bg-blue-900/40 transition-colors cursor-pointer"
               >
                 Select All
               </button>
               <button
+                type="button"
                 onClick={() => setDraftVisible(new Set())}
-                className="flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-gray-50"
-                style={{ borderColor: "#d1dff0", color: "#6b7280" }}
+                className="flex-1 h-8 text-[12px] font-semibold rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Clear All
               </button>
             </div>
 
-            <div className="px-5 py-4 grid grid-cols-2 gap-2 max-h-72 overflow-y-auto">
+            <div className="px-5 py-4 grid grid-cols-2 gap-2.5 max-h-72 overflow-y-auto">
               {allCols.map((col) => (
                 <label key={col.key} className="flex items-center gap-2.5 cursor-pointer group">
                   <div
-                    className="w-4 h-4 rounded flex items-center justify-center border-2 transition-colors shrink-0"
-                    style={{
-                      borderColor: draftVisible.has(col.key) ? BRAND : "#d1dff0",
-                      background: draftVisible.has(col.key) ? BRAND : "white",
-                    }}
+                    className={cn(
+                      "w-4 h-4 rounded flex items-center justify-center border-2 transition-colors shrink-0 cursor-pointer",
+                      draftVisible.has(col.key)
+                        ? "border-[#004687] bg-[#004687] dark:border-blue-500 dark:bg-blue-500"
+                        : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900"
+                    )}
                     onClick={() => toggleDraft(col.key)}
                   >
-                    {draftVisible.has(col.key) && <Check size={10} color="white" strokeWidth={3} />}
+                    {draftVisible.has(col.key) && <Check size={10} className="text-white" strokeWidth={3} />}
                   </div>
-                  <span className="text-xs font-medium text-gray-600 group-hover:text-gray-900 transition-colors">
+                  <span className="text-[12px] font-medium text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                     {col.label}
                   </span>
                 </label>
               ))}
             </div>
 
-            <div className="px-5 py-4 border-t flex justify-end gap-2" style={{ borderColor: BRAND_MID }}>
+            <div className="px-6 py-4 border-t border-[#ccdff2] dark:border-slate-700 flex justify-end gap-3">
               <button
+                type="button"
                 onClick={() => setColSettingsOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border transition-all hover:shadow-sm"
-                style={{ borderColor: "#d1dff0", color: "#6b7280" }}
+                className="h-9 px-5 text-[13px] font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={applyColSettings}
-                className="px-5 py-2 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
-                style={{ background: BRAND }}
+                className={cn("h-9 px-6 text-[13px] font-semibold rounded-lg transition-colors cursor-pointer", primaryBtnCls)}
               >
                 Apply
               </button>
@@ -519,193 +490,201 @@ function ReturnItemsTable({
       )}
 
       {/* Scrollable table */}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[700px] text-xs">
-          <thead>
-            <tr style={{ background: BRAND_LIGHT }}>
-              <th className="px-3 py-2.5 text-left font-bold w-10" style={{ color: BRAND }}>#</th>
+      <div className="px-5 py-4">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+          <table className="w-full text-[12px] text-left border-collapse" style={{ minWidth: 1200 }}>
+            <thead>
+              <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
+                <th className={cn(thCls, "w-10 text-center")}>#</th>
               {visibleCols.has("itemCode") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Item Code</th>
+                <th className={cn(thCls, "text-left")}>Item Code</th>
               )}
               {visibleCols.has("item") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Item</th>
+                <th className={cn(thCls, "text-left")}>Item</th>
               )}
               {visibleCols.has("salesQty") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Sales Qty</th>
+                <th className={cn(thCls, "text-left")}>Sales Qty</th>
               )}
               {visibleCols.has("returnQty") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Ret. Qty</th>
+                <th className={cn(thCls, "text-left")}>Ret. Qty</th>
               )}
               {visibleCols.has("sRate") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>S.Rate</th>
+                <th className={cn(thCls, "text-left")}>S.Rate</th>
               )}
               {visibleCols.has("discountPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Discount %</th>
+                <th className={cn(thCls, "text-left")}>Discount %</th>
               )}
               {visibleCols.has("discount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Discount</th>
+                <th className={cn(thCls, "text-left")}>Discount</th>
               )}
               {visibleCols.has("taxPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Tax %</th>
+                <th className={cn(thCls, "text-left")}>Tax %</th>
               )}
               {visibleCols.has("taxAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Tax Amount</th>
+                <th className={cn(thCls, "text-left")}>Tax Amount</th>
               )}
               {visibleCols.has("netAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Net Amount</th>
+                <th className={cn(thCls, "text-left")}>Net Amount</th>
               )}
               {visibleCols.has("sgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>SGST %</th>
+                <th className={cn(thCls, "text-left")}>SGST %</th>
               )}
               {visibleCols.has("cgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CGST %</th>
+                <th className={cn(thCls, "text-left")}>CGST %</th>
               )}
               {visibleCols.has("igstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>IGST %</th>
+                <th className={cn(thCls, "text-left")}>IGST %</th>
               )}
               {visibleCols.has("utgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>UTGST %</th>
+                <th className={cn(thCls, "text-left")}>UTGST %</th>
               )}
               {visibleCols.has("sgstAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>SGST Amount</th>
+                <th className={cn(thCls, "text-left")}>SGST Amount</th>
               )}
               {visibleCols.has("cgstAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CGST Amount</th>
+                <th className={cn(thCls, "text-left")}>CGST Amount</th>
               )}
               {visibleCols.has("igstAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>IGST Amount</th>
+                <th className={cn(thCls, "text-left")}>IGST Amount</th>
               )}
               {visibleCols.has("utgstAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>UTGST Amount</th>
+                <th className={cn(thCls, "text-left")}>UTGST Amount</th>
               )}
-              <th className="px-3 py-2.5 w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row, idx) => (
-              <tr
-                key={row.id}
-                className={cn(
-                  "border-b transition-colors hover:bg-blue-50/30",
-                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/40"
-                )}
-                style={{ borderColor: BRAND_MID }}
-              >
-                <td className="px-3 py-1.5 text-gray-400 font-medium">{idx + 1}</td>
+                <th className={cn(thCls, "w-10 text-center")} />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((row, idx) => (
+                <tr
+                  key={row.id}
+                  className={cn(
+                    "border-t border-slate-100 dark:border-slate-800 transition-colors group",
+                    idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/40 dark:bg-slate-800/50",
+                    "hover:bg-sky-50/30 dark:hover:bg-blue-900/30"
+                  )}
+                >
+                  <td className="px-3 py-1 text-center">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+                      {idx + 1}
+                    </span>
+                  </td>
                 {visibleCols.has("itemCode") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "itemCode", "Item Code", "w-24")}
                   </td>
                 )}
                 {visibleCols.has("item") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "item", "Item Name", "min-w-[140px]")}
                   </td>
                 )}
                 {visibleCols.has("salesQty") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "salesQty", "0", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("returnQty") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "returnQty", "0", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("sRate") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sRate", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("discountPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "discountPct", "0", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("discount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "discount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("taxPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "taxPct", "0", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("taxAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "taxAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("netAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "netAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("sgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("cgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("igstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "igstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("utgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "utgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("sgstAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sgstAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("cgstAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cgstAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("igstAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "igstAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("utgstAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "utgstAmount", "0.000", "w-20", true)}
                   </td>
                 )}
-                <td className="px-2 py-1.5">
-                  <button
-                    onClick={() => onRemove(row.id)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-red-50"
-                  >
-                    <Trash2 size={12} className="text-red-400 hover:text-red-600 transition-colors" />
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+                  <td className="py-1.5 px-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() => onRemove(row.id)}
+                      className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 dark:text-slate-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all mx-auto cursor-pointer"
+                      title="Remove row"
+                    >
+                      <Trash2 size={13} />
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
 
-      {/* Add Row */}
-      <div className="px-5 py-3.5 border-t flex items-center" style={{ borderColor: BRAND_MID }}>
-        <button
-          onClick={onAdd}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95"
-          style={{ background: BRAND_LIGHT, color: BRAND }}
-        >
-          <Plus size={13} strokeWidth={2.5} />
-          Add Row
-        </button>
+          {/* Add Row */}
+          <button
+            type="button"
+            onClick={onAdd}
+            className="w-full py-2.5 text-[11px] font-bold text-[#004687] dark:text-blue-400 hover:bg-[#004687]/5 dark:hover:bg-blue-900/20 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-2 transition-colors cursor-pointer group"
+          >
+            <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 dark:border-blue-400/40 group-hover:border-[#004687] dark:group-hover:border-blue-400 flex items-center justify-center transition-colors">
+              <Plus size={10} />
+            </span>
+            Add Row
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -873,13 +852,13 @@ const CreateSalesReturn: React.FC<CreateSalesReturnProps> = ({ onBack }) => {
       itemCode: item.ItemCode ?? "",
       item: item.ItemName ?? "",
       salesQty: item.Quantity != null ? String(item.Quantity) : "",
-      returnQty: "",
+      returnQty: item.Quantity != null ? String(item.Quantity) : "",
       sRate: item.SalesRate != null ? String(item.SalesRate) : "",
       discountPct: item.DiscountPercentage != null ? String(item.DiscountPercentage) : "",
       discount: item.DiscountAmount != null ? String(item.DiscountAmount) : "",
       taxPct: item.TaxPercentage != null ? String(item.TaxPercentage) : "",
       taxAmount: item.TaxAmount != null ? String(item.TaxAmount) : "",
-      netAmount: item.Amount != null ? String(item.Amount) : "",
+      netAmount: item.Amount != null ? String(item.Amount + (item.TaxAmount ?? 0)) : "",
       sgstPct: item.SGSTPer != null ? String(item.SGSTPer) : "",
       cgstPct: item.CGSTPer != null ? String(item.CGSTPer) : "",
       igstPct: item.IGSTPer != null ? String(item.IGSTPer) : "",
@@ -1049,7 +1028,7 @@ const CreateSalesReturn: React.FC<CreateSalesReturnProps> = ({ onBack }) => {
 
     const payload = {
       SalesReturnDateStr: returnDate,
-      SalesReturnDate: returnDate,
+      SalesReturnDate: new Date().toISOString(),
       ReturnNo: returnNo || "",
       DocumentID: selectedDocObj.DocumentID,
       DocumentName: selectedDocObj.DocumentName,
@@ -1151,310 +1130,226 @@ const CreateSalesReturn: React.FC<CreateSalesReturnProps> = ({ onBack }) => {
   };
 
   return (
-    <div className="min-h-screen" style={{ background: "#f0f5fb", fontFamily: "'DM Sans', sans-serif" }}>
+    <div>
+      {/* ── Page Header ── */}
+      <PageHeader
+        title="Sales Return"
+        subtitle="Create Sales Return"
+        icon={<ReceiptText size={16} className="text-white" />}
+        createButtonLabel="Sales Return List"
+        onCreateClick={() => onBack?.()}
+      />
 
-      {/* ── Sticky header bar ── */}
-      <div className="sticky top-0 z-30 shadow-sm" style={{ background: BRAND }}>
-        <div className="max-w-screen-xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {onBack && (
-              <button
-                onClick={onBack}
-                className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center hover:bg-white/25 transition-colors"
-                title="Back"
-              >
-                <ArrowLeft size={18} color="white" strokeWidth={2.2} />
-              </button>
-            )}
-            <div className="w-9 h-9 rounded-xl bg-white/15 flex items-center justify-center">
-              <ReceiptText size={18} color="white" strokeWidth={2.2} />
-            </div>
-            <div>
-              <p className="text-white/60 text-[10px] uppercase tracking-widest font-semibold leading-none">
-                Document
-              </p>
-              <h1 className="text-white text-base font-bold tracking-tight leading-tight">
-                Sales Return
-              </h1>
-            </div>
-          </div>
-          <span
-            className="text-xs font-semibold px-3 py-1.5 rounded-lg hidden sm:block"
-            style={{ background: "rgba(255,255,255,0.15)", color: "white" }}
-          >
-            {returnNo || "—"}&nbsp;·&nbsp;Sales Return Details ↗
-          </span>
-        </div>
-      </div>
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
 
-      {/* ── Page body ── */}
-      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8 space-y-4">
-
-        <Accordion
-          type="multiple"
-          defaultValue={["general"]}
-          className="space-y-4"
-        >
-
-          {/* ═══════════════ GENERAL ═══════════════ */}
-          <AccordionItem
-            value="general"
-            className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-blue-50/40 transition-colors [&>svg]:hidden">
-              <AccordionLabel icon={FileText} title="General" />
-              <ChevronDown
-                size={16}
-                className="ml-3 shrink-0 transition-transform duration-200 group-data-[state=open]:rotate-180"
-                style={{ color: BRAND }}
-              />
-            </AccordionTrigger>
-
-            <AccordionContent className="px-6 pb-6 pt-2 h-full">
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-                <div>
-                  <FieldLabel icon={FileText} label="Document" />
-                  <SearchableCombobox
-                    value={document_}
-                    onChange={handleDocumentChange}
-                    placeholder="Select Document"
-                    searchPlaceholder="Search document…"
-                    emptyText="No document found."
-                    icon={<FileText size={14} />}
-                    loading={documentMastersLoading}
-                    options={documentOptions}
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={Hash} label="Sales Return No." />
-                  <InputField
-                    icon={<Hash size={14} />}
-                    placeholder="Enter Return No."
-                    value={returnNo}
-                    onChange={setReturnNo}
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={Calendar} label="Sales Return Date" />
-                  <InputField
-                    icon={<Calendar size={14} />}
-                    placeholder="Return Date"
-                    value={returnDate}
-                    readOnly
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={Users} label="Customer" />
-                  <SearchableCombobox
-                    value={customer}
-                    onChange={handleCustomerChange}
-                    placeholder="Select Customer"
-                    searchPlaceholder="Search customer…"
-                    emptyText="No customer found."
-                    icon={<Users size={14} />}
-                    loading={customersLoading}
-                    options={customerOptions}
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mt-5">
-                <div>
-                  <FieldLabel icon={Receipt} label="Sales No." />
-                  <SearchableCombobox
-                    value={salesNo}
-                    onChange={handleSalesNoChange}
-                    placeholder="Select Sales Invoice No."
-                    searchPlaceholder="Search invoice…"
-                    emptyText="No invoice found."
-                    icon={<Receipt size={14} />}
-                    loading={salesDetailsLoading || selectedSalesForReturnLoading}
-                    options={salesNoOptions}
-                    onOpenAttempt={handleSalesNoOpenAttempt}
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={CreditCard} label="Payment Type" />
-                  <SearchableCombobox
-                    value={paymentType}
-                    onChange={setPaymentType}
-                    placeholder="Select Payment Type"
-                    searchPlaceholder="Search payment type…"
-                    emptyText="No payment type found."
-                    icon={<CreditCard size={14} />}
-                    loading={paymentTypesLoading}
-                    options={paymentTypeOptions}
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={Store} label="Store" />
-                  <SearchableCombobox
-                    value={storeId}
-                    onChange={setStoreId}
-                    placeholder="Select Store"
-                    searchPlaceholder="Search store…"
-                    emptyText="No store found."
-                    icon={<Store size={14} />}
-                    loading={defaultStoresLoading || storesStartWithLoading}
-                    options={storeOptions}
-                    onOpenAttempt={handleStoreOpenAttempt}
-                  />
-                </div>
-                <div>
-                  <FieldLabel icon={BookOpen} label="Account Head" />
-                  <SearchableCombobox
-                    value={accountHead}
-                    onChange={setAccountHead}
-                    placeholder="Select Dr. Head"
-                    searchPlaceholder="Search account…"
-                    emptyText="No account found."
-                    icon={<BookOpen size={14} />}
-                    loading={accountHeadsLoading}
-                    options={accountHeadOptions}
-                    onOpenAttempt={handleAccountHeadOpenAttempt}
-                  />
-                </div>
-              </div>
-            </AccordionContent>
-          </AccordionItem>
-
-        </Accordion>
-
-        {/* ═══════════════ RETURN ITEMS TABLE ═══════════════ */}
-        <ReturnItemsTable
-          items={lineItems}
-          onAdd={handleAddRow}
-          onRemove={handleRemoveRow}
-          onUpdate={handleUpdateRow}
-        />
-
-        {/* ═══════════════ FOOTER CARD ═══════════════ */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-            {/* Left — Remarks */}
-            <div>
-              <FieldLabel icon={StickyNote} label="Remarks" />
-              <div className="relative">
-                <textarea
-                  rows={4}
-                  placeholder="Enter Remarks, If Any"
-                  value={remarks}
-                  onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                  onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; }}
-                  onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; }}
+          {/* ── Section 1: General ── */}
+          <SectionCard title="Sales Return Information" icon={FileText}>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div>
+                <FieldLabel icon={FileText} label="Document" />
+                <SearchableCombobox
+                  value={document_}
+                  onChange={handleDocumentChange}
+                  placeholder="Select Document"
+                  searchPlaceholder="Search document…"
+                  emptyText="No document found."
+                  loading={documentMastersLoading}
+                  options={documentOptions}
                 />
-                <StickyNote size={14} className="absolute left-3 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
+              </div>
+              <div>
+                <FieldLabel icon={Hash} label="Sales Return No." />
+                <InputField
+                  placeholder="Enter Return No."
+                  value={returnNo}
+                  onChange={setReturnNo}
+                  className="font-mono font-semibold text-[#004687] dark:text-blue-400"
+                />
+              </div>
+              <div>
+                <FieldLabel icon={Calendar} label="Sales Return Date" />
+                <InputField
+                  placeholder="Return Date"
+                  value={returnDate}
+                  readOnly
+                />
+              </div>
+              <div>
+                <FieldLabel icon={Users} label="Customer" />
+                <SearchableCombobox
+                  value={customer}
+                  onChange={handleCustomerChange}
+                  placeholder="Select Customer"
+                  searchPlaceholder="Search customer…"
+                  emptyText="No customer found."
+                  loading={customersLoading}
+                  options={customerOptions}
+                />
+              </div>
+              <div>
+                <FieldLabel icon={Receipt} label="Sales No." />
+                <SearchableCombobox
+                  value={salesNo}
+                  onChange={handleSalesNoChange}
+                  placeholder="Select Sales Invoice No."
+                  searchPlaceholder="Search invoice…"
+                  emptyText="No invoice found."
+                  loading={salesDetailsLoading || selectedSalesForReturnLoading}
+                  options={salesNoOptions}
+                  onOpenAttempt={handleSalesNoOpenAttempt}
+                />
+              </div>
+              <div>
+                <FieldLabel icon={CreditCard} label="Payment Type" />
+                <SearchableCombobox
+                  value={paymentType}
+                  onChange={setPaymentType}
+                  placeholder="Select Payment Type"
+                  searchPlaceholder="Search payment type…"
+                  emptyText="No payment type found."
+                  loading={paymentTypesLoading}
+                  options={paymentTypeOptions}
+                />
+              </div>
+              <div>
+                <FieldLabel icon={Store} label="Store" />
+                <SearchableCombobox
+                  value={storeId}
+                  onChange={setStoreId}
+                  placeholder="Select Store"
+                  searchPlaceholder="Search store…"
+                  emptyText="No store found."
+                  loading={defaultStoresLoading || storesStartWithLoading}
+                  options={storeOptions}
+                  onOpenAttempt={handleStoreOpenAttempt}
+                />
+              </div>
+              <div>
+                <FieldLabel icon={BookOpen} label="Account Head" />
+                <SearchableCombobox
+                  value={accountHead}
+                  onChange={setAccountHead}
+                  placeholder="Select Dr. Head"
+                  searchPlaceholder="Search account…"
+                  emptyText="No account found."
+                  loading={accountHeadsLoading}
+                  options={accountHeadOptions}
+                  onOpenAttempt={handleAccountHeadOpenAttempt}
+                />
               </div>
             </div>
+          </SectionCard>
 
-            {/* Right — Totals */}
-            <div className="flex flex-col justify-end space-y-3">
+          {/* ── Section 2: Remarks ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={MessageSquare} title="Remarks" />
+            <div className={sectionBodyCls}>
+              <textarea
+                rows={3}
+                placeholder="Enter Remarks, If Any"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                className={textareaCls}
+              />
+            </div>
+          </div>
 
-              {/* Gross Amount */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: BRAND }}>
-                  <DollarSign size={13} style={{ color: BRAND }} />
-                  Gross Amount
-                </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-sm font-semibold text-gray-700 tabular-nums w-32 text-right">
+          {/* ── Section 3: Return Items Table ── */}
+          <ReturnItemsTable
+            items={lineItems}
+            onAdd={handleAddRow}
+            onRemove={handleRemoveRow}
+            onUpdate={handleUpdateRow}
+          />
+
+          {/* ── Section 4: Amount Summary ── */}
+          <div className="flex justify-end">
+            <div className="rounded-xl border border-[#004687]/20 dark:border-blue-800/50 bg-gradient-to-br from-[#004687]/5 to-[#6F8FAF]/5 dark:from-slate-900 dark:to-slate-900 shadow-sm px-6 py-4 min-w-[320px] space-y-2">
+
+              <div className="flex items-center justify-between gap-8">
+                <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-widest">Gross Amount</p>
+                <span className="text-slate-300 dark:text-slate-600 text-[12px]">:</span>
+                <p className="text-[14px] font-semibold text-slate-600 dark:text-slate-300 font-mono min-w-[90px] text-right">
                   {selectedSalesForReturnLoading ? (
-                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin" style={{ color: BRAND }} /></span>
+                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin text-[#004687] dark:text-blue-400" /></span>
                   ) : grossAmount}
-                </span>
+                </p>
               </div>
 
-              {/* Total Tax */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: BRAND }}>
-                  <Percent size={13} style={{ color: BRAND }} />
-                  Total Tax
-                </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-sm font-semibold text-gray-700 tabular-nums w-32 text-right">
+              <div className="flex items-center justify-between gap-8">
+                <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-widest">Total Tax</p>
+                <span className="text-slate-300 dark:text-slate-600 text-[12px]">:</span>
+                <p className="text-[14px] font-semibold text-slate-600 dark:text-slate-300 font-mono min-w-[90px] text-right">
                   {selectedSalesForReturnLoading ? (
-                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin" style={{ color: BRAND }} /></span>
+                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin text-[#004687] dark:text-blue-400" /></span>
                   ) : totalTax}
-                </span>
+                </p>
               </div>
 
-              {/* Pre Net Amount */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-semibold" style={{ color: BRAND }}>
-                  <RotateCcw size={13} style={{ color: BRAND }} />
-                  Pre Net Amount
-                </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-sm font-semibold text-gray-700 tabular-nums w-32 text-right">
+              <div className="flex items-center justify-between gap-8">
+                <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-widest">Pre Net Amount</p>
+                <span className="text-slate-300 dark:text-slate-600 text-[12px]">:</span>
+                <p className="text-[14px] font-semibold text-slate-600 dark:text-slate-300 font-mono min-w-[90px] text-right">
                   {selectedSalesForReturnLoading ? (
-                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin" style={{ color: BRAND }} /></span>
+                    <span className="flex justify-end"><Loader2 size={14} className="animate-spin text-[#004687] dark:text-blue-400" /></span>
                   ) : preNetAmount}
-                </span>
+                </p>
               </div>
 
-              <div className="border-t" style={{ borderColor: BRAND_MID }} />
-
-              {/* Net Amount */}
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-base font-bold" style={{ color: BRAND }}>
-                  <DollarSign size={15} style={{ color: BRAND }} />
-                  Net Amount
+              {/* Divider */}
+              <div className="border-t border-[#004687]/15 dark:border-blue-800/40 pt-2">
+                {/* Net Amount */}
+                <div className="flex items-center justify-between gap-8">
+                  <p className="text-[13px] font-bold text-[#004687] dark:text-blue-400 uppercase tracking-widest">Net Amount</p>
+                  <span className="text-slate-400 dark:text-slate-500 text-[13px]">:</span>
+                  <p className="text-[20px] font-bold text-[#004687] dark:text-blue-400 font-mono min-w-[90px] text-right">
+                    {selectedSalesForReturnLoading ? (
+                      <span className="flex justify-end"><Loader2 size={18} className="animate-spin text-[#004687] dark:text-blue-400" /></span>
+                    ) : netAmount}
+                  </p>
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-2xl font-bold text-gray-800 tabular-nums">
-                  {selectedSalesForReturnLoading ? (
-                    <Loader2 size={18} className="animate-spin" style={{ color: BRAND }} />
-                  ) : netAmount}
-                </span>
               </div>
-
             </div>
           </div>
         </div>
 
-        {/* ═══════════════ ACTION BUTTONS ═══════════════ */}
-        <div className="flex justify-end gap-3 pb-8">
-          <button
-            onClick={handleClear}
-            disabled={saveSalesReturnLoading}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => { if(!saveSalesReturnLoading) e.currentTarget.style.background = BRAND_LIGHT; }}
-            onMouseLeave={(e) => { if(!saveSalesReturnLoading) e.currentTarget.style.background = "white"; }}
-          >
-            <RefreshCw size={15} />
-            Clear
-          </button>
-          <button
-            onClick={handleSubmit}
-            disabled={saveSalesReturnLoading}
-            className={cn(
-              "flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90",
-              saveSalesReturnLoading && "opacity-50 cursor-not-allowed"
-            )}
-            style={{ background: BRAND }}
-          >
-            {saveSalesReturnLoading ? (
-              <>
-                <Loader2 size={15} className="animate-spin" />
-                Saving...
-              </>
-            ) : (
-              <>
-                <Save size={15} />
-                Submit
-              </>
-            )}
-          </button>
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <Info size={10} /> All required fields must be filled before submission
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={saveSalesReturnLoading}
+              className={cn("h-9 px-5 text-[13px] font-medium rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed", amberBtnCls)}
+            >
+              <RefreshCcw size={13} />
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={saveSalesReturnLoading}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {saveSalesReturnLoading ? (
+                <>
+                  <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <Save size={13} />
+                  Submit
+                </>
+              )}
+            </button>
+          </div>
         </div>
-
       </div>
 
       {/* ── Toast ── */}

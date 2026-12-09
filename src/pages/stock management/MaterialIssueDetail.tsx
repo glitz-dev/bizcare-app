@@ -1,14 +1,14 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { type Column } from "react-data-grid";
 import { ArrowLeftRight } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
 import { PageHeader } from "../../common/PageHeader";
+import { PageFilters } from "../../common/PageFilters";
 import { DataTable, FilterHeader, StatusBadge, ActionsCell } from "../../common/DataTable";
 
-// --> NEW IMPORT ADDED HERE
 // Adjust the path if your component is in a different folder
 import CreateMaterialIssueDetail from "../../components/CreateMaterialIssueDetail";
 
@@ -116,103 +116,28 @@ const MOCK_ROWS: MaterialIssueRow[] = [
   },
 ];
 
-// ─── Columns ──────────────────────────────────────────────────────────────────
-function buildColumns(
-  onView: (row: MaterialIssueRow) => void,
-  onEdit: (row: MaterialIssueRow) => void,
-  onDelete: (row: MaterialIssueRow) => void
-): Column<MaterialIssueRow>[] {
-  const fh = (name: string, key: string) => ({
-    name,
-    key,
-    renderHeaderCell: (props: any) => (
-      <FilterHeader
-        column={{ name, key }}
-        filterValue={props.filterValue ?? ""}
-        onFilterChange={props.onFilterChange ?? (() => {})}
-      />
-    ),
-  });
-
-  return [
-    { ...fh("Doc No.", "DocNo"), width: 110, frozen: true },
-    { ...fh("Doc Name", "DocName"), width: 180 },
-    { ...fh("Date", "Date"), width: 110 },
-    { ...fh("From Store", "FromStore"), width: 160 },
-    { ...fh("To Store", "ToStore"), width: 160 },
-    {
-      ...fh("Issued Qty", "IssuedQty"),
-      width: 110,
-      renderCell: ({ row }: { row: MaterialIssueRow }) => (
-        <span className="font-semibold text-slate-700 tabular-nums">
-          {row.IssuedQty.toLocaleString()}
-        </span>
-      ),
-    },
-    {
-      ...fh("Stock Status", "StockStatus"),
-      width: 130,
-      renderCell: ({ row }: { row: MaterialIssueRow }) => (
-        <StatusBadge label={row.StockStatus} />
-      ),
-    },
-    { ...fh("Created By", "CreatedBy"), width: 130 },
-    {
-      ...fh("Status", "Status"),
-      width: 110,
-      renderCell: ({ row }: { row: MaterialIssueRow }) => (
-        <StatusBadge label={row.Status} />
-      ),
-    },
-    { ...fh("Approved By", "ApprovedBy"), width: 130 },
-    { ...fh("Created Date", "CreatedDate"), width: 120 },
-    { ...fh("Approved Date", "ApprovedDate"), width: 130 },
-    {
-      key: "actions",
-      name: "Actions",
-      width: 100,
-      frozen: false,
-      resizable: false,
-      renderHeaderCell: () => (
-        <div className="flex flex-col gap-1 py-1 px-2">
-          <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
-            Actions
-          </div>
-          <div className="h-6" />
-        </div>
-      ),
-      renderCell: ({ row }: { row: MaterialIssueRow }) => (
-        <ActionsCell
-          row={row}
-          onView={onView}
-          onEdit={onEdit}
-          onDelete={onDelete}
-        />
-      ),
-    },
-  ];
-}
+// ─── Shared cell styles ───────────────────────────────────────────────────────
+const textCell = "text-[12px] text-slate-600 dark:text-slate-300";
 
 // ─── Page ─────────────────────────────────────────────────────────────────────
 export default function MaterialIssueDetail() {
   const navigate = useNavigate();
 
-  // --> NEW STATE ADDED HERE
   const [isCreating, setIsCreating] = useState(false);
 
-  // Filter state
-  const today = new Date();
-  const oneMonthAgo = new Date(today);
-  oneMonthAgo.setMonth(oneMonthAgo.getMonth() - 1);
+  // ── Filter state
+  const [fromDate, setFromDate] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
+  const [toDate, setToDate] = useState(
+    () => new Date().toISOString().split("T")[0]
+  );
+  const [selectedItem, setSelectedItem] = useState("");
 
-  const fmt = (d: Date) => d.toISOString().split("T")[0];
-
-  const [fromDate, setFromDate] = useState(fmt(oneMonthAgo));
-  const [toDate, setToDate] = useState(fmt(today));
   const [loading, setLoading] = useState(false);
   const [rows, setRows] = useState<MaterialIssueRow[]>(MOCK_ROWS);
 
-  // Handlers
+  // ── Handlers
   const handleSearch = useCallback(() => {
     setLoading(true);
     // Replace with real dispatch / API call
@@ -226,106 +151,200 @@ export default function MaterialIssueDetail() {
     console.log("View", row);
   }, []);
 
-  const handleEdit = useCallback((row: MaterialIssueRow) => {
-    navigate(`/material-issue/edit/${row.DocNo}`);
-  }, [navigate]);
+  const handleEdit = useCallback(
+    (row: MaterialIssueRow) => {
+      navigate(`/material-issue/edit/${row.DocNo}`);
+    },
+    [navigate]
+  );
 
   const handleDelete = useCallback((row: MaterialIssueRow) => {
     console.log("Delete", row);
   }, []);
 
-  const columns = buildColumns(handleView, handleEdit, handleDelete);
-
-  // --> NEW CONDITIONAL RENDERING ADDED HERE
-  // If the user clicks "Create", we show the creation component instead of the list
-  if (isCreating) {
-    return (
-      <CreateMaterialIssueDetail 
-        onBack={() => setIsCreating(false)} 
+  // ── Columns
+  const columns: Column<MaterialIssueRow>[] = useMemo(() => {
+    const filterHeader = (props: any) => (
+      <FilterHeader
+        column={props.column}
+        filterValue={props.filterValue ?? ""}
+        onFilterChange={props.onFilterChange ?? (() => {})}
       />
     );
+
+    return [
+      {
+        key: "DocNo",
+        name: "Doc No.",
+        width: 130,
+        frozen: true,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => (
+          <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-sky-400">
+            {row.DocNo}
+          </span>
+        ),
+      },
+      {
+        key: "DocName",
+        name: "Doc Name",
+        width: 180,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.DocName}</span>,
+      },
+      {
+        key: "Date",
+        name: "Date",
+        width: 120,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.Date}</span>,
+      },
+      {
+        key: "FromStore",
+        name: "From Store",
+        width: 160,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.FromStore}</span>,
+      },
+      {
+        key: "ToStore",
+        name: "To Store",
+        width: 160,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.ToStore}</span>,
+      },
+      {
+        key: "IssuedQty",
+        name: "Issued Qty",
+        width: 120,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => (
+          <span className="text-[12px] font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+            {row.IssuedQty.toLocaleString()}
+          </span>
+        ),
+      },
+      {
+        key: "StockStatus",
+        name: "Stock Status",
+        width: 140,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <StatusBadge label={row.StockStatus} />,
+      },
+      {
+        key: "CreatedBy",
+        name: "Created By",
+        width: 140,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.CreatedBy}</span>,
+      },
+      {
+        key: "Status",
+        name: "Status",
+        width: 130,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <StatusBadge label={row.Status} />,
+      },
+      {
+        key: "ApprovedBy",
+        name: "Approved By",
+        width: 140,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.ApprovedBy}</span>,
+      },
+      {
+        key: "CreatedDate",
+        name: "Created Date",
+        width: 130,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.CreatedDate}</span>,
+      },
+      {
+        key: "ApprovedDate",
+        name: "Approved Date",
+        width: 140,
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.ApprovedDate}</span>,
+      },
+      {
+        key: "actions",
+        name: "Actions",
+        width: 122,
+        resizable: false,
+        renderHeaderCell: () => (
+          <div className="flex items-center h-full px-2">
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
+              Actions
+            </span>
+          </div>
+        ),
+        renderCell: ({ row }) => (
+          <ActionsCell
+            row={row}
+            onView={handleView}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+          />
+        ),
+      },
+    ];
+  }, [handleView, handleEdit, handleDelete]);
+
+  // If the user clicks "Create", show the creation component instead of the list
+  if (isCreating) {
+    return <CreateMaterialIssueDetail onBack={() => setIsCreating(false)} />;
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      {/* ── Header ── */}
+    <>
+      {/* ── Page Header ──────────────────────────────────────────────────── */}
       <PageHeader
-        title="Material Issue Detail"
-        subtitle="Inventory · Stock Transfer"
+        title="MATERIAL ISSUE"
+        subtitle="Inventory — Stock Transfer"
         icon={<ArrowLeftRight size={16} className="text-white" />}
-        createButtonLabel="Create Material Issue"
+        createButtonLabel="NEW MATERIAL ISSUE"
         showCreateButton
-        onCreateClick={() => setIsCreating(true)} // --> UPDATED HERE
+        onCreateClick={() => setIsCreating(true)}
       />
 
-      {/* ── Body ── */}
-      <div className="p-4 flex flex-col gap-3">
-
-        {/* ── Filters (inline — no item dropdown needed for this page) ── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3">
-          <div className="flex flex-wrap items-end gap-3">
-            {/* From Date */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                From Date
-              </label>
-              <input
-                type="date"
-                value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
-                className="h-8 text-sm border border-slate-200 rounded-lg px-2.5 focus:outline-none focus:ring-1 focus:ring-[#004687]/30 bg-white"
-              />
-            </div>
-
-            {/* To Date */}
-            <div className="flex flex-col gap-1">
-              <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
-                To Date
-              </label>
-              <input
-                type="date"
-                value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
-                className="h-8 text-sm border border-slate-200 rounded-lg px-2.5 focus:outline-none focus:ring-1 focus:ring-[#004687]/30 bg-white"
-              />
-            </div>
-
-            {/* Search */}
-            <button
-              onClick={handleSearch}
-              disabled={loading}
-              className="h-8 px-5 bg-[#004687] hover:bg-[#003a70] disabled:opacity-60 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-            >
-              {loading ? (
-                <>
-                  <svg className="animate-spin h-3 w-3" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
-                  </svg>
-                  Searching…
-                </>
-              ) : (
-                <>
-                  <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <circle cx="11" cy="11" r="8" />
-                    <path d="m21 21-4.35-4.35" />
-                  </svg>
-                  Search
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* ── Table ── */}
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="DocNo"
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
+        {/* ── Filters ──────────────────────────────────────────────────── */}
+        <PageFilters
+          fromDate={fromDate}
+          setFromDate={setFromDate}
+          toDate={toDate}
+          setToDate={setToDate}
+          selectedItem={selectedItem}
+          setSelectedItem={setSelectedItem}
+          items={[]}
+          itemsLoading={false}
           loading={loading}
-          loadingLabel="Fetching material issues…"
+          onSearch={handleSearch}
         />
+
+        <div className="space-y-3">
+          {/* ── Results summary ──────────────────────────────────────── */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Material Issues
+            </p>
+            <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+              {rows.length} {rows.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+
+          {/* ── Data Table ───────────────────────────────────────────── */}
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="DocNo"
+            loading={loading}
+            loadingLabel="Fetching material issues…"
+            rowHeight={40}
+            headerRowHeight={60}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

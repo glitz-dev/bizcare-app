@@ -45,6 +45,44 @@ import countryReducer from './features/settings/systemsetup/countrySlice';
 import machineRegistrationReducer from './features/settings/systemsetup/machineregistrationSlice';
 import accountGroupReducer from './features/settings/financialsetup/accountgroupSlice';
 import accountHeadReducer from './features/settings/financialsetup/accountheadSlice';
+import itemReducer from './features/settings/inventorysetup/itemSlice';
+import itemTypeReducer from './features/settings/inventorysetup/itemtypeSlice';
+import brandCompanyReducer from './features/settings/inventorysetup/brandcompanySlice';
+import itemBrandReducer from './features/settings/inventorysetup/itembrandSlice';
+import itemUnitReducer from './features/settings/inventorysetup/itemunitSlice';
+import unitConverterReducer from './features/settings/inventorysetup/unitconverterSlice';
+import stockTypeReducer from './features/settings/inventorysetup/stocktypeSlice';
+import itemLocationReducer from './features/settings/inventorysetup/itemlocationSlice';
+import storeReducer from './features/settings/inventorysetup/storeSlice';
+import departmentReducer from './features/settings/inventorysetup/departmentSlice';
+import itemCategoryReducer from './features/settings/inventorysetup/itemcategorySlice';
+import itemSubCategoryReducer from './features/settings/inventorysetup/itemsubcategorySlice';
+import itemGroupReducer from './features/settings/inventorysetup/itemgroupSlice';
+import itemSpecificationReducer from './features/settings/inventorysetup/itemspecificationSlice';
+import priceEditorReducer from './features/settings/inventorysetup/priceeditorSlice';
+import userReducer from './features/user-details/userSlice';
+import userRoleReducer from './features/user-details/userroleSlice';
+import userDocumentReducer from './features/user-details/userdocumentSlice';
+import userStoreReducer from './features/user-details/userstoreSlice';
+import userPartyCategoryReducer from './features/user-details/userpartycategorySlice';
+import generalReportReducer from './features/user-details/generalreportSlice';
+import LocalpurchaseReducer from './features/inventory/procurement/localpurchaseSlice';
+import barcodePrintReducer from './features/inventory/stockManagement/barcodeprintSlice';
+import gstr2PurchaseReducer from './features/Accounts/gstr2/gstr2purchaseSlice';
+import procurementReportReducer from './features/inventory/reports/procurementreportSlice';
+import salesReportReducer from './features/inventory/reports/salesreportSlice';
+import inventoryReportReducer from './features/inventory/reports/inventoryreportSlice';
+import openingStockReducer from './features/inventory/stockManagement/openingstockSlice'; 
+import ServiceBillReturnReducer from './features/inventory/procurement/servicebillreturnSlice';
+import accountLedgerReducer from './features/Accounts/reports/accountledgerSlice';
+import voucherViewReducer from './features/Accounts/reports/voucherviewSlice';
+import daybookReducer from './features/Accounts/reports/daybookSlice';
+import accountGroupLedgerReducer from './features/Accounts/reports/accountgroupledgerSlice';
+import cashDayBankBooksReducer from './features/Accounts/reports/cashdaybankbookSlice';
+import accountGroupSummaryReducer from './features/Accounts/reports/accountgroupsummarySlice';
+import profitabilityReportReducer from './features/Accounts/reports/profitabilityreportSlice';
+import monthlyProfitAndLossReducer from './features/Accounts/reports/monthlyp&lSlice';
+import counterCashReducer from './features/settings/countercashSlice';
 
 export const store = configureStore({
   reducer: {
@@ -93,6 +131,44 @@ export const store = configureStore({
     machineRegistration: machineRegistrationReducer as Reducer<any>, 
     accountGroup: accountGroupReducer as Reducer<any>,
     accountHead: accountHeadReducer as Reducer<any>,
+    item: itemReducer as Reducer<any>,
+    itemType: itemTypeReducer as Reducer<any>,
+    brandCompany: brandCompanyReducer as Reducer<any>,
+    itemBrand: itemBrandReducer as Reducer<any>,
+    itemUnit: itemUnitReducer as Reducer<any>,
+    unitConverter: unitConverterReducer as Reducer<any>,
+    stockType: stockTypeReducer as Reducer<any>,
+    itemLocation: itemLocationReducer as Reducer<any>,
+    store: storeReducer as Reducer<any>,
+    department: departmentReducer as Reducer<any>,
+    itemCategory: itemCategoryReducer as Reducer<any>,
+    itemSubCategory: itemSubCategoryReducer as Reducer<any>,
+    itemGroup: itemGroupReducer as Reducer<any>,
+    itemSpecification: itemSpecificationReducer as Reducer<any>, 
+    priceEditor: priceEditorReducer as Reducer<any>,
+    user: userReducer as Reducer<any>,
+    userRole: userRoleReducer as Reducer<any>,
+    userDocument: userDocumentReducer as Reducer<any>,
+    userStore: userStoreReducer as Reducer<any>,
+    userPartyCategory: userPartyCategoryReducer as Reducer<any>,
+    generalReport: generalReportReducer as Reducer<any>,
+    localPurchase: LocalpurchaseReducer as Reducer<any>,
+    barcodePrint: barcodePrintReducer as Reducer<any>,
+    gstr2Purchase: gstr2PurchaseReducer as Reducer<any>,
+    procurementReport: procurementReportReducer as Reducer<any>,
+    salesReport: salesReportReducer as Reducer<any>,
+    inventoryReport: inventoryReportReducer as Reducer<any>,
+    openingStock: openingStockReducer as Reducer<any>,
+    serviceBillReturn: ServiceBillReturnReducer as Reducer<any>,
+    accountLedger: accountLedgerReducer as Reducer<any>,
+    voucherView: voucherViewReducer as Reducer<any>,
+    daybook: daybookReducer as Reducer<any>,
+    accountGroupLedger: accountGroupLedgerReducer as Reducer<any>,
+    cashDayBankBooks: cashDayBankBooksReducer as Reducer<any>,
+    accountGroupSummary: accountGroupSummaryReducer as Reducer<any>,
+    profitabilityReport: profitabilityReportReducer as Reducer<any>,
+    monthlyProfitAndLoss: monthlyProfitAndLossReducer as Reducer<any>,
+    counterCash: counterCashReducer as Reducer<any>,
   },
 }); 
 

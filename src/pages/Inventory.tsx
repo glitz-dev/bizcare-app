@@ -14,7 +14,7 @@ import { cn } from "@/lib/utils";
 
 // ─── Data & Types ─────────────────────────────────────────────────────────────
 interface MenuItem { label: string; icon: React.ReactNode; active?: boolean; badge?: string; href?: string; }
-interface SubSection { label: string; items: MenuItem[]; }
+interface SubSection { label: string; items: MenuItem[]; accent?: boolean; }
 interface Section {
   id: string; title: string; description: string;
   openBg: string; activeTile: string; hoverTile: string;
@@ -42,10 +42,10 @@ const sections: Section[] = [
       { label: "Process Order",         icon: <ShoppingBag size={20} />,   href: "/Inventory/process-order" },
       { label: "Goods Receipt",         icon: <ClipboardList size={20} />, href: "/Inventory/goods-receipt" },
       { label: "Purchase",              icon: <ShoppingCart size={20} />,  href: "/Inventory/purchase" },
-      { label: "Local Purchase",        icon: <ShoppingCart size={20} /> },
+      { label: "Local Purchase",        icon: <ShoppingCart size={20} />,  href: "/Inventory/local-purchase" },
       { label: "Purchase Return",       icon: <RefreshCw size={20} />,     href: "/Inventory/purchase-return" },
       { label: "Service Bill",          icon: <ShoppingCart size={20} />, href: "/Inventory/service-bill" },
-      { label: "Service-Bill Return",   icon: <RefreshCw size={20} /> },
+      { label: "Service-Bill Return",   icon: <RefreshCw size={20} />,     href: "/Inventory/service-bill-return" },
     ],
   },
   {
@@ -109,16 +109,52 @@ const sections: Section[] = [
       {
         label: "General",
         items: [
-          { label: "Process Order",    icon: <ClipboardList size={20} /> },
-          { label: "Production Order", icon: <Factory size={20} /> },
-          { label: "Work Order",       icon: <LayoutGrid size={20} /> },
-          { label: "BOM",              icon: <ClipboardList size={20} /> },
+          { label: "Process Order",    icon: <ClipboardList size={20} />, href: "/inventory/production/process-order" },
+          { label: "Production Order", icon: <Factory size={20} />, href: "/inventory/production/production-order" },
+          { label: "Work Order",       icon: <LayoutGrid size={20} />, href: "/inventory/production/work-order" },
+          { label: "BOM",              icon: <ClipboardList size={20} />, href: "/inventory/production/bom" },
         ],
       },
       {
         label: "Outpass Entries",
         items: [
-          { label: "Outpass", icon: <ArrowRightLeft size={20} /> },
+          { label: "Outpass", icon: <ArrowRightLeft size={20} />, href: "/inventory/production/outpass" },
+        ],
+      },
+    ],
+  },
+  {
+    id: "reports",
+    title: "Reports",
+    description: "Procurement, sales & inventory reports",
+    openBg: "bg-rose-50/50 border-rose-100 dark:bg-rose-950/30 dark:border-rose-900/50",
+    activeTile: "bg-gradient-to-br from-rose-600 to-rose-700 text-white border-transparent shadow-md shadow-rose-200 dark:shadow-rose-900/50",
+    hoverTile: "hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200 hover:shadow-sm dark:hover:bg-rose-950/50 dark:hover:text-rose-300 dark:hover:border-rose-800",
+    borderColor: "border-rose-200 dark:border-rose-800",
+    dotColor: "bg-rose-500",
+    dotDark: "dark:bg-rose-400",
+    subSectionLabelColor: "text-rose-700 dark:text-rose-400",
+    subSectionDivider: "border-rose-100 dark:border-rose-900",
+    subSections: [
+      {
+        label: "Procurement Reports",
+        accent: true,
+        items: [
+          { label: "General Report", icon: <FileText size={20} />, href: "/inventory/reports/procurement/general-report"  },
+        ],
+      },
+      {
+        label: "Sales Reports",
+        accent: true,
+        items: [
+          { label: "General Report", icon: <FileText size={20} />, href: "/inventory/reports/sales/general-report" },
+        ],
+      },
+      {
+        label: "Inventory Reports",
+        accent: true,
+        items: [
+          { label: "General Report", icon: <ShoppingCart size={20} />, href: "/inventory/reports/inventory/general-report" },
         ],
       },
     ],
@@ -243,7 +279,7 @@ function SectionAccordion({ section }: { section: Section }) {
                     <p
                       className={cn(
                         "text-[10px] font-bold uppercase tracking-[0.2em] whitespace-nowrap",
-                        sub.label === "General"
+                        sub.accent || sub.label === "General"
                           ? section.subSectionLabelColor
                           : "text-slate-400 dark:text-slate-500"
                       )}

@@ -13,7 +13,7 @@ import {
   type ItemDetail,
 } from "@/store/features/inventory/procurement/procurementSlice";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { X, RefreshCcw, Package } from "lucide-react";
+import { X, RefreshCcw, Package, ChevronLeft, ChevronRight } from "lucide-react";
 import type { Column } from "react-data-grid";
 
 import { PageHeader } from "@/common/PageHeader";
@@ -25,6 +25,8 @@ import {
   StatusBadge,
 } from "@/common/DataTable";
 import { CreateIndentForm } from "@/components/CreateIndentform";
+
+const PAGE_SIZE = 15;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function getOneMonthAgo(): string {
@@ -57,7 +59,7 @@ function ItemDetailsModal({ open, onClose, indentNo, items, loading, error }: It
       onClick={onClose}
     >
       <div
-        className="bg-white rounded-lg shadow-2xl overflow-hidden"
+        className="bg-white dark:bg-[#161b22] rounded-lg shadow-2xl overflow-hidden"
         style={{ minWidth: 560, maxWidth: 720, width: "90%" }}
         onClick={(e) => e.stopPropagation()}
       >
@@ -81,13 +83,13 @@ function ItemDetailsModal({ open, onClose, indentNo, items, loading, error }: It
         <div className="overflow-x-auto">
           {loading ? (
             <div className="flex flex-col items-center justify-center py-12 gap-2">
-              <RefreshCcw size={22} className="text-slate-300 animate-spin" />
+              <RefreshCcw size={22} className="text-slate-300 dark:text-slate-600 animate-spin" />
               <p className="text-sm text-slate-400 font-medium">Loading item details…</p>
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center py-12 gap-1">
               <p className="text-sm font-semibold text-red-500">Error: {error}</p>
-              <p className="text-xs text-slate-300">Please try again</p>
+              <p className="text-xs text-slate-300 dark:text-slate-600">Please try again</p>
             </div>
           ) : (
             <table className="w-full border-collapse text-xs">
@@ -115,16 +117,15 @@ function ItemDetailsModal({ open, onClose, indentNo, items, loading, error }: It
                   items.map((row, idx) => (
                     <tr
                       key={idx}
-                      style={{
-                        background: idx % 2 === 0 ? "#fff" : "#f8fafc",
-                        borderBottom: "1px solid #e2e8f0",
-                      }}
+                      className={`border-b border-slate-200 dark:border-[#30363d] ${
+                        idx % 2 === 0 ? "bg-white dark:bg-[#161b22]" : "bg-slate-50 dark:bg-[#1c2432]"
+                      }`}
                     >
-                      <td className="px-4 py-2.5 text-slate-500 font-medium">{idx + 1}</td>
-                      <td className="px-4 py-2.5 text-slate-700 font-medium">{row.ItemName}</td>
-                      <td className="px-4 py-2.5 text-slate-600">{row.Quantity}</td>
-                      <td className="px-4 py-2.5 text-slate-600">{row.PurchaseOrdQty}</td>
-                      <td className="px-4 py-2.5 text-slate-600">{row.InpassQty}</td>
+                      <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 font-medium">{idx + 1}</td>
+                      <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200 font-medium">{row.ItemName}</td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{row.Quantity}</td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{row.PurchaseOrdQty}</td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">{row.InpassQty}</td>
                     </tr>
                   ))
                 )}
@@ -132,6 +133,81 @@ function ItemDetailsModal({ open, onClose, indentNo, items, loading, error }: It
             </table>
           )}
         </div>
+      </div>
+    </div>
+  );
+}
+
+// ─── Pagination ───────────────────────────────────────────────────────────────
+interface PaginationProps {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
+}
+
+function getPageNumbers(page: number, totalPages: number): (number | "...")[] {
+  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1);
+  const pages: (number | "...")[] = [1];
+  const start = Math.max(2, page - 1);
+  const end = Math.min(totalPages - 1, page + 1);
+  if (start > 2) pages.push("...");
+  for (let i = start; i <= end; i++) pages.push(i);
+  if (end < totalPages - 1) pages.push("...");
+  pages.push(totalPages);
+  return pages;
+}
+
+function Pagination({ page, pageSize, totalItems, onPageChange }: PaginationProps) {
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  if (totalItems === 0) return null;
+
+  const from = (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, totalItems);
+
+  const btn =
+    "min-w-[28px] h-7 px-2 rounded text-xs font-medium border transition-colors disabled:opacity-40 disabled:cursor-not-allowed";
+
+  return (
+    <div className="flex items-center justify-between flex-wrap gap-2 bg-white dark:bg-[#161b22] border border-slate-200 dark:border-[#30363d] rounded-md px-3 py-2">
+      <span className="text-xs text-slate-500 dark:text-slate-400">
+        Showing <b>{from}</b>–<b>{to}</b> of <b>{totalItems}</b>
+      </span>
+
+      <div className="flex items-center gap-1">
+        <button
+          className={`${btn} border-slate-200 dark:border-[#30363d] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1c2432]`}
+          disabled={page === 1}
+          onClick={() => onPageChange(page - 1)}
+        >
+          <ChevronLeft size={14} />
+        </button>
+
+        {getPageNumbers(page, totalPages).map((p, i) =>
+          p === "..." ? (
+            <span key={`dots-${i}`} className="px-1 text-xs text-slate-400">…</span>
+          ) : (
+            <button
+              key={p}
+              onClick={() => onPageChange(p)}
+              className={`${btn} ${
+                p === page
+                  ? "bg-[#004687] dark:bg-[#58a6ff] border-[#004687] dark:border-[#58a6ff] text-white dark:text-[#0d1117]"
+                  : "border-slate-200 dark:border-[#30363d] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1c2432]"
+              }`}
+            >
+              {p}
+            </button>
+          )
+        )}
+
+        <button
+          className={`${btn} border-slate-200 dark:border-[#30363d] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#1c2432]`}
+          disabled={page === totalPages}
+          onClick={() => onPageChange(page + 1)}
+        >
+          <ChevronRight size={14} />
+        </button>
       </div>
     </div>
   );
@@ -161,6 +237,25 @@ export default function PurchaseIndent() {
   // Item Details Modal
   const [itemModalOpen, setItemModalOpen] = useState(false);
   const [itemModalIndentNo, setItemModalIndentNo] = useState("");
+
+  // Pagination
+  const [currentPage, setCurrentPage] = useState(1);
+  const totalPages = Math.max(1, Math.ceil(indentOrders.length / PAGE_SIZE));
+
+  const paginatedOrders = useMemo(
+    () => indentOrders.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE),
+    [indentOrders, currentPage]
+  );
+
+  // Go back to page 1 whenever a new result set loads (search / refresh)
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [indentOrders]);
+
+  // Safety: if the list shrinks, don't stay on a page that no longer exists
+  useEffect(() => {
+    if (currentPage > totalPages) setCurrentPage(totalPages);
+  }, [currentPage, totalPages]);
 
   const handleViewItems = useCallback((indentID: number, indentNo: string) => {
     setItemModalIndentNo(indentNo);
@@ -253,7 +348,7 @@ export default function PurchaseIndent() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[#004687] font-semibold text-xs">{row.IndentNo}</span>
+          <span className="text-[#004687] dark:text-[#58a6ff] font-semibold text-xs">{row.IndentNo}</span>
         ),
       },
       {
@@ -428,9 +523,15 @@ export default function PurchaseIndent() {
     []
   );
 
+  const closeCreateForm = () => {
+    setShowCreateForm(false);
+    setIsEditMode(false);
+    dispatch(clearSelectedIndent());
+  };
+
   return (
     <TooltipProvider>
-      <div className="bg-slate-50 font-sans">
+      <div className="bg-slate-50 dark:bg-[#0d1117] font-sans">
         <ItemDetailsModal
           open={itemModalOpen}
           onClose={handleCloseModal}
@@ -444,9 +545,13 @@ export default function PurchaseIndent() {
           title="Purchase Indent"
           subtitle="Bizcare ERP · Procurement"
           icon={<Package size={16} className="text-white" />}
-          createButtonLabel="Create New Purchase Indent"
-          showCreateButton={!showCreateForm}
+          createButtonLabel={showCreateForm ? "Purchase Indent Details" : "Create New Purchase Indent"}
+          showCreateButton
           onCreateClick={() => {
+            if (showCreateForm) {
+              closeCreateForm();
+              return;
+            }
             setIsEditMode(false);
             setShowCreateForm(true);
           }}
@@ -454,11 +559,7 @@ export default function PurchaseIndent() {
 
        {showCreateForm ? (
           <CreateIndentForm
-            onClose={() => {
-              setShowCreateForm(false);
-              setIsEditMode(false);
-              dispatch(clearSelectedIndent());
-            }}
+            onClose={closeCreateForm}
             onSuccess={refreshIndentList}
             isEditMode={isEditMode}
             editData={selectedIndent}
@@ -480,11 +581,18 @@ export default function PurchaseIndent() {
 
             <DataTable
               columns={indentColumns}
-              rows={indentOrders}
+              rows={paginatedOrders}
               rowKey="IndentID"
               loading={loading}
               error={error}
               loadingLabel="Loading indent orders…"
+            />
+
+            <Pagination
+              page={currentPage}
+              pageSize={PAGE_SIZE}
+              totalItems={indentOrders.length}
+              onPageChange={setCurrentPage}
             />
           </div>
         )}

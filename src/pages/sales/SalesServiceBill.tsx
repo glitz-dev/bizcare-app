@@ -9,34 +9,16 @@ import {
 } from "../../store/features/inventory/sales/salesServiceBillSlice";
 import { type Column } from "react-data-grid";
 import { DataTable, ActionsCell, FilterHeader, StatusBadge } from "../../common/DataTable";
+import { PageFilters } from "../../common/PageFilters";
 import { PageHeader } from "../../common/PageHeader";
 import {
     FileText,
     User,
     FileDown,
-    Search,
-    ChevronsUpDown,
-    Check,
     CreditCard,
 } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-} from "@/components/ui/command";
-import { cn } from "@/lib/utils";
 import { Toaster } from "sonner";
 import CreateSalesServiceBill from "../../components/CreateSalesServiceBill";
 
@@ -56,116 +38,6 @@ type ServiceBillRow = {
     createdBy: string;
     approvedDate: string;
 };
-
-// ─── Customer Combobox ────────────────────────────────────────────────────────
-
-function CustomerCombobox({
-    selectedId,
-    onSelect,
-    customers,
-}: {
-    selectedId: number | null;
-    onSelect: (id: number | null) => void;
-    customers: { label: string; value: number }[];
-}) {
-    const [open, setOpen] = useState(false);
-    const selectedLabel = customers.find((c) => c.value === selectedId)?.label ?? null;
-
-    return (
-        <div className="flex flex-col gap-1.5">
-            <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">
-                Customer
-            </Label>
-            <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger asChild>
-                    <Button
-                        variant="outline"
-                        role="combobox"
-                        aria-expanded={open}
-                        className="w-56 justify-between h-9 text-[12px] font-normal border-slate-200 bg-white text-slate-700 hover:bg-slate-50 hover:border-slate-300"
-                    >
-                        <span className="truncate">
-                            {selectedLabel ?? <span className="text-slate-400">All customers</span>}
-                        </span>
-                        <ChevronsUpDown size={13} className="ml-2 shrink-0 text-slate-400" />
-                    </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-64 p-0" align="start">
-                    <Command>
-                        <CommandInput placeholder="Search customer..." className="text-[12px] h-9" />
-                        <CommandList>
-                            <CommandEmpty className="py-6 text-center text-[12px] text-slate-400">
-                                No customer found.
-                            </CommandEmpty>
-                            <CommandGroup>
-                                <CommandItem
-                                    value="__all__"
-                                    onSelect={() => { onSelect(null); setOpen(false); }}
-                                    className="text-[12px]"
-                                >
-                                    <Check size={13} className={cn("mr-2", selectedId === null ? "opacity-100" : "opacity-0")} />
-                                    All customers
-                                </CommandItem>
-                                {customers.map((c) => (
-                                    <CommandItem
-                                        key={c.value}
-                                        value={c.label}
-                                        onSelect={() => { onSelect(c.value === selectedId ? null : c.value); setOpen(false); }}
-                                        className="text-[12px]"
-                                    >
-                                        <Check size={13} className={cn("mr-2 shrink-0", selectedId === c.value ? "opacity-100" : "opacity-0")} />
-                                        {c.label}
-                                    </CommandItem>
-                                ))}
-                            </CommandGroup>
-                        </CommandList>
-                    </Command>
-                </PopoverContent>
-            </Popover>
-        </div>
-    );
-}
-
-// ─── Filters Bar ──────────────────────────────────────────────────────────────
-function FiltersBar({
-    fromDate, setFromDate,
-    toDate, setToDate,
-    selectedCustomerId, setSelectedCustomerId,
-    customers,
-}: {
-    fromDate: string; setFromDate: (v: string) => void;
-    toDate: string;   setToDate: (v: string) => void;
-    selectedCustomerId: number | null;
-    setSelectedCustomerId: (id: number | null) => void;
-    customers: { label: string; value: number }[];
-}) {
-    return (
-        <div className="flex flex-wrap items-end gap-4 bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm">
-            <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">From</Label>
-                <Input
-                    type="date"
-                    value={fromDate}
-                    onChange={(e) => setFromDate(e.target.value)}
-                    className="h-9 w-40 text-[12px] border-slate-200"
-                />
-            </div>
-            <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-semibold text-slate-500 uppercase tracking-wide">To</Label>
-                <Input
-                    type="date"
-                    value={toDate}
-                    onChange={(e) => setToDate(e.target.value)}
-                    className="h-9 w-40 text-[12px] border-slate-200"
-                />
-            </div>
-            <CustomerCombobox selectedId={selectedCustomerId} onSelect={setSelectedCustomerId} customers={customers} />
-            <Button className="h-9 px-4 bg-[#004687] hover:bg-[#003a73] text-white text-[12px] font-semibold gap-2 cursor-pointer">
-                <Search size={13} /> Search
-            </Button>
-        </div>
-    );
-}
 
 // ─── PDF Action Button ────────────────────────────────────────────────────────
 function PdfCell({ row }: { row: any }) {
@@ -193,6 +65,8 @@ const SalesServiceBill = () => {
     const oneMonthAgo = (() => { const d = new Date(); d.setMonth(d.getMonth() - 1); return d.toISOString().split("T")[0]; })();
 
     const [showCreate, setShowCreate] = useState(false);
+    // null → create mode, number → edit the service bill with that ID
+    const [editingBillId, setEditingBillId] = useState<number | null>(null);
     const [fromDate, setFromDate] = useState(oneMonthAgo);
     const [toDate, setToDate] = useState(today);
     const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
@@ -260,7 +134,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="font-mono text-[12px] font-bold text-[#004687]">{row.docNo}</span>
+                <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-white">{row.docNo}</span>
             ),
         },
         {
@@ -271,7 +145,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] text-slate-500">{row.docDate}</span>
+                <span className="text-[12px] text-slate-500 dark:text-white">{row.docDate}</span>
             ),
         },
         {
@@ -284,9 +158,9 @@ const SalesServiceBill = () => {
             renderCell: ({ row }) => (
                 <div className="flex items-center gap-2">
                     <div className="w-6 h-6 rounded-full bg-[#004687]/10 flex items-center justify-center shrink-0">
-                        <User size={11} className="text-[#004687]" />
+                        <User size={11} className="text-[#004687] dark:text-white" />
                     </div>
-                    <span className="text-[12px] font-medium text-slate-700 truncate">{row.customer}</span>
+                    <span className="text-[12px] font-medium text-slate-700 dark:text-white truncate">{row.customer}</span>
                 </div>
             ),
         },
@@ -298,7 +172,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] text-slate-500">
+                <span className="text-[12px] text-slate-500 dark:text-white">
                     {row.custRefDate || <span className="text-slate-300">—</span>}
                 </span>
             ),
@@ -311,7 +185,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] font-mono text-slate-600">
+                <span className="text-[12px] font-mono text-slate-600 dark:text-white">
                     {row.custRefNo || <span className="text-slate-300">—</span>}
                 </span>
             ),
@@ -325,8 +199,8 @@ const SalesServiceBill = () => {
             ),
             renderCell: ({ row }) => (
                 <div className="flex items-center gap-1.5">
-                    <CreditCard size={11} className="text-slate-400 shrink-0" />
-                    <span className="text-[12px] text-slate-600">{row.paymentType}</span>
+                    <CreditCard size={11} className="text-slate-400 dark:text-slate-300 shrink-0" />
+                    <span className="text-[12px] text-slate-600 dark:text-white">{row.paymentType}</span>
                 </div>
             ),
         },
@@ -338,7 +212,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] font-semibold text-slate-800 tabular-nums">
+                <span className="text-[12px] font-semibold text-slate-800 dark:text-white tabular-nums">
                     ₹{row.amount.toLocaleString("en-IN", { minimumFractionDigits: 4 })}
                 </span>
             ),
@@ -360,7 +234,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] font-medium text-slate-700">
+                <span className="text-[12px] font-medium text-slate-700 dark:text-white">
                     {row.approvedBy || <span className="text-slate-300">—</span>}
                 </span>
             ),
@@ -373,7 +247,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] text-slate-500">{row.createdDate}</span>
+                <span className="text-[12px] text-slate-500 dark:text-white">{row.createdDate}</span>
             ),
         },
         {
@@ -384,7 +258,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] text-slate-600 font-medium">{row.createdBy}</span>
+                <span className="text-[12px] text-slate-600 dark:text-white font-medium">{row.createdBy}</span>
             ),
         },
         {
@@ -395,7 +269,7 @@ const SalesServiceBill = () => {
                 <FilterHeader column={props.column} filterValue={props.filterValue ?? ""} onFilterChange={props.onFilterChange} />
             ),
             renderCell: ({ row }) => (
-                <span className="text-[12px] text-slate-500">
+                <span className="text-[12px] text-slate-500 dark:text-white">
                     {row.approvedDate || <span className="text-slate-300">—</span>}
                 </span>
             ),
@@ -406,7 +280,12 @@ const SalesServiceBill = () => {
             width: 130,
             renderCell: ({ row }) => (
                 <div className="flex items-center">
-                    <ActionsCell row={row} onView={() => {}} onEdit={() => {}} onDelete={() => {}} />
+                    <ActionsCell
+                        row={row}
+                        onView={() => {}}
+                        onEdit={() => { setEditingBillId(row.id); setShowCreate(true); }}
+                        onDelete={() => {}}
+                    />
                     <PdfCell row={row} />
                 </div>
             ),
@@ -414,17 +293,29 @@ const SalesServiceBill = () => {
     ], []);
 
     if (showCreate) {
+        const isEditing = editingBillId !== null;
         return <CreateSalesServiceBill
-            onBack={() => setShowCreate(false)}
+            // key forces a clean remount when switching between create / different bills
+            key={isEditing ? `edit-${editingBillId}` : "create"}
+            serviceBillId={editingBillId ?? undefined}
+            onBack={() => { setShowCreate(false); setEditingBillId(null); }}
             onSaved={() => {
-                const todayStr = new Date().toISOString().split("T")[0];
-                const fmt = (iso: string) => { const [y, m, d] = iso.split("-"); return `${d}-${m}-${y}`; };
-                dispatch(fetchAllServiceBillSales({
-                    fromDate: fmt(fromDate),
-                    toDate: fmt(todayStr),
-                }));
-                setToDate(todayStr);
+                if (isEditing) {
+                    // Keep the user's current filters; just reload the list.
+                    dispatch(fetchAllServiceBillSales({
+                        fromDate: formatForApi(fromDate),
+                        toDate: formatForApi(toDate),
+                    }));
+                } else {
+                    const todayStr = new Date().toISOString().split("T")[0];
+                    dispatch(fetchAllServiceBillSales({
+                        fromDate: formatForApi(fromDate),
+                        toDate: formatForApi(todayStr),
+                    }));
+                    setToDate(todayStr);
+                }
                 setShowCreate(false);
+                setEditingBillId(null);
             }}
         />;
     }
@@ -437,18 +328,25 @@ const SalesServiceBill = () => {
                 subtitle="Overview"
                 icon={<FileText size={16} className="text-white" />}
                 createButtonLabel="CREATE NEW SERVICE BILL"
-                onCreateClick={() => setShowCreate(true)}
+                onCreateClick={() => { setEditingBillId(null); setShowCreate(true); }}
             />
 
-            <div className="min-h-screen bg-slate-50 p-6 space-y-6">
-                <FiltersBar
+            <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
+                <PageFilters
                     fromDate={fromDate}
                     setFromDate={setFromDate}
                     toDate={toDate}
                     setToDate={setToDate}
-                    selectedCustomerId={selectedCustomerId}
-                    setSelectedCustomerId={setSelectedCustomerId}
-                    customers={customerOptions}
+                    selectedItem={selectedCustomerId !== null ? String(selectedCustomerId) : ""}
+                    setSelectedItem={(v: string) => setSelectedCustomerId(v ? Number(v) : null)}
+                    items={customerOptions}
+                    itemsLoading={serviceBillSalesLoading}
+                    label="Customer"
+                    icon={<User size={10} />}
+                    idKey="value"
+                    nameKey="label"
+                    loading={serviceBillSalesLoading}
+                    onSearch={() => {}}
                 />
 
                 <DataTable

@@ -12,8 +12,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/common/PageHeader";
 import {
-  Plus,
   Search,
   RotateCcw,
   PackageX,
@@ -128,7 +128,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] font-semibold text-[#004687]">
+          <span className="font-mono text-[12px] font-semibold text-[#004687] dark:text-white">
             {row.purchaseNo}
           </span>
         ),
@@ -145,7 +145,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] font-semibold text-slate-600">
+          <span className="font-mono text-[12px] font-semibold text-slate-600 dark:text-white">
             {row.returnNo}
           </span>
         ),
@@ -162,7 +162,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-600">{row.paymentType}</span>
+          <span className="text-[12px] text-slate-600 dark:text-white">{row.paymentType}</span>
         ),
       },
       {
@@ -177,7 +177,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-700 font-medium">
+          <span className="text-[12px] text-slate-700 font-medium dark:text-white">
             {row.supplier}
           </span>
         ),
@@ -194,7 +194,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-semibold text-slate-700">
+          <span className="text-[12px] font-semibold text-slate-700 dark:text-white">
             ₹{row.totalAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </span>
         ),
@@ -211,7 +211,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.returnDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.returnDate}</span>
         ),
       },
       {
@@ -226,7 +226,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-600 font-medium">
+          <span className="text-[12px] text-slate-600 font-medium dark:text-white">
             {row.totalQty}
           </span>
         ),
@@ -256,7 +256,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.approvedBy}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.approvedBy}</span>
         ),
       },
       {
@@ -271,7 +271,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.createdDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.createdDate}</span>
         ),
       },
       {
@@ -286,7 +286,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.createdBy}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.createdBy}</span>
         ),
       },
       {
@@ -301,7 +301,7 @@ export default function PurchaseReturn() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.approvedDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.approvedDate}</span>
         ),
       },
       {
@@ -310,7 +310,7 @@ export default function PurchaseReturn() {
         width: 110,
         renderHeaderCell: () => (
           <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider dark:text-white">
               Actions
             </div>
             <div className="h-6" />
@@ -340,38 +340,19 @@ export default function PurchaseReturn() {
 
   // ─── Render: List View ───────────────────────────────────────────────────
   return (
-    <div className="min-h-screen bg-slate-50 font-sans">
+    <div className="min-h-screen bg-slate-50 font-sans dark:bg-[#0d1117]">
       {/* ── Top Bar ── */}
-      <header
-        className="sticky top-0 z-20 flex items-center justify-between px-6 py-0 shadow-md"
-        style={{ background: "#004687", minHeight: 52 }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="bg-white/15 rounded-lg p-1.5">
-            <PackageX size={18} className="text-white" />
-          </div>
-          <div>
-            <h1 className="text-[15px] font-bold tracking-wide text-white leading-tight">
-              Purchase Return
-            </h1>
-            <p className="text-[10px] text-blue-200 font-medium">
-              Manage &amp; track all return requests
-            </p>
-          </div>
-        </div>
-
-        <Button
-          onClick={() => setShowDetails(true)}
-          className="flex items-center gap-1.5 bg-white text-[#004687] hover:bg-blue-50 font-semibold text-xs px-4 py-2 h-8 rounded-lg shadow transition-all cursor-pointer"
-        >
-          <Plus size={14} />
-          Create New Purchase Return
-        </Button>
-      </header>
+      <PageHeader
+        title="Purchase Return"
+        subtitle="Manage & track all return requests"
+        icon={<PackageX size={16} className="text-white" />}
+        createButtonLabel="Create New Purchase Return"
+        onCreateClick={() => setShowDetails(true)}
+      />
 
       <main className="px-6 py-5 space-y-5 max-w-[1400px] mx-auto">
         {/* ── Filter Card ── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4">
+        <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4 dark:bg-[#161b22]  dark:border-[#30363d]">
           <div className="flex flex-wrap items-end gap-4">
             {/* From Date */}
             <div className="flex flex-col gap-1 min-w-[180px]">
@@ -410,8 +391,7 @@ export default function PurchaseReturn() {
               <Button
                 onClick={handleSearch}
                 disabled={loading}
-                className="h-9 px-5 text-sm font-semibold flex items-center gap-1.5 rounded-lg shadow-sm transition-all cursor-pointer"
-                style={{ background: "#004687" }}
+                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer dark:bg-[#58a6ff] dark:hover:bg-[#79b8ff] dark:text-[#0d1117] dark:font-semibold dark:shadow-none"
               >
                 <Search size={14} />
                 Search

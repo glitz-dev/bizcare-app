@@ -317,6 +317,237 @@ export interface SaveServiceBillResult {
     invoiceNo: string; 
 }
 
+// ─── Selected Service Bill (GetSelectedSalesbill) ─────────────────────────────
+
+export interface SelectedServiceBillDetail {
+    ServiceBillTID: number;
+    ServiceBillMID: number;
+    ServiceBillSalesM: unknown | null;
+    ItemID: number;
+    ItemDescription: string | null;
+    BatchID: number | null;
+    BatchNo: string | null;
+    Quantity: number;
+    UnitMultiplier: number;
+    SalesRate: number;
+    MRP: number;
+    Free: number;
+    DiscountPercentage: number;
+    DiscountAmount: number;
+    TaxOnMRP: boolean;
+    TaxID: number | null;
+    TaxPercentage: number;
+    TaxRate: number;
+    Amount: number;
+    SalesMargin: number;
+    NetPRate: number;
+    SalesUnitID: number;
+    WsRate: number;
+    BarCode: string | null;
+    Returned: boolean | null;
+    ReturnQty: number | null;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    ServiceBillTGuid: string;
+    SGSTPer: number | null;
+    CGSTPer: number | null;
+    IGSTPer: number | null;
+    UTGSTPer: number | null;
+    CESSPer: number | null;
+    VATPer: number | null;
+    SGSTAmt: number;
+    CGSTAmt: number;
+    IGSTAmt: number;
+    UTGSTAmt: number;
+    CESSAmt: number;
+    VATAmt: number;
+    BillQty: number | null;
+    BillUnitID: number | null;
+    CreditOrDebit: number;
+    ItemName: string;
+    ItemCode: string;
+    Label: string | null;
+    StockTypeID: number;
+    StoreID: number;
+    BatchName: string | null;
+    OldSalesRate: number;
+    OldMRP: number;
+    OldBatchName: string | null;
+    OldManDate: string | null;
+    OldExpDate: string | null;
+    SalesMarginPer: number | null;
+    ManufactureDate: string | null;
+    ExpiaryDate: string | null;
+    BillUnit: string | null;
+    ItemUnitName: string;
+    ExactStockCheck: boolean;
+    HeadID: number;
+    CreditOrDebitName: string;
+    GstCategoryDesc: string | null;
+    QCApprove: boolean;
+    SalesInvoiceNo: boolean;
+    colDisabled: boolean | null;
+}
+
+export interface SelectedServiceBill {
+    ServiceBillID: number;
+    InvoiceNo: string;
+    InvoiceDate: string;
+    CustRefNo: string;
+    CustRefDate: string | null;
+    DocumentID: number;
+    InvoiceTypeID: number;
+    CustomerID: number;
+    TotalQuantity: number;
+    DiscountAmount: number | null;
+    Returned: boolean;
+    StoreID: number | null;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    ServiceBillMGuid: string;
+    DiscTransID: number | null;
+    DueDate: string | null;
+    Remarks: string | null;
+    RoundOffTransID: number | null;
+    InvoiceAmt: number | null;
+    InvoiceTaxTypeID: number;
+    TotalSGSTAmt: number | null;
+    TotalCGSTAmt: number | null;
+    TotalIGSTAmt: number | null;
+    TotalUTGSTAmt: number | null;
+    TotalCESSAmt: number | null;
+    TotalVATAmount: number | null;
+    GrossAmount: number | null;
+    TotalDiscount: number | null;
+    TotalTax: number | null;
+    OtherAdditionalAmount: number | null;
+    OtherDeductionAmount: number | null;
+    RoundOffAmount: number | null;
+    NetAmount: number | null;
+    BillwiseDiscountPer: number | null;
+    BillwiseDiscountAmt: number | null;
+    ExchRate: number;
+    CurrencyID: number;
+    Approve: boolean;
+    ApprovedDate: string | null;
+    ApprovedBy: string | null;
+    DebitHeadID: number | null;
+    Settled: boolean;
+    SettledAmount: number | null;
+    DisApprovedDate: string | null;
+    DisApprovedBy: string | null;
+    SalesPurchaseNo: string | null;
+    DisapproveRemark: string | null;
+    TotalTCSAmt: number | null;
+    TCSHeadID: number | null;
+    TCSPer: number | null;
+    TCSApplicableOn: string | null;
+    TCSPaidStatus: boolean | null;
+    MsgSent: boolean | null;
+    GSTTypeID: number | null;
+    Cancelled: boolean;
+    LstServiceBillDetails: SelectedServiceBillDetail[];
+    LstSalesPurchaseDetail: unknown[];
+    VoucherTypeID: number;
+    CustomerName: string;
+    PaymentTypeID: number;
+    PaymentTypeName: string;
+    StoreName: string | null;
+    InvoiceTaxType: string;
+    userDetails: unknown | null;
+    currencyInfo: string;
+    DebitHeadName: string | null;
+    DocumentName: string;
+    TCSHeadName: string | null;
+    IsGST: boolean;
+    DocumentTypeName: string;
+    TaxMasterID: number;
+    DrAmount: number;
+    CrAmount: number;
+    DisplayDocName: string;
+    GSTType: string | null;
+    Currency: string;
+}
+
+// ─── Update Service Bill (UpdateChangesForService) ────────────────────────────
+// Same shape as the save payload, plus the ServiceBillID and the existing-record
+// fields the update endpoint expects. Save-only flags are not sent on update.
+
+export interface UpdateServiceBillPayload
+    extends Omit<
+        SaveServiceBillPayload,
+        | "LstServiceBillDetails"
+        | "LocalPurchaseShow"
+        | "Generate"
+        | "GstReverse"
+        | "RemarksappendStr1"
+        | "SalesPurchaseRemarks"
+    > {
+    ServiceBillID: number;
+    LstServiceBillDetails: Array<ServiceBillDetailItem | SelectedServiceBillDetail>;
+    Approve?: boolean;
+    ApprovedBy?: string | null;
+    ApprovedDate?: string | null;
+    BillwiseDiscountAmt?: number | null;
+    BillwiseDiscountPer?: number | null;
+    BranchID?: number;
+    Cancelled?: boolean;
+    CompanyID?: number;
+    CrAmount?: number;
+    DrAmount?: number;
+    DebitHeadID?: number | null;
+    DebitHeadName?: string | null;
+    DisApprovedBy?: string | null;
+    DisApprovedDate?: string | null;
+    DisapproveRemark?: string | null;
+    DiscTransID?: number | null;
+    DiscountAmount?: number | null;
+    DisplayDocName?: string;
+    DocumentTypeName?: string;
+    DueDate?: string | null;
+    EntryDate?: string;
+    FinYearID?: number;
+    GSTType?: string | null;
+    GSTTypeID?: number | null;
+    InvoiceAmt?: number | null;
+    ModifiedDate?: string | null;
+    ModifiedUserID?: number | null;
+    MsgSent?: boolean | null;
+    OtherAdditionalAmount?: number | null;
+    OtherDeductionAmount?: number | null;
+    Returned?: boolean;
+    RoundOffTransID?: number | null;
+    ServiceBillMGuid?: string;
+    Settled?: boolean;
+    SettledAmount?: number | null;
+    Status?: boolean;
+    StoreID?: number | null;
+    StoreName?: string | null;
+    TCSApplicableOn?: string | null;
+    TCSHeadID?: number | null;
+    TCSHeadName?: string | null;
+    TCSPaidStatus?: boolean | null;
+    TCSPer?: number | null;
+    TotalTCSAmt?: number | null;
+    TotalTDSAmt?: number;
+    UserID?: number;
+    VoucherTypeID?: number;
+    currencyInfo?: string;
+    userDetails?: unknown | null;
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface SalesServiceBillState {
@@ -371,6 +602,14 @@ export interface SalesServiceBillState {
     saveServiceBillLoading: boolean;
     saveServiceBillError: string | null;
     savedInvoiceNo: string | null;
+
+    selectedServiceBill: SelectedServiceBill | null;
+    selectedServiceBillLoading: boolean;
+    selectedServiceBillError: string | null;
+
+    updateServiceBillLoading: boolean;
+    updateServiceBillError: string | null;
+    updatedInvoiceNo: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -427,6 +666,14 @@ const initialState: SalesServiceBillState = {
     saveServiceBillLoading: false,
     saveServiceBillError: null,
     savedInvoiceNo: null,
+
+    selectedServiceBill: null,
+    selectedServiceBillLoading: false,
+    selectedServiceBillError: null,
+
+    updateServiceBillLoading: false,
+    updateServiceBillError: null,
+    updatedInvoiceNo: null,
 };
 
 
@@ -690,7 +937,7 @@ export const fetchCustomers = createAsyncThunk<
 
         try {
             const url = new URL(
-                "https://erp.glitzit.com/service/api//Party/GetAllCustomers"
+                "https://erp.glitzit.com/service/api/Party/GetAllCustomers"
             );
             url.searchParams.set("startWith", startWith);
 
@@ -1046,6 +1293,96 @@ export const saveServiceBill = createAsyncThunk<
     }
 );
 
+export const fetchSelectedServiceBill = createAsyncThunk<
+    SelectedServiceBill,
+    { serviceBillId: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "salesServiceBill/fetchSelectedServiceBill",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/ServiceBillSales/GetSelectedSalesbill"
+            );
+            url.searchParams.set("ServiceBillID", String(params.serviceBillId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json = await response.json();
+
+            if (!json?.Server?.Success) {
+                throw new Error(json?.Server?.Message ?? "API returned failure");
+            }
+            if (!json.Server.Data) return rejectWithValue("Service bill not found.");
+
+            return json.Server.Data as SelectedServiceBill;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const updateServiceBill = createAsyncThunk<
+    SaveServiceBillResult,
+    { payload: UpdateServiceBillPayload; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "salesServiceBill/updateServiceBill",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const response = await fetch(
+                "https://erp.glitzit.com/service/api/ServiceBillSales/UpdateChangesForService",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: token,
+                        "x-company-id": String(companyId),
+                        "x-finyear-id": String(finYearId),
+                    },
+                    body: JSON.stringify(params.payload),
+                }
+            );
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json = await response.json();
+
+            if (!json?.Server?.Success) {
+                throw new Error(json?.Server?.Message ?? "Update failed");
+            }
+
+            return { invoiceNo: json.Server.Info as string };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const salesServiceBillSlice = createSlice({
@@ -1116,6 +1453,16 @@ const salesServiceBillSlice = createSlice({
             state.saveServiceBillLoading = false;
             state.saveServiceBillError = null;
             state.savedInvoiceNo = null;
+        },
+        clearSelectedServiceBill(state) {
+            state.selectedServiceBill = null;
+            state.selectedServiceBillLoading = false;
+            state.selectedServiceBillError = null;
+        },
+        clearUpdateServiceBill(state) {
+            state.updateServiceBillLoading = false;
+            state.updateServiceBillError = null;
+            state.updatedInvoiceNo = null;
         },
     },
     extraReducers: (builder) => {
@@ -1297,6 +1644,34 @@ const salesServiceBillSlice = createSlice({
                 state.saveServiceBillLoading = false;
                 state.saveServiceBillError = action.payload ?? "Unknown error";
             })
+            // Selected Service Bill
+            .addCase(fetchSelectedServiceBill.pending, (state) => {
+                state.selectedServiceBillLoading = true;
+                state.selectedServiceBillError = null;
+                state.selectedServiceBill = null;
+            })
+            .addCase(fetchSelectedServiceBill.fulfilled, (state, action) => {
+                state.selectedServiceBillLoading = false;
+                state.selectedServiceBill = action.payload;
+            })
+            .addCase(fetchSelectedServiceBill.rejected, (state, action) => {
+                state.selectedServiceBillLoading = false;
+                state.selectedServiceBillError = action.payload ?? "Unknown error";
+            })
+            // Update Service Bill
+            .addCase(updateServiceBill.pending, (state) => {
+                state.updateServiceBillLoading = true;
+                state.updateServiceBillError = null;
+                state.updatedInvoiceNo = null;
+            })
+            .addCase(updateServiceBill.fulfilled, (state, action) => {
+                state.updateServiceBillLoading = false;
+                state.updatedInvoiceNo = action.payload.invoiceNo;
+            })
+            .addCase(updateServiceBill.rejected, (state, action) => {
+                state.updateServiceBillLoading = false;
+                state.updateServiceBillError = action.payload ?? "Unknown error";
+            })
     },
 });
 
@@ -1316,6 +1691,8 @@ export const {
     clearItemDetailsWithTax,
     clearServiceBillSales,
     clearSaveServiceBill,
+    clearSelectedServiceBill,
+    clearUpdateServiceBill,
 } = salesServiceBillSlice.actions;
 
 export default salesServiceBillSlice.reducer;

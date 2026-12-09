@@ -362,6 +362,8 @@ export interface ProcurementState {
     itemStockError: string | null;
     saveIndentLoading: boolean;
     saveIndentError: string | null;
+    deleteIndentLoading: boolean;
+    deleteIndentError: string | null;
     selectedIndentLoading: boolean;
     selectedIndentError: string | null;
 }
@@ -409,6 +411,8 @@ const initialState: ProcurementState = {
     itemStockError: null,
     saveIndentLoading: false,
     saveIndentError: null,
+    deleteIndentLoading: false,
+    deleteIndentError: null,
     selectedIndentLoading: false,
     selectedIndentError: null,
 };
@@ -1167,6 +1171,50 @@ export const updateIndent = createAsyncThunk<
     }
 );
 
+export const deleteIndent = createAsyncThunk<
+    number,
+    { indentID: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "procurement/deleteIndent",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) {
+            return rejectWithValue("No authentication token found. Please login again.");
+        }
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Indent/DeleteIndentOrder");
+            url.searchParams.set("id", String(params.indentID));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Accept: "application/json, text/plain, */*",
+                    Authorization: token,
+                    "x-company-id": String(params.companyId || 1),
+                    "x-finyear-id": String(params.finYearId || 2),
+                },
+            });
+
+            if (!response.ok) {
+                return rejectWithValue(`HTTP error: ${response.status}`);
+            }
+
+            const json = await response.json();
+
+            if (!json?.Server?.Success) {
+                return rejectWithValue(json?.Server?.Message ?? "Failed to delete purchase indent");
+            }
+
+            return params.indentID;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const procurementSlice = createSlice({
@@ -1420,6 +1468,20 @@ const procurementSlice = createSlice({
                 state.saveIndentError = typeof action.payload === 'string'
                     ? action.payload
                     : "Failed to update purchase indent";
+            })
+            .addCase(deleteIndent.pending, (state) => {
+                state.deleteIndentLoading = true;
+                state.deleteIndentError = null;
+            })
+            .addCase(deleteIndent.fulfilled, (state, action) => {
+                state.deleteIndentLoading = false;
+                state.indentOrders = state.indentOrders.filter(
+                    (o) => o.IndentID !== action.payload
+                );
+            })
+            .addCase(deleteIndent.rejected, (state, action) => {
+                state.deleteIndentLoading = false;
+                state.deleteIndentError = action.payload ?? "Failed to delete purchase indent";
             });
     },
 });

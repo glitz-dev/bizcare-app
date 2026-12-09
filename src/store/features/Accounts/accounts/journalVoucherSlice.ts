@@ -148,6 +148,32 @@ export interface AccJournalTItem {
     NetAmt: string;
 }
 
+// Loosely typed: the GetSelectedVoucher line items carry the AccJournalTItem fields
+// plus whatever extra ids/columns the backend returns (kept so they can be sent back on update).
+export type SelectedVoucherItem = Partial<AccJournalTItem> & { [key: string]: any };
+
+export interface SelectedVoucher {
+    VoucherID: number;
+    VoucherNo: string;
+    VoucherDate: string;
+    VoucherDateStr?: string;
+    StartDateStr?: string;
+    EndDateStr?: string;
+    DocumentID: number;
+    DocumentName: string;
+    Currency: string;
+    CurrencyID: number;
+    ExchRate: number;
+    InvoiceTaxType: string;
+    InvoiceTaxTypeID: number;
+    TaxMasterID: number;
+    TaxMasterName: string;
+    Remarks: string | null;
+    Approve: string | null;
+    LstAccJournalT: SelectedVoucherItem[];
+    [key: string]: any;
+}
+
 export interface SaveJournalVoucherPayload {
     VoucherDateStr: string;
     StartDateStr: string;
@@ -182,7 +208,18 @@ export interface SaveJournalVoucherPayload {
     VoucherDate: string;
     VoucherNo: string;
     totalAmt: number;
+    // Present only when editing an existing voucher
+    VoucherID?: number;
+    Approve?: string | null;
+    CustomerID?: number | null;
+    CustomerName?: string | null;
+    PurchaseID?: number;
+    SalesID?: number;
+    RefDocID?: number | null;
+    RefVoucherID?: number | null;
+    SalesPurchaseNo?: string | null;
     companyId?: number; // Optional modifier parameter for header routing override
+    finYearId?: number; // Optional financial-year header override (defaults to 2, same as the fetch thunks)
 }
 
 // ─── Param Types ──────────────────────────────────────────────────────────────
@@ -231,6 +268,12 @@ export interface FetchTaxRatesParams {
     companyId?: number;
 }
 
+export interface FetchSelectedVoucherParams {
+    voucherId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
 export interface FetchVoucherDetailsParams {
     fromDate: string;
     toDate: string;
@@ -238,6 +281,12 @@ export interface FetchVoucherDetailsParams {
     currentPage?: number;
     searchStr?: string;
     companyId?: number;
+}
+
+export interface DeleteJournalVoucherParams {
+    voucherId: number;
+    companyId?: number;
+    finYearId?: number;
 }
 
 // ─── State ────────────────────────────────────────────────────────────────────
@@ -280,10 +329,19 @@ export interface JournalVoucherState {
     voucherDetailsLoading: boolean;
     voucherDetailsError: string | null;
 
+    // Selected voucher (edit mode)
+    selectedVoucher: SelectedVoucher | null;
+    selectedVoucherLoading: boolean;
+    selectedVoucherError: string | null;
+
     // Save Changes API Statuses
     saveLoading: boolean;
     saveError: string | null;
     saveSuccess: string | null; // Stores saved MessageId (e.g. "JN-3") upon success
+
+    // Delete API Statuses
+    deleteLoading: boolean;
+    deleteError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -326,9 +384,16 @@ const initialState: JournalVoucherState = {
     voucherDetailsLoading: false,
     voucherDetailsError: null,
 
+    selectedVoucher: null,
+    selectedVoucherLoading: false,
+    selectedVoucherError: null,
+
     saveLoading: false,
     saveError: null,
     saveSuccess: null,
+
+    deleteLoading: false,
+    deleteError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -703,6 +768,88 @@ export const fetchVoucherDetails = createAsyncThunk<
     }
 );
 
+// ─── Get Selected Voucher (for edit) ──────────────────────────────────────────
+export const fetchSelectedVoucher = createAsyncThunk<
+    SelectedVoucher,
+    FetchSelectedVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "journalVoucher/fetchSelectedVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/JournalVoucher/GetSelectedVoucher");
+            url.searchParams.set("VoucherID", String(params.voucherId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Tolerant parsing: the voucher may arrive wrapped in { Server: { Data } } as an
+            // object or a one-item array, or as a bare object.
+            const json: any = await response.json();
+            let raw: any = json;
+            if (json?.Server) {
+                if (!json.Server.Success) {
+                    return rejectWithValue(json.Server.Message || "Failed to fetch journal voucher.");
+                }
+                raw = json.Server.Data;
+            }
+            // The API returns one flat row per journal line, with the voucher header fields
+            // repeated on every row. Row.VoucherID is the LINE id; VoucherMasterID is the voucher.
+            const rowsArr: any[] = Array.isArray(raw) ? raw : raw ? [raw] : [];
+            if (rowsArr.length === 0) return rejectWithValue("Journal voucher not found.");
+
+            // Already-nested shape (header object with LstAccJournalT): use as is.
+            if (!Array.isArray(raw) && Array.isArray(raw.LstAccJournalT)) {
+                return raw as SelectedVoucher;
+            }
+
+            const head = rowsArr[0];
+            const lines: SelectedVoucherItem[] = rowsArr.map((r) => ({
+                ...r, // keep the original row so line ids/extra columns are sent back on update
+                HeadID: r.HeadID,
+                HeadName: r.HeadName ?? "",
+                DebitAmount: r.DebitAmount ?? 0,
+                CreditAmount: r.CreditAmount ?? 0,
+                CESSAmt: r.CESSAmt ?? 0,
+                CGSTAmt: r.CGSTAmt ?? 0,
+                IGSTAmt: r.IGSTAmt ?? 0,
+                SGSTAmt: r.SGSTAmt ?? 0,
+                UTGSTAmt: r.UTGSTAmt ?? 0,
+                VATAmt: String(r.VATAmt ?? 0),
+                VATPer: r.VATPer ?? 0,
+                TaxPercentage: r.TaxValue ?? r.VATPer ?? 0,
+                TaxRate: String(r.TaxRate ?? 0),
+                NetAmt: String(r.NetAmt ?? 0),
+                Narration: r.TransNarration ?? "",
+            }));
+
+            const voucher: SelectedVoucher = {
+                ...head,
+                VoucherID: head.VoucherMasterID ?? head.VoucherID, // master id, as SaveChanges expects
+                LstAccJournalT: lines,
+            };
+            return voucher;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Save Changes API Thunk ───────────────────────────────────────────────────
 export const saveJournalVoucher = createAsyncThunk<
     string, // Returns MessageId on success
@@ -714,8 +861,9 @@ export const saveJournalVoucher = createAsyncThunk<
         const token = getCleanToken(getState());
         if (!token) return rejectWithValue("No authentication token found. Please login again.");
 
-        const { companyId, ...body } = payload;
+        const { companyId, finYearId, ...body } = payload;
         const targetCompanyId = companyId ?? 1;
+        const targetFinYearId = finYearId ?? 2;
 
         try {
             const url = new URL("https://erp.glitzit.com/service/api/JournalVoucher/SaveChanges");
@@ -726,6 +874,7 @@ export const saveJournalVoucher = createAsyncThunk<
                     "Content-Type": "application/json",
                     Authorization: token,
                     "x-company-id": String(targetCompanyId),
+                    "x-finyear-id": String(targetFinYearId),
                 },
                 body: JSON.stringify(body),
             });
@@ -739,6 +888,59 @@ export const saveJournalVoucher = createAsyncThunk<
             } else {
                 return rejectWithValue(json.Server?.Message || "Failed to save journal voucher modifications.");
             }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// ─── Delete Journal Voucher Thunk ─────────────────────────────────────────────
+// POST /JournalVoucher/DeleteJournalVoucher?VoucherID=<id> — no body, and the API
+// returns an empty response on success, so success is judged by the HTTP status.
+export const deleteJournalVoucher = createAsyncThunk<
+    number, // Returns the deleted VoucherID on success
+    DeleteJournalVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "journalVoucher/deleteJournalVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/JournalVoucher/DeleteJournalVoucher");
+            url.searchParams.set("VoucherID", String(params.voucherId));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Empty body is the normal success case. If the server does send the usual
+            // { Server: { Success, Message } } wrapper, honour a Success=false.
+            const text = await response.text();
+            if (text.trim()) {
+                try {
+                    const json: Partial<ApiResponseWrapper<null>> = JSON.parse(text);
+                    if (json.Server && json.Server.Success === false) {
+                        return rejectWithValue(json.Server.Message || "Failed to delete journal voucher.");
+                    }
+                } catch {
+                    // Non-JSON body with a 2xx status — treat as success.
+                }
+            }
+
+            return params.voucherId;
         } catch (err: unknown) {
             return rejectWithValue(err instanceof Error ? err.message : "Network error");
         }
@@ -783,10 +985,19 @@ const journalVoucherSlice = createSlice({
             state.voucherDetails = [];
             state.voucherDetailsError = null;
         },
+        clearSelectedVoucher(state) {
+            state.selectedVoucher = null;
+            state.selectedVoucherLoading = false;
+            state.selectedVoucherError = null;
+        },
         clearSaveStatus(state) {
             state.saveLoading = false;
             state.saveError = null;
             state.saveSuccess = null;
+        },
+        clearDeleteStatus(state) {
+            state.deleteLoading = false;
+            state.deleteError = null;
         },
         resetJournalVoucher() {
             return initialState;
@@ -924,6 +1135,20 @@ const journalVoucherSlice = createSlice({
                 state.voucherDetailsError = action.payload ?? "Unknown error";
             })
 
+            // Selected Voucher (edit)
+            .addCase(fetchSelectedVoucher.pending, (state) => {
+                state.selectedVoucherLoading = true;
+                state.selectedVoucherError = null;
+            })
+            .addCase(fetchSelectedVoucher.fulfilled, (state, action) => {
+                state.selectedVoucherLoading = false;
+                state.selectedVoucher = action.payload;
+            })
+            .addCase(fetchSelectedVoucher.rejected, (state, action) => {
+                state.selectedVoucherLoading = false;
+                state.selectedVoucherError = action.payload ?? "Unknown error";
+            })
+
             // Save Journal Voucher Changes
             .addCase(saveJournalVoucher.pending, (state) => {
                 state.saveLoading = true;
@@ -937,6 +1162,23 @@ const journalVoucherSlice = createSlice({
             .addCase(saveJournalVoucher.rejected, (state, action) => {
                 state.saveLoading = false;
                 state.saveError = action.payload ?? "Unknown error";
+            })
+
+            // Delete Journal Voucher
+            .addCase(deleteJournalVoucher.pending, (state) => {
+                state.deleteLoading = true;
+                state.deleteError = null;
+            })
+            .addCase(deleteJournalVoucher.fulfilled, (state, action) => {
+                state.deleteLoading = false;
+                // Drop the row locally so the table updates immediately.
+                state.voucherDetails = state.voucherDetails.filter(
+                    (v) => v.VoucherID !== action.payload
+                );
+            })
+            .addCase(deleteJournalVoucher.rejected, (state, action) => {
+                state.deleteLoading = false;
+                state.deleteError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -952,7 +1194,9 @@ export const {
     clearAccountBalance,
     clearTaxRates,
     clearVoucherDetails,
+    clearSelectedVoucher,
     clearSaveStatus,
+    clearDeleteStatus,
     resetJournalVoucher,
 } = journalVoucherSlice.actions;
 

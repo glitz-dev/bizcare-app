@@ -13,8 +13,12 @@ import {
   fetchAccountBalance,
   saveContraVoucher,
   clearSaveState,
+  fetchSelectedContraVoucher,
+  clearSelectedContraVoucher,
+  buildSaveContraPayloadFromSelected,
   type SaveContraVoucherPayload,
   type ContraJournalLineItem,
+  type SelectedContraVoucher,
 } from "../store/features/Accounts/accounts/contraEntrySlice";
 import { toast } from "sonner";
 import {
@@ -52,11 +56,13 @@ import {
   CommandList,
 } from "@/components/ui/command";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND       = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID   = "#ccdff2";
+// ─── Shared classes ────────────────────────────────────────────────────────────
+const cellInputBase =
+  "text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+
+const popoverCls = "p-0 dark:bg-slate-900 dark:border-slate-700";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type ContraLineItem = {
@@ -66,6 +72,8 @@ type ContraLineItem = {
   debitAmount: string;
   creditAmount: string;
   narration: string;
+  headName?: string;                 // edit mode: label for a head that isn't in acHeadList yet
+  raw?: Record<string, any>;         // edit mode: original API line, sent back so line ids survive
 };
 
 const makeRow = (id: number): ContraLineItem => ({
@@ -77,14 +85,26 @@ const makeRow = (id: number): ContraLineItem => ({
   narration: "",
 });
 
+// Only Cheque/DD = 1 is confirmed from the API. Add the other payment-type ids here.
+const BANK_PAYMENT_TYPE_IDS: Record<string, number> = { "Cheque/DD": 1 };
+const bankPaymentTypeTitleById = (id: number | null | undefined): string =>
+  Object.entries(BANK_PAYMENT_TYPE_IDS).find(([, v]) => v === id)?.[0] ?? "";
+
+// "2026-11-10" -> "10-11-2026"
+const toDdMmYyyy = (d: string): string | null => (d ? d.split("-").reverse().join("-") : null);
+
+// Make sure the saved value of a lazy-loaded dropdown still shows a label in edit mode.
+type Opt = { label: string; value: string };
+const withSeed = (options: Opt[], seed?: Opt | null): Opt[] =>
+  seed && seed.value && seed.label && !options.some((o) => o.value === seed.value)
+    ? [...options, seed]
+    : options;
+
 // ─── FieldLabel ───────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -116,32 +136,17 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
           readOnly
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none"
-            : "bg-white text-gray-700"
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={
-          !readOnly
-            ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }
-            : undefined
-        }
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
       <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
       >
         {icon}
       </span>
@@ -186,26 +191,21 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open
-              ? `0 0 0 2px ${BRAND}22`
-              : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
+          className={cn(
+            "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium cursor-pointer",
+            open
+              ? "border-[#004687] shadow-[0_0_0_2px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_2px_rgba(14,165,233,0.2)]"
+              : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+            value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+          )}
         >
-          <span
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          >
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
             {icon}
           </span>
           <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
           {value ? (
             <span
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600 transition-colors"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
               onClick={(e) => { e.stopPropagation(); onChange(""); setOpen(false); }}
             >
               ×
@@ -213,21 +213,23 @@ function SearchableCombobox({
           ) : (
             <ChevronsUpDown
               size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
             />
           )}
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0 w-[var(--radix-popover-trigger-width)]"
+        className={cn(popoverCls, "w-[var(--radix-popover-trigger-width)]")}
         style={{ zIndex: 50 }}
         align="start"
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
-            <CommandEmpty className="py-4 text-center text-sm text-gray-400">
+            <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">
               {loading ? "Loading…" : emptyText}
             </CommandEmpty>
             <CommandGroup>
@@ -236,15 +238,14 @@ function SearchableCombobox({
                   key={opt.value}
                   value={opt.label}
                   onSelect={() => { onChange(opt.value); setOpen(false); }}
-                  className="flex items-center gap-2 text-sm cursor-pointer"
+                  className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
                 >
                   <Check
                     size={13}
                     className={cn(
-                      "shrink-0 transition-opacity",
+                      "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
                       value === opt.value ? "opacity-100" : "opacity-0"
                     )}
-                    style={{ color: BRAND }}
                   />
                   {opt.label}
                 </CommandItem>
@@ -271,20 +272,6 @@ function CellInput({
   align?: "left" | "right";
   textarea?: boolean;
 }) {
-  const baseStyle = {
-    borderColor: "#d1dff0",
-  };
-  const focusHandlers = {
-    onFocus: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      e.currentTarget.style.borderColor = BRAND;
-      e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-    },
-    onBlur: (e: React.FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-      e.currentTarget.style.borderColor = "#d1dff0";
-      e.currentTarget.style.boxShadow = "none";
-    },
-  };
-
   if (textarea) {
     return (
       <textarea
@@ -292,9 +279,7 @@ function CellInput({
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         rows={2}
-        className="h-full min-h-[52px] text-xs border rounded-lg px-2 py-1.5 w-full outline-none transition-all bg-white resize-none"
-        style={baseStyle}
-        {...focusHandlers}
+        className={cn(cellInputBase, "h-full min-h-[52px] py-1.5 resize-none")}
       />
     );
   }
@@ -305,12 +290,7 @@ function CellInput({
       value={value}
       onChange={(e) => onChange(e.target.value)}
       placeholder={placeholder}
-      className={cn(
-        "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white",
-        align === "right" && "text-right"
-      )}
-      style={baseStyle}
-      {...focusHandlers}
+      className={cn(cellInputBase, "h-7", align === "right" && "text-right")}
     />
   );
 }
@@ -336,12 +316,9 @@ function ContraItemsTable({
   onAccountHeadSelect: (rowId: number, headId: string) => void;
 }) {
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
       {/* Table header bar */}
-      <div
-        className="px-6 py-3.5 flex items-center justify-between"
-        style={{ background: BRAND }}
-      >
+      <div className="px-6 py-3.5 flex items-center justify-between bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
             <BookOpen size={14} strokeWidth={2.2} color="white" />
@@ -360,10 +337,10 @@ function ContraItemsTable({
         </button>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
               {[
                 { label: "Sl.No.",          cls: "w-12 text-left" },
                 { label: "Account Head",    cls: "min-w-[220px] text-left" },
@@ -375,8 +352,7 @@ function ContraItemsTable({
               ].map(({ label, cls }) => (
                 <th
                   key={label}
-                  className={cn("px-3 py-2.5 font-bold tracking-wide", cls)}
-                  style={{ color: BRAND }}
+                  className={cn("px-3 py-2.5 font-bold tracking-wide text-[#004687] dark:text-blue-400", cls)}
                 >
                   {label}
                 </th>
@@ -387,15 +363,14 @@ function ContraItemsTable({
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{
-                  borderColor: BRAND_MID,
-                  background: idx % 2 === 1 ? "#f5f9fd" : "white",
-                }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 {/* Sl.No. */}
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
 
                 {/* Account Head */}
@@ -418,7 +393,7 @@ function ContraItemsTable({
 
                 {/* Current Balance */}
                 <td className="px-2 py-2 min-w-[130px] text-right pr-4">
-                  <span className="text-slate-400 font-medium text-xs">
+                  <span className="text-slate-400 dark:text-slate-500 font-medium text-xs">
                     {row.currentBalance || "—"}
                   </span>
                 </td>
@@ -459,7 +434,7 @@ function ContraItemsTable({
                     type="button"
                     onClick={() => onRemove(row.id)}
                     disabled={rows.length === 1}
-                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Trash2 size={13} className="text-red-400" />
                   </button>
@@ -474,12 +449,16 @@ function ContraItemsTable({
 }
 
 // ─── CreateContraEntry ────────────────────────────────────────────────────────
-const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }> = ({
-  onBack,
-  onSaved,
-}) => {
+const CreateContraEntry: React.FC<{
+  onBack?: () => void;
+  onSaved?: () => void;
+  voucherId?: number; // when set, the form works in edit mode for this voucher
+}> = ({ onBack, onSaved, voucherId }) => {
   const dispatch = useDispatch<AppDispatch>();
   const hasMounted = useRef(false);
+  const currencyTouched = useRef(false);
+  const populatedFor = useRef<number | null>(null);
+  const isEdit = voucherId != null;
 
   // ── Redux state ────────────────────────────────────────────────────────────
   const {
@@ -497,7 +476,13 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
     accountBalance,
     accountBalanceLoading,
     saveLoading,
+    selectedContraVoucher,
+    selectedContraVoucherError,
   } = useSelector((state: RootState) => state.contraEntry);
+
+  // Only trust the store's voucher if it is the one being edited (it can be stale).
+  const editVoucher =
+    isEdit && selectedContraVoucher?.VoucherID === voucherId ? selectedContraVoucher : null;
 
   // ── Header field state ─────────────────────────────────────────────────────
   const [document_,       setDocument_]       = useState("");
@@ -522,24 +507,30 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
     dispatch(fetchDocumentStartWith());
     dispatch(fetchCompanyCurrency());
     dispatch(fetchBankStartWith());
-  }, [dispatch]);
+    if (isEdit) {
+      dispatch(clearSelectedContraVoucher());
+      dispatch(fetchContraAcHeadStartWith());
+      dispatch(fetchSelectedContraVoucher({ voucherId: voucherId! }));
+    }
+  }, [dispatch, isEdit, voucherId]);
 
   // ── Prefill Document field when documentList arrives ──────────────────────
   useEffect(() => {
-    if (documentList.length === 0) return;
+    if (isEdit || documentList.length === 0) return;
     const defaultDoc = documentList.find((d) => d.SetDefault) ?? documentList[0];
     setDocument_(String(defaultDoc.DocumentID));
     setVoucherNo(`${defaultDoc.Prefix}${defaultDoc.StartingNo}`);
-  }, [documentList]);
+  }, [documentList, isEdit]);
 
   // ── Prefill Currency when companyCurrency arrives ─────────────────────────
   useEffect(() => {
-    if (!companyCurrency) return;
+    if (isEdit || !companyCurrency) return;
     setCurrency(String(companyCurrency.CurrencyID));
-  }, [companyCurrency]);
+  }, [companyCurrency, isEdit]);
 
   // ── When currency is selected, fetch its exchange rate ────────────────────
   const handleCurrencyChange = (val: string) => {
+    currencyTouched.current = true;
     setCurrency(val);
     if (val) {
       dispatch(fetchCurrencyExRate({ currencyId: Number(val) }));
@@ -551,8 +542,10 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
   // ── Prefill Exchange Rate when exchangeRateData arrives ───────────────────
   useEffect(() => {
     if (!exchangeRateData) return;
+    // In edit mode keep the saved rate unless the user actually changed the currency.
+    if (isEdit && !currencyTouched.current) return;
     setExchangeRate(String(exchangeRateData.ExchRate));
-  }, [exchangeRateData]);
+  }, [exchangeRateData, isEdit]);
 
   // ── Line items state ───────────────────────────────────────────────────────
   const [rows, setRows] = useState<ContraLineItem[]>([makeRow(1)]);
@@ -562,6 +555,48 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
   const handleRemoveRow = (id: number) => { setRows((p) => p.filter((r) => r.id !== id)); };
   const handleUpdateRow = (id: number, field: keyof ContraLineItem, value: string) =>
     setRows((p) => p.map((r) => (r.id === id ? { ...r, [field]: value } : r)));
+
+  // ── Edit mode: fill the form from the fetched voucher ─────────────────────
+  const populateFromVoucher = (v: SelectedContraVoucher) => {
+    setDocument_(String(v.DocumentID));
+    setVoucherNo(v.VoucherNo ?? "");
+    setVoucherDate((v.VoucherDate ?? "").slice(0, 10));
+    setCurrency(String(v.CurrencyID));
+    setExchangeRate(String(v.ExchRate ?? 1));
+    setBankPaymentType(bankPaymentTypeTitleById(v.BankReceiptTypeID));
+    setBank(v.BankID != null ? String(v.BankID) : "");
+    setChequeDate(v.ChequeDate ? v.ChequeDate.slice(0, 10) : "");
+    setChequeNo(v.ChequeNo ?? "");
+    setRemarks(v.Remarks ?? v.LstAccJournalT.find((l) => l.Narration)?.Narration ?? "");
+
+    const lines: ContraLineItem[] = v.LstAccJournalT.map((l, i) => ({
+      id: i + 1,
+      accountHead: l.HeadID != null ? String(l.HeadID) : "",
+      headName: l.HeadName ?? "",
+      currentBalance: "",
+      debitAmount: String(l.DebitAmount ?? 0),
+      creditAmount: String(l.CreditAmount ?? 0),
+      narration: l.Narration ?? "",
+      raw: l,
+    }));
+    setRows(lines.length > 0 ? lines : [makeRow(1)]);
+    nextId.current = lines.length + 1;
+  };
+
+  useEffect(() => {
+    if (!editVoucher || populatedFor.current === editVoucher.VoucherID) return;
+    populatedFor.current = editVoucher.VoucherID;
+    populateFromVoucher(editVoucher);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editVoucher]);
+
+  // Fetch failed -> tell the user and go back to the list
+  useEffect(() => {
+    if (!isEdit || !selectedContraVoucherError) return;
+    toast.error(selectedContraVoucherError);
+    onBack?.();
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedContraVoucherError]);
 
   // ── Track which row is awaiting a balance fetch ───────────────────────────
   const pendingBalanceRowId = useRef<number | null>(null);
@@ -599,6 +634,11 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
   const isTallied = Math.abs(totalDr - totalCr) < 0.001;
 
   const handleClear = () => {
+    // Edit mode: "Reset" goes back to the saved voucher rather than a blank form
+    if (editVoucher) {
+      populateFromVoucher(editVoucher);
+      return;
+    }
     if (documentList.length > 0) {
       const defaultDoc = documentList.find((d) => d.SetDefault) ?? documentList[0];
       setDocument_(String(defaultDoc.DocumentID));
@@ -645,7 +685,8 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
       .map((r) => {
         const head = acHeadList.find((h) => String(h.CvHeadID) === r.accountHead);
         return {
-          HeadName: head?.CvHeadName ?? "",
+          ...(r.raw ?? {}),
+          HeadName: head?.CvHeadName ?? r.headName ?? "",
           HeadID: Number(r.accountHead),
           CurrentBal: r.currentBalance,
           DebitAmount: parseFloat(r.debitAmount) || 0,
@@ -661,7 +702,7 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
       ? voucherDate.split("-").reverse().join("-") 
       : "";
 
-    const payload: SaveContraVoucherPayload = {
+    const basePayload: SaveContraVoucherPayload = {
       VoucherDateStr: voucherDateStr,
       VoucherDate: voucherDateISO,
       VoucherNo: voucherNo,
@@ -687,15 +728,37 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
       LstAccJournalT: lstAccJournalT,
     };
 
+    // Edit: start from the fetched voucher and overlay the current form values
+    let payload = basePayload;
+    if (editVoucher) {
+      const rate = parseFloat(exchangeRate) || 1;
+      const paymentType = { Id: BANK_PAYMENT_TYPE_IDS[bankPaymentType] ?? 0, Title: bankPaymentType };
+      payload = buildSaveContraPayloadFromSelected(editVoucher, paymentType, {
+        ...basePayload,
+        BankPaymentType: paymentType,
+        BankReceiptTypeID: paymentType.Id,
+        TypeName: { id: 1, name: "Normal" },
+        ChequeDateStr: toDdMmYyyy(chequeDate),
+        ChequeNo: chequeNo || null,
+        Narration: remarks || null,
+        Remarks: remarks || null,
+        CrAmount: Number((totalCr * rate).toFixed(2)),
+        DrAmount: Number((totalDr * rate).toFixed(2)),
+      });
+    }
+
     try {
       const result = await dispatch(saveContraVoucher({ payload })).unwrap();
       toast.success(
-        result.MessageId
-          ? `Contra voucher ${result.MessageId} saved successfully.`
-          : result.Message || "Contra voucher saved successfully."
+        isEdit
+          ? `Contra voucher ${result.MessageId ?? voucherNo} updated successfully.`
+          : result.MessageId
+            ? `Contra voucher ${result.MessageId} saved successfully.`
+            : result.Message || "Contra voucher saved successfully."
       );
       dispatch(clearSaveState());
-      handleClear();
+      if (isEdit) dispatch(clearSelectedContraVoucher());
+      else handleClear();
       if (onSaved) {
         onSaved();
       } else if (onBack) {
@@ -708,92 +771,81 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
   };
 
   // ── Derived dropdown options ───────────────────────────────────────────────
-  const documentOptions = documentList.map((d) => ({
-    label: d.DocumentName,
-    value: String(d.DocumentID),
-  }));
+  const documentOptions = withSeed(
+    documentList.map((d) => ({ label: d.DocumentName, value: String(d.DocumentID) })),
+    editVoucher && { label: editVoucher.DocumentName, value: String(editVoucher.DocumentID) }
+  );
 
   // currencyList is populated on-open; but we always keep the default visible
   // so we merge companyCurrency as a seed option so the label shows immediately
-  const currencyOptions: { label: string; value: string }[] = currencyList.length > 0
-    ? currencyList.map((c) => ({ label: c.Currency, value: String(c.CurrencyID) }))
-    : companyCurrency
-      ? [{ label: companyCurrency.Currency, value: String(companyCurrency.CurrencyID) }]
-      : [];
+  const currencyOptions: { label: string; value: string }[] = withSeed(
+    currencyList.length > 0
+      ? currencyList.map((c) => ({ label: c.Currency, value: String(c.CurrencyID) }))
+      : companyCurrency
+        ? [{ label: companyCurrency.Currency, value: String(companyCurrency.CurrencyID) }]
+        : [],
+    editVoucher && { label: editVoucher.Currency, value: String(editVoucher.CurrencyID) }
+  );
 
-  const acHeadOptions = acHeadList.map((h) => ({
-    label: h.CvHeadName,
-    value: String(h.CvHeadID),
-  }));
+  // Edit mode: rows may reference heads that aren't in the lazy-loaded list yet
+  const acHeadOptions = rows.reduce<Opt[]>(
+    (opts, r) => withSeed(opts, { label: r.headName ?? "", value: r.accountHead }),
+    acHeadList.map((h) => ({ label: h.CvHeadName, value: String(h.CvHeadID) }))
+  );
 
   const bankPaymentTypeOptions: { label: string; value: string }[] = [
     { label: "Cheque/DD",    value: "Cheque/DD"    },
     { label: "NEFT/RTGS",   value: "NEFT/RTGS"   },
     { label: "Cash Deposit", value: "Cash Deposit" },
   ];
-  const bankOptions = bankList.map((b) => ({
-    label: b.BankName,
-    value: String(b.BankID),
-  }));
+  const bankOptions = withSeed(
+    bankList.map((b) => ({ label: b.BankName, value: String(b.BankID) })),
+    editVoucher && editVoucher.BankID != null
+      ? { label: editVoucher.BankName ?? "", value: String(editVoucher.BankID) }
+      : null
+  );
 
   // Selected currency label for Exchange Rate field label
   const selectedCurrencyLabel =
     currencyOptions.find((c) => c.value === currency)?.label ?? "Rupees";
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       <style>{`
         @keyframes shimmer { 100% { transform: translateX(200%); } }
       `}</style>
 
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <ArrowLeftRight size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Contra Entry
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Accounts · Cash &amp; Bank Transfers
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Layers size={13} />
-          Contra Details
-        </button>
-      </div>
+      <PageHeader
+        title="Contra Entry"
+        subtitle={isEdit ? `Accounts · Editing ${voucherNo}` : "Accounts · Cash & Bank Transfers"}
+        icon={<ArrowLeftRight size={16} className="text-white" />}
+        createButtonLabel="Contra Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form Body ─────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-5 p-5 flex-1">
+      <div
+        className={cn(
+          "flex flex-col gap-5 p-5 flex-1",
+          isEdit && !editVoucher && "pointer-events-none opacity-60"
+        )}
+      >
+        {isEdit && !editVoucher && (
+          <p className="text-xs font-semibold text-[#004687] dark:text-blue-400">Loading voucher…</p>
+        )}
 
         {/* ── Voucher Details Card ─────────────────────────────────────────────── */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: BRAND_LIGHT }}
-            >
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               Voucher Details
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1 : Document | Voucher No. | Type | Voucher Date */}
@@ -818,6 +870,7 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
                 placeholder="Enter Voucher No."
                 value={voucherNo}
                 onChange={setVoucherNo}
+                readOnly={isEdit}
               />
             </div>
             <div>
@@ -826,7 +879,7 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
                 icon={<ReceiptText size={14} />}
                 placeholder=""
                 value={"Normal"}
-                onChange={setVoucherDate}
+                readOnly
               />
             </div>
             <div>
@@ -931,10 +984,7 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
         />
 
         {/* ── Footer Card ───────────────────────────────────────────────────────── */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Remarks */}
             <div>
@@ -945,53 +995,43 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
                   placeholder="Enter Remarks"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = BRAND;
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "#d1dff0";
-                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-                  }}
+                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
                 />
                 <StickyNote
                   size={14}
-                  className="absolute left-3 top-3.5 pointer-events-none"
-                  style={{ color: "#93b8d8" }}
+                  className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500"
                 />
               </div>
             </div>
 
             {/* Totals */}
             <div className="flex flex-col justify-end space-y-3">
-              <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
+              <div className="border-t border-[#ccdff2] dark:border-slate-800 pt-3" />
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Total Dr. Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {fmt(totalDr)}
                 </span>
               </div>
 
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                  <Scale size={15} style={{ color: BRAND }} />
+                <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                  <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                   Total Cr. Amount
                 </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-xl font-bold text-gray-800 tabular-nums">
+                <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+                <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                   {fmt(totalCr)}
                 </span>
               </div>
 
               {!isTallied && totalDr > 0 && totalCr > 0 && (
-                <p className="text-right text-xs font-semibold text-red-500">
+                <p className="text-right text-xs font-semibold text-red-500 dark:text-red-400">
                   Dr. and Cr. amounts do not tally
                 </p>
               )}
@@ -1003,26 +1043,22 @@ const CreateContraEntry: React.FC<{ onBack?: () => void; onSaved?: () => void }>
         <div className="flex justify-end gap-3 pb-8">
           <button
             onClick={handleClear}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => { e.currentTarget.style.background = BRAND_LIGHT; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "white"; }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
           >
             <RefreshCw size={15} />
-            Clear
+            {isEdit ? "Reset" : "Clear"}
           </button>
           <button
             onClick={handleSubmit}
-            disabled={saveLoading || !isTallied}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:opacity-50"
-            style={{ background: BRAND }}
+            disabled={saveLoading || !isTallied || (isEdit && !editVoucher)}
+            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:opacity-50 cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             {saveLoading ? (
               <RefreshCw size={15} className="animate-spin" />
             ) : (
               <Save size={15} />
             )}
-            {saveLoading ? "Saving…" : "Submit"}
+            {saveLoading ? "Saving…" : isEdit ? "Update" : "Submit"}
           </button>
         </div>
 

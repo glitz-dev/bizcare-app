@@ -121,6 +121,79 @@ export interface FetchInPassDetailsParams {
   finYearId?: number;
 }
 
+export interface InPassItemDetail {
+  TaxRate: number;
+  InPassID: number;
+  InPassMID: number;
+  InPassNo: string;
+  InPassTID: number;
+  OrderedQty: number;
+  Quantity: number;
+  OrderID: number;
+  OrderTID: number;
+  PurchaseRate: number;
+  Amount: number;
+  StockTypeID: number;
+  ItemName: string;
+  ItemID: number;
+  BillUnitID: number | null;
+  BillUnit: string | null;
+  BillQty: number;
+  BatchID: number;
+  SGSTPer: number | null;
+  CGSTPer: number | null;
+  IGSTPer: number | null;
+  UTGSTPer: number | null;
+  CESSPer: number | null;
+  VATPer: number | null;
+  PurchaseUnitID: number;
+  PurchaseUnit: string;
+  ItemUnitName: string;
+  SpecID: number | null;
+  Spec: string | null;
+  GstCategoryDesc: string;
+  GSTCategoryTID: number;
+}
+
+export interface FetchInPassItemDetailsParams {
+  ids: number[]; // selected InPassIDs, sent as comma-separated "2060,56"
+  invTaxTypeID: number;
+  companyId?: number;
+  finYearId?: number;
+}
+
+export interface DocumentAdditionDeductionHead {
+  DocumentAddID: number;
+  ServiceItemID: number;
+  ServiceItem: string;
+  HeadID: number;
+  TaxPercentage: number;
+  InvoiceTaxTypeID: number;
+  NoHsnItem: number;
+  TaxCategoryCode: string;
+  TaxCategoryId: number;
+  InvoiceTaxType: string;
+  TaxValue: number;
+  CurrencyID: number;
+  Currency: string;
+  SGST: number | null;
+  CGST: number | null;
+  IGST: number | null;
+  UTGST: number | null;
+  CESS: number | null;
+  VAT: number | null;
+  "NO-TAX": number | null;
+}
+
+export interface FetchDocumentAdditionDeductionHeadsParams {
+  documentId: number;
+  isAddition: boolean;
+  invoiceTaxTypeID: number;
+  CurrencyID: number;
+  companyId?: number;
+  finYearId?: number;
+}
+
 export interface ItemDetail {
   ItemID: number;
   ItemCode: string | null;
@@ -471,6 +544,293 @@ export interface SavePurchaseParams {
   finYearId?: number;
 }
 
+// GET /Purchase/GetSelectedPurchase?PurchaseID=...
+// Returns an envelope-wrapped single object: the purchase master with its detail lines, used to prefill the edit form.
+export interface SelectedPurchaseDetail {
+  PurchaseID: number;                 // the detail row's own ID (PurchaseTID)
+  PurchaseMasterID: number;
+  OrderDetailID: number | null;
+  ReceiptDetailID: number | null;
+  ItemID: number;
+  ItemName: string;
+  ItemCode: string;
+  ItemDescription: string | null;
+  BatchID: number | null;
+  BatchNo: string | null;
+  BatchName: string | null;
+  Quantity: number;
+  BillQty: number | null;
+  BillUnitID: number;
+  BillUnit: string | null;
+  PurchaseUnitID: number;
+  PurchaseUnit: string | null;
+  PurchaseUnitMutltiplier: number;
+  SalesUnitID: number;
+  ItemUnitName: string | null;
+  UnitMultiplier: number;
+  PurchaseRate: number;
+  SalesRate: number;
+  MRP: number;
+  WsRate: number;
+  Free: number;
+  DiscountPercentage: number;
+  DiscountAmount: number;
+  TaxOnMRP: boolean;
+  SGSTPer: number | null;
+  CGSTPer: number | null;
+  IGSTPer: number | null;
+  UTGSTPer: number | null;
+  CESSPer: number | null;
+  VATPer: number | null;
+  SGSTAmt: number | null;
+  CGSTAmt: number | null;
+  IGSTAmt: number | null;
+  UTGSTAmt: number | null;
+  CESSAmt: number | null;
+  VATAmt: number | null;
+  TDSAmt: number | null;
+  TDSPer: number | null;
+  TaxID: number | null;
+  TaxPercentage: number;
+  TaxRate: number;
+  ServiceTaxID: number | null;
+  ServiceTaxPercentage: number | null;
+  Amount: number;
+  SalesMargin: number;
+  SalesMarginPer: number | null;
+  NetPRate: number;
+  BarCode: string | null;
+  StockInLedgerID: number | null;
+  StockInID: number | null;
+  Returned: boolean;
+  ReturnQty: number;
+  InpassTID: number | null;
+  InpassMID: number | null;
+  InPassNo: string | null;
+  SpecID: number | null;
+  Spec: string | null;
+  SizeName: string | null;
+  DesignName: string | null;
+  OrderedQty: number | null;
+  CreditOrDebit: string | null;
+  CreditOrDebitName: string;
+  ServiceBillID: number | null;
+  Area: string | null;
+  PurchaseDate: string;
+  Label: string | null;
+  StockTypeID: number;
+  StoreID: number;
+  OldPurchaseRate: number;
+  OldSalesRate: number;
+  OldMRP: number;
+  OldBatchName: string | null;
+  OldManDate: string | null;
+  OldExpDate: string | null;
+  ManufactureDate: string | null;
+  ExpiaryDate: string | null;
+  TDSApplicableOn: number;
+  IndentDetailID: number | null;
+  OrderMasterID: number | null;
+  HeadID: number | null;
+  GstCategoryDesc: string | null;
+  ExactStockCheck: boolean;
+  QCApprove: boolean;
+  SalesInvoiceNo: boolean;
+  colDisabled: boolean | null;
+  CompanyID: number;
+  BranchID: number;
+  FinYearID: number;
+  Status: boolean;
+  UserID: number;
+  EntryDate: string;
+  ModifiedUserID: number | null;
+  ModifiedDate: string | null;
+  PurTGuid: string;
+}
+
+export interface SelectedPurchase {
+  PurchaseID: number;
+  InvoiceNo: string;                  // e.g. "PNV-47"
+  SalesPurchaseNo: string | null;
+  InvoiceDate: string;
+  SupInvoiceNo: string;
+  SupInvoiceDate: string | null;
+  SupInvoiceAmt: number | null;
+  InvoiceTypeID: number;
+  DebitHeadID: number | null;
+  OrderID: number | null;
+  GoodsReceiptID: number | null;
+  SupplierID: number;
+  SupplierName: string;
+  AgentID: number | null;
+  BankID: number | null;
+  BankName: string | null;
+  StoreID: number;
+  StoreName: string;
+  DocumentID: number;
+  DocumentName: string;
+  GSTTypeID: number;
+  DDNumber: string | null;
+  DDCancelDate: string | null;
+  ChequeDate: string | null;
+  TotalQuantity: number;
+  DiscountAmount: number | null;
+  BillwiseDiscountPer: number;
+  BillwiseDiscountAmt: number;
+  InvoiceTaxTypeID: number;
+  InvoiceTaxType: string;
+  TotalSGSTAmt: number | null;
+  TotalCGSTAmt: number | null;
+  TotalIGSTAmt: number | null;
+  TotalUTGSTAmt: number | null;
+  TotalCESSAmt: number | null;
+  TotalVATAmount: number;
+  TotalTDSAmt: number;
+  TotalCSTAmount: number | null;
+  TotalServiceTaxAmount: number | null;
+  TotalTCSAmt: number;
+  GrossAmount: number;
+  TotalDiscount: number | null;
+  TotalTax: number | null;
+  OtherAdditionalAmount: number | null;
+  OtherDeductionAmount: number | null;
+  RoundOffAmount: number;
+  NetAmount: number;
+  DiscTransID: number | null;
+  RoundOffTransID: number | null;
+  Returned: boolean;
+  Verified: boolean;
+  VerifiedUserID: number | null;
+  VerifiedDate: string | null;
+  Cancelled: boolean;
+  CancelledUserID: number | null;
+  CancelledDate: string | null;
+  Settled: boolean;
+  SettledAmount: number | null;
+  Remarks: string | null;
+  CompanyID: number;
+  BranchID: number;
+  FinYearID: number;
+  Status: boolean;
+  UserID: number;
+  EntryDate: string;
+  ModifiedUserID: number | null;
+  ModifiedDate: string | null;
+  PurMGuid: string;
+  PODocID: number | null;
+  CurrencyID: number;
+  CurrencyExchRate: number;
+  Currency: string;                   // e.g. "Rupees"
+  currencyInfo: string;               // e.g. "INR"
+  InpassNo: string | null;            // e.g. "GR-52, GR-6, GR-2, GR-9"
+  TDSHeadID: number | null;
+  TDSHeadName: string | null;
+  TDSPer: number | null;
+  TDSApplicableOn: number;
+  TDSPaidStatus: string | null;
+  TdsSplitInPer: number | null;
+  TCSHeadID: number | null;
+  TCSHeadName: string | null;
+  TCSPer: number | null;
+  TCSApplicableOn: number;
+  TCSPaidStatus: string | null;
+  TaxInTDS: boolean;
+  GstReverse: boolean;
+  IsGST: boolean;
+  GSTPayableHeadID: number;
+  TaxMasterID: number;
+  BillPurchaseDate: string | null;
+  MsgSent: boolean;
+  PaymentTypeID: number;
+  PaymentTypeName: string | null;
+  DebitHeadName: string | null;
+  HeadName: string | null;
+  DueDate: string | null;
+  PartyCreditLimitAmt: number;
+  PartyCreditLimitDays: number;
+  DrAmount: number;
+  CrAmount: number;
+  GrossTotal: number | null;
+  PreTotal: number | null;
+  VoucherTypeID: number;
+  Approve: boolean;
+  ApprovedBy: number | null;
+  ApprovedDate: string | null;
+  DisApprovedBy: number | null;
+  DisApprovedDate: string | null;
+  DisapproveRemark: string | null;
+  AgainstDocumentName: string | null;
+  DocumentTypeName: string | null;
+  DisplayDocName: string | null;
+  OrderNo: string | null;
+  IndentID: number | null;
+  GSTType: string | null;
+  LstPurchaseDetails: SelectedPurchaseDetail[] | null;
+  LstPurchaseAddTax: unknown[] | null;
+  LstPurchaseAdditionalDetails: unknown[] | null;
+  LstSalesPurchaseDetail: unknown[] | null;
+  LstPurchaseTaxSummaryT: unknown[] | null;
+}
+
+// POST /Purchase/UpdateChanges
+// Same shape as the save payload, plus PurchaseID and the extra fields the update call carries
+// (cheque / bank / approval). Fields that arrive null on update are widened to allow null.
+export interface UpdatePurchasePayload
+  extends Omit<
+    SavePurchasePayload,
+    "DocumentTypeName" | "AgainstDocID" | "AgainstDocumentName" | "InPassNo"
+  > {
+  PurchaseID: number;
+  DocumentTypeName: string | null;
+  AgainstDocID?: number;
+  AgainstDocumentName?: string | null;
+  InPassNo?: string;
+  InpassNo?: string | null;
+  ChequeDateStr?: string | null;
+  DDNumber?: string | null;
+  DDCancelDate?: string | null;
+  BankID?: number | null;
+  BankName?: string | null;
+  Approve?: boolean;
+  ApprovedBy?: number | null;
+  ApprovedDate?: string | null;
+  DisApprovedBy?: number | null;
+  DisApprovedDate?: string | null;
+  DisapproveRemark?: string | null;
+  Remarks?: string | null;
+  CompanyID?: number;
+  BranchID?: number;
+  FinYearID?: number;
+  Status?: boolean;
+  UserID?: number;
+  EntryDate?: string;
+  ModifiedUserID?: number | null;
+  ModifiedDate?: string | null;
+  PurMGuid?: string;
+  // Any other server field from GetSelectedPurchase can be passed through unchanged.
+  [key: string]: unknown;
+}
+
+// Server returns Success + Message (e.g. "Success"); Data is null, Approve is echoed back.
+export interface UpdatePurchaseResult {
+  Success: boolean;
+  Message: string;
+  PurchaseID: number;
+  Approve: boolean | null;
+}
+
+export interface UpdatePurchaseParams {
+  payload: UpdatePurchasePayload;
+  companyId?: number;                 // default 1
+  finYearId?: number;                 // default 2
+}
+
+export interface FetchSelectedPurchaseParams {
+  purchaseID: number;                 // e.g. 2293
+  companyId?: number;                 // default 1
+  finYearId?: number;                 // default 2
+}
+
 export interface FetchPurchaseParams {
   FromDate: string;
   ToDate: string;
@@ -571,6 +931,18 @@ export interface PurchaseState {
   inPassDetailsLoading: boolean;
   inPassDetailsError: string | null;
   inPassDetailsTotalRecords: number;
+  // ── InPass Item Details (by selected InPassIDs) ──
+  inPassItemDetails: InPassItemDetail[];
+  inPassItemDetailsLoading: boolean;
+  inPassItemDetailsError: string | null;
+
+  // Document addition / deduction heads (isAddition=true → additions, false → deductions)
+  additionHeads: DocumentAdditionDeductionHead[];
+  additionHeadsLoading: boolean;
+  additionHeadsError: string | null;
+  deductionHeads: DocumentAdditionDeductionHead[];
+  deductionHeadsLoading: boolean;
+  deductionHeadsError: string | null;
   // ── Item Details ──
   itemDetails: ItemDetail[];
   itemDetailsLoading: boolean;
@@ -579,6 +951,14 @@ export interface PurchaseState {
   selectedItemForPR: SelectedItemForPR | null;
   selectedItemForPRLoading: boolean;
   selectedItemForPRError: string | null;
+  // ── Selected Purchase (edit) ──
+  selectedPurchase: SelectedPurchase | null;
+  selectedPurchaseLoading: boolean;
+  selectedPurchaseError: string | null;
+  // ── Update Purchase ──
+  updatePurchaseLoading: boolean;
+  updatePurchaseError: string | null;
+  updatePurchaseResult: UpdatePurchaseResult | null;
   // ── Save Purchase ──
   savePurchaseLoading: boolean;
   savePurchaseError: string | null;
@@ -665,6 +1045,17 @@ const initialState: PurchaseState = {
   inPassDetailsLoading: false,
   inPassDetailsError: null,
   inPassDetailsTotalRecords: 0,
+  // ── InPass Item Details (by selected InPassIDs) ──
+  inPassItemDetails: [],
+  inPassItemDetailsLoading: false,
+  inPassItemDetailsError: null,
+
+  additionHeads: [],
+  additionHeadsLoading: false,
+  additionHeadsError: null,
+  deductionHeads: [],
+  deductionHeadsLoading: false,
+  deductionHeadsError: null,
   // ── Item Details ──
   itemDetails: [],
   itemDetailsLoading: false,
@@ -673,6 +1064,14 @@ const initialState: PurchaseState = {
   selectedItemForPR: null,
   selectedItemForPRLoading: false,
   selectedItemForPRError: null,
+  // ── Selected Purchase (edit) ──
+  selectedPurchase: null,
+  selectedPurchaseLoading: false,
+  selectedPurchaseError: null,
+  // ── Update Purchase ──
+  updatePurchaseLoading: false,
+  updatePurchaseError: null,
+  updatePurchaseResult: null,
   // ── Save Purchase ──
   savePurchaseLoading: false,
   savePurchaseError: null,
@@ -1383,6 +1782,114 @@ export const fetchInPassDetails = createAsyncThunk<
   }
 );
 
+export const fetchInPassItemDetails = createAsyncThunk<
+  InPassItemDetail[],
+  FetchInPassItemDetailsParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchase/fetchInPassItemDetails",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const { ids, invTaxTypeID, companyId = 1, finYearId = 2 } = params;
+
+    try {
+      const url = new URL(
+        "https://erp.glitzit.com/service/api/Purchase/InpassDetailsForPurchaseByInPassID"
+      );
+      url.searchParams.set("ids", ids.join(","));
+      url.searchParams.set("invTaxTypeID", String(invTaxTypeID));
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+          "x-company-id": String(companyId),
+          "x-finyear-id": String(finYearId),
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: { Server: { Success: boolean; Message: string; Data: InPassItemDetail[] } } =
+        await response.json();
+
+      if (!json.Server?.Success) {
+        return rejectWithValue(json.Server?.Message || "API returned failure");
+      }
+
+      return json.Server.Data;
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
+export const fetchDocumentAdditionDeductionHeads = createAsyncThunk<
+  DocumentAdditionDeductionHead[],
+  FetchDocumentAdditionDeductionHeadsParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchase/fetchDocumentAdditionDeductionHeads",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const {
+      documentId,
+      isAddition,
+      invoiceTaxTypeID,
+      CurrencyID,
+      companyId = 1,
+      finYearId = 2,
+    } = params;
+
+    try {
+      const url = new URL(
+        "https://erp.glitzit.com/service/api/DocumentM/GetDocumentAdditionDeductionHeads"
+      );
+      url.searchParams.set("documentId", String(documentId));
+      url.searchParams.set("isAddition", String(isAddition));
+      url.searchParams.set("invoiceTaxTypeID", String(invoiceTaxTypeID));
+      url.searchParams.set("CurrencyID", String(CurrencyID));
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+          "x-company-id": String(companyId),
+          "x-finyear-id": String(finYearId),
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: {
+        Server: { Success: boolean; Message: string | null; Data: DocumentAdditionDeductionHead[] };
+      } = await response.json();
+
+      if (!json.Server?.Success) {
+        return rejectWithValue(json.Server?.Message || "API returned failure");
+      }
+
+      return json.Server.Data ?? [];
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
 export const fetchItemDetails = createAsyncThunk<
   ItemDetail[],
   FetchItemDetailsParams | void,
@@ -1476,6 +1983,117 @@ export const fetchSelectedItemForPR = createAsyncThunk<
       }
 
       return json.Server.Data[0]; // API always returns a single-element array
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
+// GET /Purchase/GetSelectedPurchase?PurchaseID=... — envelope-wrapped single object
+export const fetchSelectedPurchase = createAsyncThunk<
+  SelectedPurchase,
+  FetchSelectedPurchaseParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchase/fetchSelectedPurchase",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const { purchaseID, companyId = 1, finYearId = 2 } = params;
+
+    try {
+      const url = new URL(
+        "https://erp.glitzit.com/service/api/Purchase/GetSelectedPurchase"
+      );
+      url.searchParams.set("PurchaseID", String(purchaseID));
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+          "x-company-id": String(companyId),
+          "x-finyear-id": String(finYearId),
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: { Server: { Success: boolean; Message: string; Data: SelectedPurchase | null } } =
+        await response.json();
+
+      if (!json.Server?.Success || !json.Server.Data) {
+        return rejectWithValue(json.Server?.Message || "Failed to load purchase");
+      }
+
+      return json.Server.Data;
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
+// POST /Purchase/UpdateChanges — envelope-wrapped; Data is null
+export const updatePurchase = createAsyncThunk<
+  UpdatePurchaseResult,
+  UpdatePurchaseParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchase/updatePurchase",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const { payload, companyId = 1, finYearId = 2 } = params;
+
+    try {
+      const response = await fetch(
+        "https://erp.glitzit.com/service/api/Purchase/UpdateChanges",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: token,
+            "x-company-id": String(companyId),
+            "x-finyear-id": String(finYearId),
+          },
+          body: JSON.stringify(payload),
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: {
+        Server: {
+          Success: boolean;
+          Message: string;
+          MessageId: string | null;
+          Data: unknown;
+          Id: number;
+          Info: string | null;
+          Approve: boolean | null;
+        };
+      } = await response.json();
+
+      if (!json.Server?.Success) {
+        return rejectWithValue(json.Server?.Message || "Failed to update purchase");
+      }
+
+      return {
+        Success: true,
+        Message: json.Server.Message,
+        PurchaseID: payload.PurchaseID,
+        Approve: json.Server.Approve ?? null,
+      };
     } catch (err: unknown) {
       return rejectWithValue(err instanceof Error ? err.message : "Network error");
     }
@@ -1629,6 +2247,16 @@ const purchaseSlice = createSlice({
       state.inPassDetailsError = null;
       state.inPassDetailsTotalRecords = 0;
     },
+    clearInPassItemDetails(state) {
+      state.inPassItemDetails = [];
+      state.inPassItemDetailsError = null;
+    },
+    clearDocumentAdditionDeductionHeads(state) {
+      state.additionHeads = [];
+      state.additionHeadsError = null;
+      state.deductionHeads = [];
+      state.deductionHeadsError = null;
+    },
     clearItemDetails(state) {
       state.itemDetails = [];
       state.itemDetailsError = null;
@@ -1636,6 +2264,15 @@ const purchaseSlice = createSlice({
     clearSelectedItemForPR: (state) => {
       state.selectedItemForPR = null;
       state.selectedItemForPRError = null;
+    },
+    clearSelectedPurchase: (state) => {
+      state.selectedPurchase = null;
+      state.selectedPurchaseError = null;
+    },
+    clearUpdatePurchase: (state) => {
+      state.updatePurchaseLoading = false;
+      state.updatePurchaseError = null;
+      state.updatePurchaseResult = null;
     },
     clearSavePurchase: (state) => {
       state.savePurchaseLoading = false;
@@ -1889,6 +2526,56 @@ const purchaseSlice = createSlice({
         state.inPassDetailsError = action.payload ?? "Failed to load InPass details";
       })
 
+      // ── fetchInPassItemDetails ────────────────────────────────────────────
+      .addCase(fetchInPassItemDetails.pending, (state) => {
+        state.inPassItemDetailsLoading = true;
+        state.inPassItemDetailsError = null;
+      })
+      .addCase(
+        fetchInPassItemDetails.fulfilled,
+        (state, action: PayloadAction<InPassItemDetail[]>) => {
+          state.inPassItemDetailsLoading = false;
+          state.inPassItemDetails = action.payload;
+        }
+      )
+      .addCase(fetchInPassItemDetails.rejected, (state, action) => {
+        state.inPassItemDetailsLoading = false;
+        state.inPassItemDetailsError = action.payload ?? "Failed to load InPass item details";
+      })
+
+      // ── fetchDocumentAdditionDeductionHeads ───────────────────────────────
+      .addCase(fetchDocumentAdditionDeductionHeads.pending, (state, action) => {
+        if (action.meta.arg.isAddition) {
+          state.additionHeadsLoading = true;
+          state.additionHeadsError = null;
+        } else {
+          state.deductionHeadsLoading = true;
+          state.deductionHeadsError = null;
+        }
+      })
+      .addCase(
+        fetchDocumentAdditionDeductionHeads.fulfilled,
+        (state, action) => {
+          if (action.meta.arg.isAddition) {
+            state.additionHeadsLoading = false;
+            state.additionHeads = action.payload;
+          } else {
+            state.deductionHeadsLoading = false;
+            state.deductionHeads = action.payload;
+          }
+        }
+      )
+      .addCase(fetchDocumentAdditionDeductionHeads.rejected, (state, action) => {
+        const msg = action.payload ?? "Failed to load addition/deduction heads";
+        if (action.meta.arg.isAddition) {
+          state.additionHeadsLoading = false;
+          state.additionHeadsError = msg;
+        } else {
+          state.deductionHeadsLoading = false;
+          state.deductionHeadsError = msg;
+        }
+      })
+
       // ── fetchItemDetails ──────────────────────────────────────────────────
       .addCase(fetchItemDetails.pending, (state) => {
         state.itemDetailsLoading = true;
@@ -1923,6 +2610,39 @@ const purchaseSlice = createSlice({
       })
 
       // ── savePurchase ──────────────────────────────────────────────────────
+      // ── fetchSelectedPurchase ─────────────────────────────────────────────
+      .addCase(fetchSelectedPurchase.pending, (state) => {
+        state.selectedPurchaseLoading = true;
+        state.selectedPurchaseError = null;
+      })
+      .addCase(
+        fetchSelectedPurchase.fulfilled,
+        (state, action: PayloadAction<SelectedPurchase>) => {
+          state.selectedPurchaseLoading = false;
+          state.selectedPurchase = action.payload;
+        }
+      )
+      .addCase(fetchSelectedPurchase.rejected, (state, action) => {
+        state.selectedPurchaseLoading = false;
+        state.selectedPurchaseError = action.payload ?? "Failed to load purchase";
+      })
+      // ── updatePurchase ────────────────────────────────────────────────────
+      .addCase(updatePurchase.pending, (state) => {
+        state.updatePurchaseLoading = true;
+        state.updatePurchaseError = null;
+        state.updatePurchaseResult = null;
+      })
+      .addCase(
+        updatePurchase.fulfilled,
+        (state, action: PayloadAction<UpdatePurchaseResult>) => {
+          state.updatePurchaseLoading = false;
+          state.updatePurchaseResult = action.payload;
+        }
+      )
+      .addCase(updatePurchase.rejected, (state, action) => {
+        state.updatePurchaseLoading = false;
+        state.updatePurchaseError = action.payload ?? "Failed to update purchase";
+      })
       .addCase(savePurchase.pending, (state) => {
         state.savePurchaseLoading = true;
         state.savePurchaseError = null;
@@ -1964,8 +2684,12 @@ export const {
   clearAccountHeads,
   clearAccountHeadDefault,
   clearInPassDetails,
+  clearInPassItemDetails,
+  clearDocumentAdditionDeductionHeads,
   clearItemDetails,
   clearSelectedItemForPR,
+  clearSelectedPurchase,
+  clearUpdatePurchase,
   clearSavePurchase,
 } = purchaseSlice.actions;
 

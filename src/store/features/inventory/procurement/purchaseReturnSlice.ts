@@ -262,12 +262,12 @@ export interface SavePurchaseReturnBody {
     RoundOff: boolean;
     TaxPercHead: string;
     TaxAmountHead: string;
-    Remarks: string;
+    Remarks?: string;
     SupInvoiceDate: string | null;
     ChequeDate: string | null;
     LstPurchaseReturnDetails: PurchaseReturnDetailBody[];
-    RoundOffAmount: number;
-    RoundOffAmountBase: number;
+    RoundOffAmount?: number;
+    RoundOffAmountBase?: number;
 }
 
 export interface SavePurchaseReturnResult {

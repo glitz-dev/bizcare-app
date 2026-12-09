@@ -300,6 +300,31 @@ export interface StoreStartWith {
     CompanyStore: boolean | null;
 }
 
+// GET PartyCategories/GetPartyCategoryStartWith/?startWith= (flat array)
+export interface PartyCategoryItem {
+    ID: number;
+    PartyCategory: string;
+}
+
+// GET Company/GetTaxPayerTypeStartWith/?startWith= (flat array)
+export interface TaxPayerTypeItem {
+    TaxPayerTypeId: number;
+    TaxPayerType: string;
+    TaxApplicable: boolean;
+}
+
+// GET CommonUtility/GetCountryStartwith/?startWith= (Server envelope)
+export interface CountryItem {
+    CountryID: number;
+    CountryName: string;
+}
+
+// GET CommonUtility/GetStateStartwith/?CountryID=&startWith= (Server envelope)
+export interface StateItem {
+    StateID: number;
+    StateName: string;
+}
+
 export interface SalesOrderListItem {
     SalesOrderID: number;
     SalesOrderNo: string;
@@ -453,6 +478,40 @@ export interface SaveSalesOrderPayload {
     TotalVATAmount: number;
 }
 
+// POST Party/CreateNewParty (response is plain text "OK")
+export interface CreateNewPartyPayload {
+    PartyID: number;
+    PartyCode: string;
+    PartyName: string;
+    PartyAcHeadName: string;
+    PartyPhone1: string;
+    PartyCategoryID: number;
+    PartyCategory: string;
+    TaxPayerTypeID: number;
+    TaxPayerType: string;
+    TaxApplicable: boolean;
+    CurrencyID: number;
+    Currency: string;
+    CountryName: string;
+    StateName: string;
+    PartyCreditLimitAmt: string;
+    PartyCreditLimitDays: string;
+    DrorCr: string;
+    Active: boolean;
+    Common: boolean;
+    StoreID: number | null;
+    StoreName: string;
+    PartyMasterT: null;
+    PartyBankT: any[];
+    LoyalityCardCutomerT: { IsValid: boolean };
+    LstCustomerItems: any[];
+    LstCustomerSizes: any[];
+    LstCustomerSampleAddress: any[];
+    LstCustomerSampleAddressDetails: { Name: string };
+    LstCustomerShippingAddress: any[];
+    LstCustomerShippingAddressDetails: { ShippingName: string };
+}
+
 export interface SaveSalesOrderResult {
     Success: boolean;
     Message: string;
@@ -581,6 +640,22 @@ export interface SalesOrderState {
     storeStartWithLoading: boolean;
     storeStartWithError: string | null;
 
+    partyCategories: PartyCategoryItem[];
+    partyCategoriesLoading: boolean;
+    partyCategoriesError: string | null;
+
+    taxPayerTypes: TaxPayerTypeItem[];
+    taxPayerTypesLoading: boolean;
+    taxPayerTypesError: string | null;
+
+    countries: CountryItem[];
+    countriesLoading: boolean;
+    countriesError: string | null;
+
+    states: StateItem[];
+    statesLoading: boolean;
+    statesError: string | null;
+
     salesOrders: SalesOrderListItem[];
     salesOrdersLoading: boolean;
     salesOrdersError: string | null;
@@ -588,6 +663,10 @@ export interface SalesOrderState {
     saveSalesOrderResult: SaveSalesOrderResult | null;
     saveSalesOrderLoading: boolean;
     saveSalesOrderError: string | null;
+
+    createNewPartyResult: string | null;
+    createNewPartyLoading: boolean;
+    createNewPartyError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -709,6 +788,22 @@ const initialState: SalesOrderState = {
     storeStartWithLoading: false,
     storeStartWithError: null,
 
+    partyCategories: [],
+    partyCategoriesLoading: false,
+    partyCategoriesError: null,
+
+    taxPayerTypes: [],
+    taxPayerTypesLoading: false,
+    taxPayerTypesError: null,
+
+    countries: [],
+    countriesLoading: false,
+    countriesError: null,
+
+    states: [],
+    statesLoading: false,
+    statesError: null,
+
     salesOrders: [],
     salesOrdersLoading: false,
     salesOrdersError: null,
@@ -716,6 +811,10 @@ const initialState: SalesOrderState = {
     saveSalesOrderResult: null,
     saveSalesOrderLoading: false,
     saveSalesOrderError: null,
+
+    createNewPartyResult: null,
+    createNewPartyLoading: false,
+    createNewPartyError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -2185,6 +2284,227 @@ export const saveSalesOrder = createAsyncThunk<
     }
 );
 
+export const fetchPartyCategories = createAsyncThunk<
+    PartyCategoryItem[],
+    { startWith?: string; companyId?: number; finYearId?: number } | void,
+    { state: RootState; rejectValue: string }
+>(
+    "salesOrder/fetchPartyCategories",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const startWith = params?.startWith ?? "";
+        const companyId = params?.companyId ?? 1;
+        const finYearId = params?.finYearId ?? 2;
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/PartyCategories/GetPartyCategoryStartWith/"
+            );
+            url.searchParams.set("startWith", startWith);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: PartyCategoryItem[] = await response.json();
+
+            return json;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const fetchTaxPayerTypes = createAsyncThunk<
+    TaxPayerTypeItem[],
+    { startWith?: string; companyId?: number; finYearId?: number } | void,
+    { state: RootState; rejectValue: string }
+>(
+    "salesOrder/fetchTaxPayerTypes",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const startWith = params?.startWith ?? "";
+        const companyId = params?.companyId ?? 1;
+        const finYearId = params?.finYearId ?? 2;
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/Company/GetTaxPayerTypeStartWith/"
+            );
+            url.searchParams.set("startWith", startWith);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: TaxPayerTypeItem[] = await response.json();
+
+            return json;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const fetchCountries = createAsyncThunk<
+    CountryItem[],
+    { startWith?: string; companyId?: number; finYearId?: number } | void,
+    { state: RootState; rejectValue: string }
+>(
+    "salesOrder/fetchCountries",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const startWith = params?.startWith ?? "";
+        const companyId = params?.companyId ?? 1;
+        const finYearId = params?.finYearId ?? 2;
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/CommonUtility/GetCountryStartwith/"
+            );
+            url.searchParams.set("startWith", startWith);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<CountryItem[]> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(
+                    json.Server?.Message || "Failed to fetch countries"
+                );
+            }
+
+            return json.Server.Data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const fetchStates = createAsyncThunk<
+    StateItem[],
+    { countryId: number; startWith?: string; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "salesOrder/fetchStates",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const startWith = params.startWith ?? "";
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/CommonUtility/GetStateStartwith/"
+            );
+            url.searchParams.set("CountryID", String(params.countryId));
+            url.searchParams.set("startWith", startWith);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<StateItem[]> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(
+                    json.Server?.Message || "Failed to fetch states"
+                );
+            }
+
+            return json.Server.Data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const createNewParty = createAsyncThunk<
+    string,
+    { body: CreateNewPartyPayload; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "salesOrder/createNewParty",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const response = await fetch(
+                "https://erp.glitzit.com/service/api/Party/CreateNewParty",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: token,
+                        "x-company-id": String(companyId),
+                        "x-finyear-id": String(finYearId),
+                    },
+                    body: JSON.stringify(params.body),
+                }
+            );
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // API returns plain text "OK" on success (not JSON)
+            const text = (await response.text()).replace(/^"|"$/g, "").trim();
+
+            if (text.toUpperCase() !== "OK") {
+                return rejectWithValue(text || "Failed to create party");
+            }
+
+            return text;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const salesOrderSlice = createSlice({
     name: "salesOrder",
     initialState,
@@ -2305,9 +2625,29 @@ const salesOrderSlice = createSlice({
             state.storeStartWith = [];
             state.storeStartWithError = null;
         },
+        clearPartyCategories(state) {
+            state.partyCategories = [];
+            state.partyCategoriesError = null;
+        },
+        clearTaxPayerTypes(state) {
+            state.taxPayerTypes = [];
+            state.taxPayerTypesError = null;
+        },
+        clearCountries(state) {
+            state.countries = [];
+            state.countriesError = null;
+        },
+        clearStates(state) {
+            state.states = [];
+            state.statesError = null;
+        },
         clearSalesOrders(state) {
             state.salesOrders = [];
             state.salesOrdersError = null;
+        },
+        clearCreateNewParty(state) {
+            state.createNewPartyResult = null;
+            state.createNewPartyError = null;
         },
         clearSaveSalesOrder(state) {
             state.saveSalesOrderResult = null;
@@ -2725,6 +3065,62 @@ const salesOrderSlice = createSlice({
                 state.storeStartWithError = action.payload ?? "Unknown error";
             })
 
+            // Party Categories
+            .addCase(fetchPartyCategories.pending, (state) => {
+                state.partyCategoriesLoading = true;
+                state.partyCategoriesError = null;
+            })
+            .addCase(fetchPartyCategories.fulfilled, (state, action) => {
+                state.partyCategoriesLoading = false;
+                state.partyCategories = action.payload;
+            })
+            .addCase(fetchPartyCategories.rejected, (state, action) => {
+                state.partyCategoriesLoading = false;
+                state.partyCategoriesError = action.payload ?? "Unknown error";
+            })
+
+            // Tax Payer Types
+            .addCase(fetchTaxPayerTypes.pending, (state) => {
+                state.taxPayerTypesLoading = true;
+                state.taxPayerTypesError = null;
+            })
+            .addCase(fetchTaxPayerTypes.fulfilled, (state, action) => {
+                state.taxPayerTypesLoading = false;
+                state.taxPayerTypes = action.payload;
+            })
+            .addCase(fetchTaxPayerTypes.rejected, (state, action) => {
+                state.taxPayerTypesLoading = false;
+                state.taxPayerTypesError = action.payload ?? "Unknown error";
+            })
+
+            // Countries
+            .addCase(fetchCountries.pending, (state) => {
+                state.countriesLoading = true;
+                state.countriesError = null;
+            })
+            .addCase(fetchCountries.fulfilled, (state, action) => {
+                state.countriesLoading = false;
+                state.countries = action.payload;
+            })
+            .addCase(fetchCountries.rejected, (state, action) => {
+                state.countriesLoading = false;
+                state.countriesError = action.payload ?? "Unknown error";
+            })
+
+            // States
+            .addCase(fetchStates.pending, (state) => {
+                state.statesLoading = true;
+                state.statesError = null;
+            })
+            .addCase(fetchStates.fulfilled, (state, action) => {
+                state.statesLoading = false;
+                state.states = action.payload;
+            })
+            .addCase(fetchStates.rejected, (state, action) => {
+                state.statesLoading = false;
+                state.statesError = action.payload ?? "Unknown error";
+            })
+
             // Sales Orders List
             .addCase(fetchSalesOrders.pending, (state) => {
                 state.salesOrdersLoading = true;
@@ -2737,6 +3133,21 @@ const salesOrderSlice = createSlice({
             .addCase(fetchSalesOrders.rejected, (state, action) => {
                 state.salesOrdersLoading = false;
                 state.salesOrdersError = action.payload ?? "Unknown error";
+            })
+
+            // Create New Party
+            .addCase(createNewParty.pending, (state) => {
+                state.createNewPartyLoading = true;
+                state.createNewPartyError = null;
+                state.createNewPartyResult = null;
+            })
+            .addCase(createNewParty.fulfilled, (state, action) => {
+                state.createNewPartyLoading = false;
+                state.createNewPartyResult = action.payload;
+            })
+            .addCase(createNewParty.rejected, (state, action) => {
+                state.createNewPartyLoading = false;
+                state.createNewPartyError = action.payload ?? "Unknown error";
             })
 
             // Save Sales Order
@@ -2758,6 +3169,6 @@ const salesOrderSlice = createSlice({
 
 // ─── Actions & Reducer ────────────────────────────────────────────────────────
 
-export const { clearBaseCurrency, clearSalesOrderDocuments, clearLoggedInCompany, clearPaymentTypes, clearDefaultSupplyType, clearCompanyCurrency, clearItemsCompanies, clearDefaultStatus, clearPendingSalesQuotations, clearStatusForCompleted, clearInvPreference, clearUserTableColumns, clearCurrentUser, clearDefaultPartyCategory, clearCurrencyList, clearDefaultStockTypes, clearGstEnable, clearItemQualities, clearUserFormWiseDocuments, clearVendors, clearInvoiceTaxTypes, clearBanks, clearPaymentTerms, clearCustomers, clearCustomerCodes, clearProductDetails, clearProductionItemDetail, clearDefaultStore, clearStoreStartWith, clearSalesOrders, clearSaveSalesOrder, resetSalesOrder } = salesOrderSlice.actions;
+export const { clearBaseCurrency, clearSalesOrderDocuments, clearLoggedInCompany, clearPaymentTypes, clearDefaultSupplyType, clearCompanyCurrency, clearItemsCompanies, clearDefaultStatus, clearPendingSalesQuotations, clearStatusForCompleted, clearInvPreference, clearUserTableColumns, clearCurrentUser, clearDefaultPartyCategory, clearCurrencyList, clearDefaultStockTypes, clearGstEnable, clearItemQualities, clearUserFormWiseDocuments, clearVendors, clearInvoiceTaxTypes, clearBanks, clearPaymentTerms, clearCustomers, clearCustomerCodes, clearProductDetails, clearProductionItemDetail, clearDefaultStore, clearStoreStartWith, clearPartyCategories, clearTaxPayerTypes, clearCountries, clearStates, clearSalesOrders, clearCreateNewParty, clearSaveSalesOrder, resetSalesOrder } = salesOrderSlice.actions;
 
 export default salesOrderSlice.reducer;
