@@ -21,6 +21,10 @@ import { fetchAllGeneralPreference } from "../../store/features/settings/systems
 
 const ITEMS_PER_PAGE_OPTIONS = [15, 25, 50, 100];
 
+// ─── Shared style tokens (mirrors Bank.tsx) ──────────────────────────────────
+const pageBtnCls =
+  "h-8 w-8 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 cursor-pointer";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 interface PreferenceRow {
@@ -37,6 +41,7 @@ function getColumns(onEdit: (row: PreferenceRow) => void): Column<PreferenceRow>
       key: "moduleName",
       name: "Module Name",
       width: 240,
+      resizable: true,
       renderHeaderCell: (props) => (
         <FilterHeader
           column={props.column}
@@ -45,7 +50,7 @@ function getColumns(onEdit: (row: PreferenceRow) => void): Column<PreferenceRow>
         />
       ),
       renderCell: ({ row }) => (
-        <span className="font-semibold text-[11px] tracking-wide text-slate-500 uppercase">
+        <span className="font-semibold text-[11px] tracking-wide text-slate-500 dark:text-slate-400 uppercase">
           {row.moduleName}
         </span>
       ),
@@ -53,6 +58,7 @@ function getColumns(onEdit: (row: PreferenceRow) => void): Column<PreferenceRow>
     {
       key: "functionName",
       name: "Function Name",
+      resizable: true,
       renderHeaderCell: (props) => (
         <FilterHeader
           column={props.column}
@@ -60,13 +66,20 @@ function getColumns(onEdit: (row: PreferenceRow) => void): Column<PreferenceRow>
           onFilterChange={(props as any).onFilterChange}
         />
       ),
-      renderCell: ({ row }) => <span className="text-slate-700">{row.functionName}</span>,
+      renderCell: ({ row }) => (
+        <span className="text-slate-700 dark:text-slate-200">{row.functionName}</span>
+      ),
     },
     {
       key: "actions",
       name: "Actions",
-      width: 90,
-      renderCell: ({ row }) => <ActionsCell row={row} onEdit={() => onEdit(row)} />,
+      width: 110,
+      resizable: false,
+      renderCell: ({ row }) => (
+        <div className="flex items-center justify-center h-full">
+          <ActionsCell row={row} onEdit={() => onEdit(row)} />
+        </div>
+      ),
     },
   ];
 }
@@ -126,7 +139,7 @@ export default function GeneralPreference() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
       <PageHeader
         title="GENERAL PREFERENCE"
         subtitle="System-wide module preferences"
@@ -136,93 +149,101 @@ export default function GeneralPreference() {
         onCreateClick={() => setShowCreate(true)}
       />
 
-      <div className="p-5 space-y-3">
-        {/* ── Table ───────────────────────────────────────────────────── */}
-        {generalPreferenceListLoading ? (
-          <div className="rounded-md border border-slate-200 bg-white p-6 text-center text-sm text-slate-500">
-            Loading preferences…
-          </div>
-        ) : generalPreferenceListError ? (
-          <div className="rounded-md border border-red-200 bg-red-50 p-6 text-center text-sm text-red-600">
-            {generalPreferenceListError}
-          </div>
-        ) : (
-          <DataTable columns={columns} rows={rows} rowKey="id" />
-        )}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-3 bg-slate-50/30 dark:bg-slate-950">
+          {/* ── Table ───────────────────────────────────────────────────── */}
+          {generalPreferenceListLoading ? (
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 text-center text-sm text-slate-500 dark:text-slate-400">
+              Loading preferences…
+            </div>
+          ) : generalPreferenceListError ? (
+            <div className="rounded-lg border border-red-200 dark:border-red-900/50 bg-red-50 dark:bg-red-900/20 p-6 text-center text-sm text-red-600 dark:text-red-400">
+              {generalPreferenceListError}
+            </div>
+          ) : (
+            <div className="bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <DataTable columns={columns} rows={rows} rowKey="id" />
+            </div>
+          )}
 
-        {/* ── Pagination ─────────────────────────────────────────────── */}
-        <div className="flex flex-wrap items-center justify-between gap-3 px-2">
-          <div className="flex items-center gap-1.5">
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={currentPage <= 1}
-              onClick={() => goToPage(1)}
-              className="h-8 w-8 bg-white"
-            >
-              <ChevronsLeft size={14} />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={currentPage <= 1}
-              onClick={() => goToPage(currentPage - 1)}
-              className="h-8 w-8 bg-white"
-            >
-              <ChevronLeft size={14} />
-            </Button>
+          {/* ── Pagination ─────────────────────────────────────────────── */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800 px-4 py-3">
+            <div className="flex items-center gap-1.5">
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={currentPage <= 1}
+                onClick={() => goToPage(1)}
+                className={pageBtnCls}
+              >
+                <ChevronsLeft size={14} />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={currentPage <= 1}
+                onClick={() => goToPage(currentPage - 1)}
+                className={pageBtnCls}
+              >
+                <ChevronLeft size={14} />
+              </Button>
 
-            <Input
-              value={pageInput}
-              onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ""))}
-              onBlur={() => goToPage(Number(pageInput) || 1)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") goToPage(Number(pageInput) || 1);
-              }}
-              className="h-8 w-12 text-center text-xs"
-            />
-            <span className="text-xs text-slate-500 whitespace-nowrap">/ {totalPages}</span>
+              <Input
+                value={pageInput}
+                onChange={(e) => setPageInput(e.target.value.replace(/[^0-9]/g, ""))}
+                onBlur={() => goToPage(Number(pageInput) || 1)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") goToPage(Number(pageInput) || 1);
+                }}
+                className="h-8 w-12 text-center text-xs border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 focus-visible:ring-1"
+              />
+              <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                / {totalPages}
+              </span>
 
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={currentPage >= totalPages}
-              onClick={() => goToPage(currentPage + 1)}
-              className="h-8 w-8 bg-white"
-            >
-              <ChevronRight size={14} />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon"
-              disabled={currentPage >= totalPages}
-              onClick={() => goToPage(totalPages)}
-              className="h-8 w-8 bg-white"
-            >
-              <ChevronsRight size={14} />
-            </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={currentPage >= totalPages}
+                onClick={() => goToPage(currentPage + 1)}
+                className={pageBtnCls}
+              >
+                <ChevronRight size={14} />
+              </Button>
+              <Button
+                variant="outline"
+                size="icon"
+                disabled={currentPage >= totalPages}
+                onClick={() => goToPage(totalPages)}
+                className={pageBtnCls}
+              >
+                <ChevronsRight size={14} />
+              </Button>
 
-            <select
-              value={itemsPerPage}
-              onChange={(e) => {
-                setItemsPerPage(Number(e.target.value));
-                goToPage(1);
-              }}
-              className="h-8 rounded-md border border-slate-200 bg-white text-xs px-2 text-slate-600 focus:outline-none focus:ring-1 focus:ring-[#004687]/30 cursor-pointer"
-            >
-              {ITEMS_PER_PAGE_OPTIONS.map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <span className="text-xs text-slate-500 whitespace-nowrap">items per page</span>
-          </div>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => {
+                  setItemsPerPage(Number(e.target.value));
+                  goToPage(1);
+                }}
+                className="h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs px-2 text-slate-600 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#004687]/30 dark:focus:ring-blue-400/40 cursor-pointer dark:[color-scheme:dark]"
+              >
+                {ITEMS_PER_PAGE_OPTIONS.map((n) => (
+                  <option key={n} value={n}>
+                    {n}
+                  </option>
+                ))}
+              </select>
+              <span className="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">
+                items per page
+              </span>
+            </div>
 
-          <div className="text-xs text-slate-500 font-medium">
-            {rows.length
-              ? `${rangeStart} - ${rangeEnd} of ${totalEntries} items`
-              : "No entries found"}
+            <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+              {rows.length
+                ? `${rangeStart} - ${rangeEnd} of ${totalEntries} items`
+                : "No entries found"}
+            </div>
           </div>
         </div>
       </div>

@@ -479,6 +479,129 @@ export interface RetailInvoiceOnlymatsResult {
     rowsPerPage: number;
 }
 
+// GET /service/api/RetailInvoiceOnlymat/GetSelectedRetailInvoiceOnlymat?InvoiceID=
+// Server envelope; Data is a single object (not an array)
+export interface SelectedRetailInvoiceLine {
+    SalesTID: number;
+    SalesMID: number;
+    ItemID: number;
+    ItemCode: string;
+    ItemName: string;
+    ItemDescription: string | null;
+    BatchID: number | null;
+    Quantity: number;
+    SoldQuantity: number;
+    SalesRate: number;
+    UnitMultiplier: number;
+    DiscountPercentage: number;
+    DiscountAmount: number;
+    TaxID: number | null;
+    TaxPercentage: number;
+    TaxAmount: number;
+    Amount: number;
+    GrossAmount: number;
+    TotalAmount: number;
+    SalesUnitID: number;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    SGSTPer: number | null;
+    CGSTPer: number | null;
+    IGSTPer: number | null;
+    UTGSTPer: number | null;
+    CESSPer: number | null;
+    VATPer: number | null;
+    SGSTAmt: number | null;
+    CGSTAmt: number | null;
+    IGSTAmt: number | null;
+    UTGSTAmt: number | null;
+    CESSAmt: number | null;
+    VATAmt: number | null;
+    // Remaining nullable server fields are passed through untouched
+    [key: string]: any;
+}
+
+export interface SelectedRetailInvoice {
+    SalesID: number;
+    SalesNo: string;
+    SalesDate: string;
+    DocumentID: number;
+    DocumentName: string;
+    CustomerID: number;
+    CustomerName: string;
+    StoreID: number;
+    StoreName: string;
+    StateID: number;
+    StateName: string;
+    CurrencyID: number;
+    Currency: string;
+    CurrencyCode: string;
+    ExRate: number;
+    InvoiceTaxTypeID: number;
+    InvoiceTaxType: string;
+    GSTTypeID: number;
+    GSTType: string;
+    PaymentTypeID: number;
+    PaymentTypeName: string;
+    IsGST: boolean;
+    TotalQuantity: number;
+    TotalSGSTAmt: number;
+    TotalCGSTAmt: number;
+    TotalIGSTAmt: number;
+    TotalUTGSTAmt: number;
+    TotalCESSAmt: number;
+    TotalVATAmount: number;
+    TotalDiscount: number;
+    TotalTax: number;
+    GrossAmount: number;
+    NetAmount: number;
+    OtherAdditionalAmount: number;
+    OtherDeductionAmount: number;
+    Settled: boolean;
+    SettledAmount: number;
+    Approve: boolean | null;
+    ApprovedBy: number | null;
+    ApprovedDate: string | null;
+    BillingAddress: string | null;
+    ShippingAddress: string | null;
+    Remarks: string | null;
+    LstSalesDetails: SelectedRetailInvoiceLine[];
+    // Remaining nullable server fields are passed through untouched
+    [key: string]: any;
+}
+
+export interface FetchSelectedRetailInvoiceParams {
+    invoiceId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+// POST /service/api/RetailInvoiceOnlymat/UpdateChanges
+// Payload is the edited invoice sent back with SalesID; response Id = SalesID, MessageId = SalesNo, Data = null
+export interface UpdateSalesInvoicePayload
+    extends Omit<Partial<SaveSalesInvoicePayload>, "LstSalesDetails"> {
+    SalesID: number;
+    SalesNo: string;
+    LstSalesDetails: Array<Partial<SaveSalesLineDetail> & { SalesTID?: number; SalesMID?: number; [key: string]: any }>;
+    [key: string]: any;
+}
+
+export type UpdateSalesInvoiceResult = SaveSalesInvoiceResult;
+
+// POST /service/api/RetailInvoiceOnlymat/DeleteRetailInvoiceOnlymat?id=
+// Server envelope; Data = deleted SalesID, no request body
+export interface DeleteSalesInvoiceParams {
+    id: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface DeleteSalesInvoiceResult {
+    Success: boolean;
+    Message: string;
+    Id: number;
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface SalesInvoiceState {
@@ -574,6 +697,17 @@ export interface SalesInvoiceState {
     retailInvoiceOnlymatsRowsPerPage: number;
     retailInvoiceOnlymatsLoading: boolean;
     retailInvoiceOnlymatsError: string | null;
+
+    selectedRetailInvoice: SelectedRetailInvoice | null;
+    selectedRetailInvoiceLoading: boolean;
+    selectedRetailInvoiceError: string | null;
+
+    updateSalesInvoiceLoading: boolean;
+    updateSalesInvoiceError: string | null;
+    updateSalesInvoiceResult: UpdateSalesInvoiceResult | null;
+
+    deleteSalesInvoiceLoading: boolean;
+    deleteSalesInvoiceError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -671,6 +805,17 @@ const initialState: SalesInvoiceState = {
     retailInvoiceOnlymatsRowsPerPage: 25,
     retailInvoiceOnlymatsLoading: false,
     retailInvoiceOnlymatsError: null,
+
+    selectedRetailInvoice: null,
+    selectedRetailInvoiceLoading: false,
+    selectedRetailInvoiceError: null,
+
+    updateSalesInvoiceLoading: false,
+    updateSalesInvoiceError: null,
+    updateSalesInvoiceResult: null,
+
+    deleteSalesInvoiceLoading: false,
+    deleteSalesInvoiceError: null,
 };
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -1723,6 +1868,152 @@ export const fetchRetailInvoiceOnlymats = createAsyncThunk<
     }
 );
 
+export const fetchSelectedRetailInvoice = createAsyncThunk<
+    SelectedRetailInvoice,
+    FetchSelectedRetailInvoiceParams,
+    { state: RootState; rejectValue: string }
+>(
+    "salesInvoice/fetchSelectedRetailInvoice",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/GetSelectedRetailInvoiceOnlymat"
+            );
+            url.searchParams.set("InvoiceID", String(params.invoiceId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<SelectedRetailInvoice | null> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(json.Server?.Message || "Failed to fetch invoice");
+            }
+
+            const data = json.Server.Data;
+            if (!data) return rejectWithValue("Invoice not found");
+
+            return { ...data, LstSalesDetails: data.LstSalesDetails ?? [] };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const updateSalesInvoice = createAsyncThunk<
+    UpdateSalesInvoiceResult,
+    UpdateSalesInvoicePayload,
+    { state: RootState; rejectValue: string }
+>(
+    "salesInvoice/updateSalesInvoice",
+    async (payload, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state);
+        const finYearId = getFinYearId(state);
+
+        try {
+            const response = await fetch(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/UpdateChanges",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: token,
+                        "x-company-id": String(companyId),
+                        "x-finyear-id": String(finYearId),
+                    },
+                    body: JSON.stringify(payload),
+                }
+            );
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<null> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(json.Server?.Message || "Failed to update sales invoice");
+            }
+
+            return {
+                Success: json.Server.Success,
+                Message: json.Server.Message,
+                MessageId: json.Server.MessageId,
+                Id: json.Server.Id,
+            };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const deleteSalesInvoice = createAsyncThunk<
+    DeleteSalesInvoiceResult,
+    DeleteSalesInvoiceParams,
+    { state: RootState; rejectValue: string }
+>(
+    "salesInvoice/deleteSalesInvoice",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/DeleteRetailInvoiceOnlymat"
+            );
+            url.searchParams.set("id", String(params.id));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<number | null> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(json.Server?.Message || "Failed to delete sales invoice");
+            }
+
+            return {
+                Success: json.Server.Success,
+                Message: json.Server.Message,
+                Id: json.Server.Data ?? params.id,
+            };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const salesInvoiceSlice = createSlice({
@@ -1819,6 +2110,20 @@ const salesInvoiceSlice = createSlice({
             state.retailInvoiceOnlymatsTotalRecords = 0;
             state.retailInvoiceOnlymatsCurrentPage = 1;
             state.retailInvoiceOnlymatsError = null;
+        },
+        clearSelectedRetailInvoice(state) {
+            state.selectedRetailInvoice = null;
+            state.selectedRetailInvoiceLoading = false;
+            state.selectedRetailInvoiceError = null;
+        },
+        clearUpdateSalesInvoice(state) {
+            state.updateSalesInvoiceLoading = false;
+            state.updateSalesInvoiceError = null;
+            state.updateSalesInvoiceResult = null;
+        },
+        clearDeleteSalesInvoice(state) {
+            state.deleteSalesInvoiceLoading = false;
+            state.deleteSalesInvoiceError = null;
         },
         resetSalesInvoice() {
             return initialState;
@@ -2134,6 +2439,60 @@ const salesInvoiceSlice = createSlice({
                 state.retailInvoiceOnlymatsLoading = false;
                 state.retailInvoiceOnlymatsError = action.payload ?? "Unknown error";
             })
+
+            // Selected Retail Invoice
+            .addCase(fetchSelectedRetailInvoice.pending, (state) => {
+                state.selectedRetailInvoiceLoading = true;
+                state.selectedRetailInvoiceError = null;
+                state.selectedRetailInvoice = null;
+            })
+            .addCase(fetchSelectedRetailInvoice.fulfilled, (state, action) => {
+                state.selectedRetailInvoiceLoading = false;
+                state.selectedRetailInvoice = action.payload;
+            })
+            .addCase(fetchSelectedRetailInvoice.rejected, (state, action) => {
+                state.selectedRetailInvoiceLoading = false;
+                state.selectedRetailInvoiceError = action.payload ?? "Unknown error";
+            })
+
+            // Update Sales Invoice
+            .addCase(updateSalesInvoice.pending, (state) => {
+                state.updateSalesInvoiceLoading = true;
+                state.updateSalesInvoiceError = null;
+                state.updateSalesInvoiceResult = null;
+            })
+            .addCase(updateSalesInvoice.fulfilled, (state, action) => {
+                state.updateSalesInvoiceLoading = false;
+                state.updateSalesInvoiceResult = action.payload;
+            })
+            .addCase(updateSalesInvoice.rejected, (state, action) => {
+                state.updateSalesInvoiceLoading = false;
+                state.updateSalesInvoiceError = action.payload ?? "Unknown error";
+            })
+
+            // Delete Sales Invoice
+            .addCase(deleteSalesInvoice.pending, (state) => {
+                state.deleteSalesInvoiceLoading = true;
+                state.deleteSalesInvoiceError = null;
+            })
+            .addCase(deleteSalesInvoice.fulfilled, (state, action) => {
+                state.deleteSalesInvoiceLoading = false;
+                // Drop the deleted row from the list without waiting for a re-fetch
+                const before = state.retailInvoiceOnlymats.length;
+                state.retailInvoiceOnlymats = state.retailInvoiceOnlymats.filter(
+                    (r) => r.SalesID !== action.meta.arg.id
+                );
+                if (state.retailInvoiceOnlymats.length < before) {
+                    state.retailInvoiceOnlymatsTotalRecords = Math.max(
+                        0,
+                        state.retailInvoiceOnlymatsTotalRecords - 1
+                    );
+                }
+            })
+            .addCase(deleteSalesInvoice.rejected, (state, action) => {
+                state.deleteSalesInvoiceLoading = false;
+                state.deleteSalesInvoiceError = action.payload ?? "Unknown error";
+            })
     },
 });
 
@@ -2162,6 +2521,9 @@ export const {
     clearProductDetails,
     clearSaveSalesInvoice,
     clearRetailInvoiceOnlymats,
+    clearSelectedRetailInvoice,
+    clearUpdateSalesInvoice,
+    clearDeleteSalesInvoice,
     resetDeliveryNotes, 
     resetSelectedDNItems 
 } = salesInvoiceSlice.actions;

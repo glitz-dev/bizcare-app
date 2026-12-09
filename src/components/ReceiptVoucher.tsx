@@ -26,9 +26,12 @@ import {
   BadgeIndianRupee,
   Building2,
   ShieldCheck,
+  CheckCircle2,
+  XCircle,
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 import {
   Popover,
   PopoverContent,
@@ -55,8 +58,22 @@ import {
   fetchAccountBalance,
   fetchCurrencyStartWith,
   fetchBanks,
+  fetchSelectedVoucher,
+  clearSelectedVoucher,
+  fetchSelectedFundCredit,
+  clearSelectedFundCredit,
   saveChanges,
   clearSaveChangesResult,
+  updateChanges,
+  clearUpdateChangesResult,
+  approveVoucher,
+  clearApproveVoucherResult,
+  disapproveVoucher,
+  clearDisapproveVoucherResult,
+  fetchVoucherDetail,
+  clearVoucherDetail,
+  AccTransactionDetail,
+  UpdateChangesPayload,
   setSelectedActiveDocument,
   AccountHeadHeader,
   DocumentStartWith,
@@ -67,11 +84,6 @@ import {
   SaveChangesBankChargeDetailLine,
   SaveChangesFundCreditLine,
 } from "../store/features/Accounts/accounts/receiptVoucherSlice";
-
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type CreditLineItem = {
@@ -149,6 +161,37 @@ const GST_TAX_PERCENT = 18;
 
 const round2 = (value: number) => Math.round(value * 100) / 100;
 
+// ─── Shared classes ────────────────────────────────────────────────────────────
+const cellInputBase =
+  "text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white text-slate-700 border-[#d1dff0] focus:border-[#004687] focus:shadow-[0_0_0_2px_rgba(0,70,135,0.13)] placeholder:text-slate-300 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_2px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]";
+
+const popoverCls = "p-0 dark:bg-slate-900 dark:border-slate-700";
+
+// Trigger button used by every dropdown (full-size variant)
+const triggerBase =
+  "relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white dark:bg-slate-900 transition-all outline-none text-left font-medium";
+
+const triggerState = (open: boolean, hasValue: boolean) =>
+  cn(
+    open
+      ? "border-[#004687] shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:border-sky-400 dark:shadow-[0_0_0_3px_rgba(14,165,233,0.2)]"
+      : "border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+    hasValue ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+  );
+
+// Custom (non-Radix) dropdown panel pieces
+const dropdownPanelCls =
+  "rounded-xl border bg-white shadow-lg overflow-hidden border-[#ccdff2] dark:bg-slate-900 dark:border-slate-700";
+const dropdownSearchWrapCls = "p-2 border-b border-[#ccdff2] dark:border-slate-700";
+const dropdownSearchInputCls =
+  "w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none bg-white text-slate-700 border-[#d1dff0] placeholder:text-slate-400 dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:placeholder:text-slate-500";
+const dropdownItemCls = (selected: boolean) =>
+  cn(
+    "w-full text-left px-3 py-2 text-xs font-medium hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer",
+    selected ? "text-[#004687] dark:text-blue-400" : "text-slate-700 dark:text-slate-200"
+  );
+const dropdownMsgCls = "px-3 py-2.5 text-xs text-gray-400 dark:text-slate-500";
+
 // ─── SearchableCombobox ─────────────────────────────────────────────────────────
 // Generic shadcn Popover + Command driven combobox, used by the Bank Charge
 // table and Bank Details popup (live-wired fields with search + lazy fetch).
@@ -156,115 +199,6 @@ type ComboboxItem = {
   key: string;
   label: string;
 };
-
-function SearchableCombobox({
-  value,
-  placeholder,
-  icon,
-  items,
-  loading,
-  onSelect,
-  onClear,
-  searchPlaceholder = "Search...",
-  emptyText = "No results found.",
-  onOpenChange,
-}: {
-  value: string;
-  placeholder: string;
-  icon: React.ReactNode;
-  items?: ComboboxItem[];
-  loading?: boolean;
-  onSelect?: (item: ComboboxItem) => void;
-  onClear?: () => void;
-  searchPlaceholder?: string;
-  emptyText?: string;
-  onOpenChange?: (nextOpen: boolean) => boolean | void;
-}) {
-  const [open, setOpen] = useState(false);
-
-  return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        const result = onOpenChange?.(nextOpen);
-        if (result === false) return;
-        setOpen(nextOpen);
-      }}
-    >
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-          style={{
-            borderColor: "#d1dff0",
-            boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
-        >
-          <span
-            className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          >
-            {icon}
-          </span>
-          <span className="flex-1 truncate">{value || placeholder}</span>
-          {value && onClear ? (
-            <span
-              role="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onClear();
-              }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer hover:text-gray-600"
-              style={{ color: "#93b8d8" }}
-            >
-              ×
-            </span>
-          ) : (
-            <ChevronsUpDown
-              size={14}
-              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: "#93b8d8" }}
-            />
-          )}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent className="p-0 w-[--radix-popover-trigger-width]" align="start">
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} />
-          <CommandList>
-            {loading ? (
-              <div className="py-6 text-center text-sm text-gray-400">Loading...</div>
-            ) : (
-              <>
-                <CommandEmpty>{emptyText}</CommandEmpty>
-                <CommandGroup>
-                  {(items ?? []).map((item) => (
-                    <CommandItem
-                      key={item.key}
-                      value={item.label}
-                      onSelect={() => {
-                        onSelect?.(item);
-                        setOpen(false);
-                      }}
-                    >
-                      <Check
-                        size={14}
-                        className={cn("mr-2", value === item.label ? "opacity-100" : "opacity-0")}
-                        style={{ color: BRAND }}
-                      />
-                      {item.label}
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </>
-            )}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
-  );
-}
 
 // ─── Bank Payment Type options (static lookup) ─────────────────────────────
 const BANK_PAYMENT_TYPES: ComboboxItem[] = [
@@ -308,14 +242,125 @@ const toISODateTime = (isoDate: string | null | undefined): string => {
   return Number.isNaN(parsed.getTime()) ? new Date().toISOString() : parsed.toISOString();
 };
 
+function SearchableCombobox({
+  value,
+  placeholder,
+  icon,
+  items,
+  loading,
+  onSelect,
+  onClear,
+  searchPlaceholder = "Search...",
+  emptyText = "No results found.",
+  onOpenChange,
+}: {
+  value: string;
+  placeholder: string;
+  icon: React.ReactNode;
+  items?: ComboboxItem[];
+  loading?: boolean;
+  onSelect?: (item: ComboboxItem) => void;
+  onClear?: () => void;
+  searchPlaceholder?: string;
+  emptyText?: string;
+  onOpenChange?: (nextOpen: boolean) => boolean | void;
+}) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(nextOpen) => {
+        const result = onOpenChange?.(nextOpen);
+        if (result === false) return;
+        setOpen(nextOpen);
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          role="combobox"
+          aria-expanded={open}
+          className={cn(triggerBase, "cursor-pointer", triggerState(open, !!value))}
+        >
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
+            {icon}
+          </span>
+          <span className="flex-1 truncate">{value || placeholder}</span>
+          {value && onClear ? (
+            <span
+              role="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onClear();
+              }}
+              className="absolute right-3 top-1/2 -translate-y-1/2 cursor-pointer text-[#93b8d8] hover:text-gray-600 dark:text-slate-500 dark:hover:text-slate-300 transition-colors"
+            >
+              ×
+            </span>
+          ) : (
+            <ChevronsUpDown
+              size={14}
+              className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
+            />
+          )}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        className={cn(popoverCls, "w-[var(--radix-popover-trigger-width)]")}
+        align="start"
+      >
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
+          <CommandList>
+            {loading ? (
+              <div className="py-6 text-center text-sm text-gray-400 dark:text-slate-500">
+                Loading...
+              </div>
+            ) : (
+              <>
+                <CommandEmpty className="py-4 text-center text-sm text-gray-400 dark:text-slate-500">
+                  {emptyText}
+                </CommandEmpty>
+                <CommandGroup>
+                  {(items ?? []).map((item) => (
+                    <CommandItem
+                      key={item.key}
+                      value={item.label}
+                      onSelect={() => {
+                        onSelect?.(item);
+                        setOpen(false);
+                      }}
+                      className="flex items-center gap-2 text-sm cursor-pointer text-slate-700 dark:text-slate-200 dark:data-[selected=true]:bg-slate-800"
+                    >
+                      <Check
+                        size={13}
+                        className={cn(
+                          "shrink-0 transition-opacity text-[#004687] dark:text-blue-400",
+                          value === item.label ? "opacity-100" : "opacity-0"
+                        )}
+                      />
+                      {item.label}
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              </>
+            )}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
 // ─── FieldLabel ───────────────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5 text-[#004687] dark:text-blue-400">
+      <Icon size={13} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
       {label}
     </label>
   );
@@ -347,32 +392,17 @@ function InputField({
         placeholder={placeholder}
         disabled={readOnly}
         className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
+          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 dark:placeholder:text-slate-500 font-medium",
           readOnly
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none"
-            : "bg-white text-gray-700"
+            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none dark:bg-slate-800/50 dark:text-slate-500 dark:border-slate-700"
+            : "bg-white text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
         )}
-        style={
-          !readOnly
-            ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }
-            : undefined
-        }
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
       />
       <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}
+        className={cn(
+          "absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none",
+          readOnly ? "text-slate-300 dark:text-slate-600" : "text-[#93b8d8] dark:text-slate-500"
+        )}
       >
         {icon}
       </span>
@@ -393,29 +423,24 @@ function StaticCombobox({
   return (
     <button
       type="button"
-      className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium cursor-default"
-      style={{
-        borderColor: "#d1dff0",
-        boxShadow: "0 1px 3px rgba(0,70,135,0.05)",
-        color: value ? "#374151" : "#9ca3af",
-      }}
+      className={cn(
+        triggerBase,
+        "cursor-default border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] dark:border-slate-700 dark:shadow-none",
+        value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+      )}
     >
-      <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: "#93b8d8" }}
-      >
+      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
         {icon}
       </span>
       <span className="flex-1 truncate">{value || placeholder}</span>
       {value ? (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2" style={{ color: "#93b8d8" }}>
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[#93b8d8] dark:text-slate-500">
           ×
         </span>
       ) : (
         <ChevronsUpDown
           size={14}
-          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
         />
       )}
     </button>
@@ -461,48 +486,35 @@ function AccountHeadCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-        style={{
-          borderColor: open ? BRAND : "#d1dff0",
-          boxShadow: open ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-          color: value ? "#374151" : "#9ca3af",
-        }}
+        className={cn(triggerBase, "cursor-pointer", triggerState(open, !!value))}
       >
-        <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
           {icon}
         </span>
         <span className="flex-1 truncate">{value?.HeadName || placeholder}</span>
         <ChevronsUpDown
           size={14}
-          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
         />
       </button>
 
       {open && (
-        <div
-          className="absolute z-20 mt-1.5 w-full rounded-xl border bg-white shadow-lg overflow-hidden"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="p-2 border-b" style={{ borderColor: BRAND_MID }}>
+        <div className={cn("absolute z-20 mt-1.5 w-full", dropdownPanelCls)}>
+          <div className={dropdownSearchWrapCls}>
             <input
               autoFocus
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search account head..."
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none"
-              style={{ borderColor: "#d1dff0" }}
+              className={dropdownSearchInputCls}
             />
           </div>
           <div className="max-h-56 overflow-y-auto">
             {loading ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">Loading...</div>
+              <div className={dropdownMsgCls}>Loading...</div>
             ) : filtered.length === 0 ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">No account heads found</div>
+              <div className={dropdownMsgCls}>No account heads found</div>
             ) : (
               filtered.map((head) => (
                 <button
@@ -513,8 +525,7 @@ function AccountHeadCombobox({
                     setOpen(false);
                     setSearch("");
                   }}
-                  className="w-full text-left px-3 py-2 text-xs font-medium hover:bg-blue-50 transition-colors"
-                  style={{ color: value?.HeadID === head.HeadID ? BRAND : "#374151" }}
+                  className={dropdownItemCls(value?.HeadID === head.HeadID)}
                 >
                   {head.HeadName}
                 </button>
@@ -566,48 +577,35 @@ function DocumentCombobox({
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
-        className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-        style={{
-          borderColor: open ? BRAND : "#d1dff0",
-          boxShadow: open ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-          color: value ? "#374151" : "#9ca3af",
-        }}
+        className={cn(triggerBase, "cursor-pointer", triggerState(open, !!value))}
       >
-        <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
           {icon}
         </span>
         <span className="flex-1 truncate">{value?.DocumentName || placeholder}</span>
         <ChevronsUpDown
           size={14}
-          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
         />
       </button>
 
       {open && (
-        <div
-          className="absolute z-20 mt-1.5 w-full rounded-xl border bg-white shadow-lg overflow-hidden"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="p-2 border-b" style={{ borderColor: BRAND_MID }}>
+        <div className={cn("absolute z-20 mt-1.5 w-full", dropdownPanelCls)}>
+          <div className={dropdownSearchWrapCls}>
             <input
               autoFocus
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search document..."
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none"
-              style={{ borderColor: "#d1dff0" }}
+              className={dropdownSearchInputCls}
             />
           </div>
           <div className="max-h-56 overflow-y-auto">
             {loading ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">Loading...</div>
+              <div className={dropdownMsgCls}>Loading...</div>
             ) : filtered.length === 0 ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">No documents found</div>
+              <div className={dropdownMsgCls}>No documents found</div>
             ) : (
               filtered.map((doc) => (
                 <button
@@ -618,8 +616,7 @@ function DocumentCombobox({
                     setOpen(false);
                     setSearch("");
                   }}
-                  className="w-full text-left px-3 py-2 text-xs font-medium hover:bg-blue-50 transition-colors"
-                  style={{ color: value?.DocumentID === doc.DocumentID ? BRAND : "#374151" }}
+                  className={dropdownItemCls(value?.DocumentID === doc.DocumentID)}
                 >
                   {doc.DocumentName}
                 </button>
@@ -679,48 +676,35 @@ function CurrencyCombobox({
             return next;
           });
         }}
-        className="relative w-full flex items-center pl-9 pr-8 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none text-left font-medium"
-        style={{
-          borderColor: open ? BRAND : "#d1dff0",
-          boxShadow: open ? `0 0 0 3px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-          color: value ? "#374151" : "#9ca3af",
-        }}
+        className={cn(triggerBase, "cursor-pointer", triggerState(open, !!value))}
       >
-        <span
-          className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
           {icon}
         </span>
         <span className="flex-1 truncate">{value || placeholder}</span>
         <ChevronsUpDown
           size={14}
-          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
+          className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
         />
       </button>
 
       {open && (
-        <div
-          className="absolute z-20 mt-1.5 w-full rounded-xl border bg-white shadow-lg overflow-hidden"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="p-2 border-b" style={{ borderColor: BRAND_MID }}>
+        <div className={cn("absolute z-20 mt-1.5 w-full", dropdownPanelCls)}>
+          <div className={dropdownSearchWrapCls}>
             <input
               autoFocus
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search currency..."
-              className="w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none"
-              style={{ borderColor: "#d1dff0" }}
+              className={dropdownSearchInputCls}
             />
           </div>
           <div className="max-h-56 overflow-y-auto">
             {loading ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">Loading...</div>
+              <div className={dropdownMsgCls}>Loading...</div>
             ) : filtered.length === 0 ? (
-              <div className="px-3 py-2.5 text-xs text-gray-400">No currencies found</div>
+              <div className={dropdownMsgCls}>No currencies found</div>
             ) : (
               filtered.map((currency) => (
                 <button
@@ -731,8 +715,7 @@ function CurrencyCombobox({
                     setOpen(false);
                     setSearch("");
                   }}
-                  className="w-full text-left px-3 py-2 text-xs font-medium hover:bg-blue-50 transition-colors"
-                  style={{ color: value === currency.Currency ? BRAND : "#374151" }}
+                  className={dropdownItemCls(value === currency.Currency)}
                 >
                   {currency.Currency}
                 </button>
@@ -761,17 +744,15 @@ function CheckboxField({
         type="button"
         onClick={() => onChange(!checked)}
         className={cn(
-          "w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0",
-          checked ? "border-transparent" : "bg-white"
+          "w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0 cursor-pointer",
+          checked
+            ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+            : "bg-white border-[#d1dff0] dark:bg-slate-900 dark:border-slate-600"
         )}
-        style={{
-          borderColor: checked ? BRAND : "#d1dff0",
-          background: checked ? BRAND : "white",
-        }}
       >
         {checked && <Check size={11} strokeWidth={3} color="white" />}
       </button>
-      <span className="text-sm font-medium text-gray-600">{label}</span>
+      <span className="text-sm font-medium text-gray-600 dark:text-slate-300">{label}</span>
     </label>
   );
 }
@@ -797,22 +778,14 @@ function CellInput({
       type={type}
       value={value}
       onChange={(e) => onChange(e.target.value)}
+      onBlur={onBlur}
       placeholder={placeholder}
       className={cn(
-        "h-7 text-xs border rounded-lg px-2 w-full outline-none transition-all bg-white",
+        cellInputBase,
+        "h-7",
         type === "date" && "leading-none",
         align === "right" && "text-right"
       )}
-      style={{ borderColor: "#d1dff0" }}
-      onFocus={(e) => {
-        e.currentTarget.style.borderColor = BRAND;
-        e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`;
-      }}
-      onBlur={(e) => {
-        e.currentTarget.style.borderColor = "#d1dff0";
-        e.currentTarget.style.boxShadow = "none";
-        onBlur?.();
-      }}
     />
   );
 }
@@ -892,23 +865,21 @@ function CreditHeadCombobox({
             return next;
           });
         }}
-        className="relative w-full flex items-center pl-8 pr-7 py-1.5 text-xs rounded-lg border bg-white transition-all outline-none text-left font-medium h-7"
-        style={{
-          borderColor: open ? BRAND : "#d1dff0",
-          color: value ? "#374151" : "#9ca3af",
-        }}
+        className={cn(
+          "relative w-full flex items-center pl-8 pr-7 py-1.5 text-xs rounded-lg border bg-white dark:bg-slate-800 transition-all outline-none text-left font-medium h-7 cursor-pointer",
+          open
+            ? "border-[#004687] dark:border-sky-400"
+            : "border-[#d1dff0] dark:border-slate-700",
+          value ? "text-gray-700 dark:text-slate-200" : "text-gray-400 dark:text-slate-500"
+        )}
       >
-        <span
-          className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
-        >
+        <span className="absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500">
           {icon}
         </span>
         <span className="flex-1 truncate">{value?.HeadName || placeholder}</span>
         <ChevronsUpDown
           size={12}
-          className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"
-          style={{ color: "#93b8d8" }}
+          className="absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none text-[#93b8d8] dark:text-slate-500"
         />
       </button>
 
@@ -916,25 +887,24 @@ function CreditHeadCombobox({
         createPortal(
           <div
             ref={dropdownRef}
-            className="fixed z-50 rounded-xl border bg-white shadow-lg overflow-hidden"
-            style={{ top: coords.top, left: coords.left, width: coords.width, borderColor: BRAND_MID }}
+            className={cn("fixed z-50", dropdownPanelCls)}
+            style={{ top: coords.top, left: coords.left, width: coords.width }}
           >
-            <div className="p-2 border-b" style={{ borderColor: BRAND_MID }}>
+            <div className={dropdownSearchWrapCls}>
               <input
                 autoFocus
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search account head..."
-                className="w-full px-2.5 py-1.5 text-xs rounded-lg border outline-none"
-                style={{ borderColor: "#d1dff0" }}
+                className={dropdownSearchInputCls}
               />
             </div>
             <div className="max-h-56 overflow-y-auto">
               {loading ? (
-                <div className="px-3 py-2.5 text-xs text-gray-400">Loading...</div>
+                <div className={dropdownMsgCls}>Loading...</div>
               ) : filtered.length === 0 ? (
-                <div className="px-3 py-2.5 text-xs text-gray-400">No account heads found</div>
+                <div className={dropdownMsgCls}>No account heads found</div>
               ) : (
                 filtered.map((head) => (
                   <button
@@ -945,8 +915,7 @@ function CreditHeadCombobox({
                       setOpen(false);
                       setSearch("");
                     }}
-                    className="w-full text-left px-3 py-2 text-xs font-medium hover:bg-blue-50 transition-colors"
-                    style={{ color: value?.HeadID === head.HeadID ? BRAND : "#374151" }}
+                    className={dropdownItemCls(value?.HeadID === head.HeadID)}
                   >
                     {head.HeadName}
                   </button>
@@ -981,9 +950,9 @@ function CreditHeadTable({
   onSelectCreditHead: (id: number, head: AccountHeadHeader) => void;
 }) {
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
       {/* Table header bar */}
-      <div className="px-6 py-3.5 flex items-center justify-between" style={{ background: BRAND }}>
+      <div className="px-6 py-3.5 flex items-center justify-between bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
             <Receipt size={14} strokeWidth={2.2} color="white" />
@@ -993,17 +962,17 @@ function CreditHeadTable({
         <button
           type="button"
           onClick={onAdd}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           <Plus size={13} />
           Add Row
         </button>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
               {[
                 { label: "Sl.No.", cls: "w-12 text-left" },
                 { label: "Credit Head", cls: "min-w-[220px] text-left" },
@@ -1014,8 +983,10 @@ function CreditHeadTable({
               ].map(({ label, cls }) => (
                 <th
                   key={label}
-                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap", cls)}
-                  style={{ color: BRAND }}
+                  className={cn(
+                    "px-3 py-2.5 font-bold tracking-wide whitespace-nowrap text-[#004687] dark:text-blue-400",
+                    cls
+                  )}
                 >
                   {label}
                 </th>
@@ -1026,15 +997,14 @@ function CreditHeadTable({
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{
-                  borderColor: BRAND_MID,
-                  background: idx % 2 === 1 ? "#f5f9fd" : "white",
-                }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 {/* Sl.No. */}
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
 
                 {/* Credit Head */}
@@ -1083,10 +1053,10 @@ function CreditHeadTable({
                   <button
                     type="button"
                     onClick={() => onRemove(row.id)}
-                    className="inline-flex items-center justify-center w-7 h-7 rounded-lg hover:bg-blue-50 transition-colors"
-                    style={{ color: BRAND }}
+                    disabled={rows.length === 1}
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <Trash2 size={14} />
+                    <Trash2 size={13} className="text-red-400" />
                   </button>
                 </td>
               </tr>
@@ -1150,9 +1120,9 @@ function BankChargeTable({
   ];
 
   return (
-    <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
+    <div className="rounded-2xl overflow-hidden shadow-sm border border-[#ccdff2] dark:border-slate-800">
       {/* Header bar */}
-      <div className="px-6 py-3 flex items-center justify-between" style={{ background: BRAND }}>
+      <div className="px-6 py-3 flex items-center justify-between bg-[#004687] dark:bg-[#0b2a4a]">
         <div className="flex items-center gap-2.5">
           <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
             <Landmark size={14} strokeWidth={2.2} color="white" />
@@ -1162,22 +1132,24 @@ function BankChargeTable({
         <button
           type="button"
           onClick={onAdd}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition-colors"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-semibold transition-colors cursor-pointer"
         >
           <Plus size={13} />
           Add Row
         </button>
       </div>
 
-      <div className="overflow-x-auto bg-white">
+      <div className="overflow-x-auto bg-white dark:bg-slate-900">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
+            <tr className="bg-[#e8f0f9] border-b-[1.5px] border-[#ccdff2] dark:bg-slate-800 dark:border-slate-700">
               {COLS.map(({ label, cls }) => (
                 <th
                   key={label}
-                  className={cn("px-3 py-2.5 font-bold tracking-wide whitespace-nowrap", cls)}
-                  style={{ color: BRAND }}
+                  className={cn(
+                    "px-3 py-2.5 font-bold tracking-wide whitespace-nowrap text-[#004687] dark:text-blue-400",
+                    cls
+                  )}
                 >
                   {label}
                 </th>
@@ -1188,15 +1160,14 @@ function BankChargeTable({
             {rows.map((row, idx) => (
               <tr
                 key={row.id}
-                className="border-b transition-colors hover:bg-blue-50/30"
-                style={{
-                  borderColor: BRAND_MID,
-                  background: idx % 2 === 1 ? "#f5f9fd" : "white",
-                }}
+                className={cn(
+                  "border-b border-[#ccdff2] dark:border-slate-800 transition-colors hover:bg-blue-50/30 dark:hover:bg-slate-800/40",
+                  idx % 2 === 1 ? "bg-[#f5f9fd] dark:bg-slate-900/60" : "bg-white dark:bg-slate-900"
+                )}
               >
                 {/* SNo. */}
                 <td className="px-3 py-2 text-center">
-                  <span className="text-xs font-semibold text-slate-400">{idx + 1}</span>
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{idx + 1}</span>
                 </td>
                 {/* Credit */}
                 <td className="px-2 py-2 min-w-[160px]">
@@ -1251,7 +1222,7 @@ function BankChargeTable({
                 <td className="px-2 py-2 min-w-[90px]">
                   {row.exRateLoading ? (
                     <div className="h-7 flex items-center justify-end pr-1">
-                      <span className="text-[11px] text-slate-400 font-medium">Loading...</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium">Loading...</span>
                     </div>
                   ) : (
                     <CellInput
@@ -1278,11 +1249,12 @@ function BankChargeTable({
                   <button
                     type="button"
                     onClick={() => onToggleGst(row.id)}
-                    className="w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors"
-                    style={{
-                      borderColor: row.gst ? BRAND : "#d1dff0",
-                      background: row.gst ? BRAND : "white",
-                    }}
+                    className={cn(
+                      "w-4 h-4 rounded border flex items-center justify-center mx-auto transition-colors cursor-pointer",
+                      row.gst
+                        ? "bg-[#004687] border-[#004687] dark:bg-[#3091ff] dark:border-[#3091ff]"
+                        : "bg-white border-[#d1dff0] dark:bg-slate-900 dark:border-slate-600"
+                    )}
                   >
                     {row.gst && <Check size={10} strokeWidth={3} color="white" />}
                   </button>
@@ -1323,9 +1295,9 @@ function BankChargeTable({
                   <button
                     type="button"
                     onClick={onAdd}
-                    className="p-1.5 rounded-lg hover:bg-blue-50 transition-colors cursor-pointer"
+                    className="p-1.5 rounded-lg hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                   >
-                    <Plus size={13} style={{ color: BRAND }} />
+                    <Plus size={13} className="text-[#004687] dark:text-blue-400" />
                   </button>
                 </td>
 
@@ -1335,7 +1307,7 @@ function BankChargeTable({
                     type="button"
                     onClick={() => onRemove(row.id)}
                     disabled={rows.length === 1}
-                    className="p-1.5 rounded-lg hover:bg-red-50 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"
+                    className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
                   >
                     <Trash2 size={13} className="text-red-400" />
                   </button>
@@ -1473,12 +1445,9 @@ function BankDetailsModal({
       />
 
       {/* Panel */}
-      <div
-        className="relative w-full max-w-xl bg-white rounded-2xl shadow-2xl overflow-hidden animate-in fade-in zoom-in-95 duration-200"
-        style={{ boxShadow: "0 25px 60px -12px rgba(0,70,135,0.35)" }}
-      >
+      <div className="relative w-full max-w-xl bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800 rounded-2xl shadow-[0_25px_60px_-12px_rgba(0,70,135,0.35)] dark:shadow-black/60 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
         {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4" style={{ background: BRAND }}>
+        <div className="flex items-center justify-between px-6 py-4 bg-[#004687] dark:bg-[#0b2a4a]">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
               <Landmark size={16} strokeWidth={2.2} color="white" />
@@ -1500,24 +1469,24 @@ function BankDetailsModal({
         {/* Body */}
         <div className="px-6 py-6 space-y-6">
           {/* Voucher No. / Amount summary */}
-          <div className="grid grid-cols-2 gap-4 rounded-xl p-4" style={{ background: BRAND_LIGHT }}>
+          <div className="grid grid-cols-2 gap-4 rounded-xl p-4 bg-[#e8f0f9] dark:bg-slate-800">
             <div className="flex items-center gap-2">
-              <Hash size={13} style={{ color: BRAND }} />
-              <span className="text-xs font-bold tracking-wide" style={{ color: BRAND }}>
+              <Hash size={13} className="text-[#004687] dark:text-blue-400" />
+              <span className="text-xs font-bold tracking-wide text-[#004687] dark:text-blue-400">
                 Voucher No.
               </span>
-              <span className="text-xs text-gray-400">:</span>
-              <span className="text-sm font-semibold text-gray-700 truncate">
+              <span className="text-xs text-gray-400 dark:text-slate-500">:</span>
+              <span className="text-sm font-semibold text-gray-700 dark:text-slate-200 truncate">
                 {voucherNo || "—"}
               </span>
             </div>
             <div className="flex items-center gap-2">
-              <Scale size={13} style={{ color: BRAND }} />
-              <span className="text-xs font-bold tracking-wide" style={{ color: BRAND }}>
+              <Scale size={13} className="text-[#004687] dark:text-blue-400" />
+              <span className="text-xs font-bold tracking-wide text-[#004687] dark:text-blue-400">
                 Amount
               </span>
-              <span className="text-xs text-gray-400">:</span>
-              <span className="text-base font-bold text-gray-800 tabular-nums">
+              <span className="text-xs text-gray-400 dark:text-slate-500">:</span>
+              <span className="text-base font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                 {amount.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -1631,14 +1600,11 @@ function BankDetailsModal({
         </div>
 
         {/* Footer */}
-        <div
-          className="flex justify-end gap-3 px-6 py-4 border-t"
-          style={{ borderColor: BRAND_MID, background: "#fafcfe" }}
-        >
+        <div className="flex justify-end gap-3 px-6 py-4 border-t border-[#ccdff2] bg-[#fafcfe] dark:border-slate-800 dark:bg-slate-900">
           <button
             type="button"
             onClick={onClose}
-            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 transition-colors"
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             Cancel
           </button>
@@ -1646,8 +1612,7 @@ function BankDetailsModal({
             type="button"
             onClick={handleSave}
             disabled={!canSave}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none"
-            style={{ background: BRAND }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:opacity-90 hover:shadow-xl disabled:opacity-40 disabled:cursor-not-allowed disabled:shadow-none cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             <ShieldCheck size={15} />
             Save & Close
@@ -1658,8 +1623,151 @@ function BankDetailsModal({
   );
 }
 
+// ─── Voucher Detail popup (edit mode, read-only) ─────────────────────────────
+const formatMoney = (n: number | null | undefined) =>
+  (n ?? 0).toLocaleString("en-IN", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+
+function VoucherDetailModal({
+  open,
+  onClose,
+  voucherNo,
+  loading,
+  rows,
+}: {
+  open: boolean;
+  onClose: () => void;
+  voucherNo: string;
+  loading: boolean;
+  rows: AccTransactionDetail[];
+}) {
+  useEffect(() => {
+    if (!open) return;
+    const handler = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handler);
+    return () => window.removeEventListener("keydown", handler);
+  }, [open, onClose]);
+
+  if (!open) return null;
+
+  const totalDebit = rows.reduce((s, r) => s + (Number(r.DebitAmount) || 0), 0);
+  const totalCredit = rows.reduce((s, r) => s + (Number(r.CreditAmount) || 0), 0);
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Voucher Detail"
+    >
+      <div
+        className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm animate-in fade-in duration-150"
+        onClick={onClose}
+      />
+
+      <div className="relative w-full max-w-3xl bg-white dark:bg-slate-900 border border-transparent dark:border-slate-800 rounded-2xl shadow-[0_25px_60px_-12px_rgba(0,70,135,0.35)] dark:shadow-black/60 overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-4 bg-[#004687] dark:bg-[#0b2a4a]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center">
+              <ReceiptText size={16} strokeWidth={2.2} color="white" />
+            </div>
+            <span className="text-sm font-bold text-white tracking-widest uppercase">
+              Voucher Detail{voucherNo ? ` · ${voucherNo}` : ""}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close"
+            className="w-8 h-8 rounded-lg flex items-center justify-center text-white/80 hover:text-white hover:bg-white/15 transition-colors cursor-pointer"
+          >
+            <X size={16} />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="max-h-[60vh] overflow-auto">
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-14 text-sm text-gray-500 dark:text-slate-400">
+              <RefreshCw size={15} className="animate-spin" />
+              Loading voucher entries…
+            </div>
+          ) : rows.length === 0 ? (
+            <div className="py-14 text-center text-sm text-gray-500 dark:text-slate-400">
+              No entries found for this voucher.
+            </div>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="sticky top-0 bg-[#e8f0f9] dark:bg-slate-800 text-[#004687] dark:text-blue-400">
+                <tr>
+                  <th className="px-4 py-2.5 text-left font-bold w-12">#</th>
+                  <th className="px-4 py-2.5 text-left font-bold">Account Head</th>
+                  <th className="px-4 py-2.5 text-right font-bold">Debit</th>
+                  <th className="px-4 py-2.5 text-right font-bold">Credit</th>
+                  <th className="px-4 py-2.5 text-left font-bold">Narration</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr
+                    key={r.TransID ?? i}
+                    className="border-t border-[#ccdff2] dark:border-slate-800 text-gray-700 dark:text-slate-200"
+                  >
+                    <td className="px-4 py-2.5 text-gray-400">{i + 1}</td>
+                    <td className="px-4 py-2.5 font-medium">{r.HeadName}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {r.DebitAmount ? formatMoney(r.DebitAmount) : ""}
+                    </td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">
+                      {r.CreditAmount ? formatMoney(r.CreditAmount) : ""}
+                    </td>
+                    <td className="px-4 py-2.5 text-gray-500 dark:text-slate-400">
+                      {r.Narration ?? ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot className="sticky bottom-0 bg-[#fafcfe] dark:bg-slate-900 border-t-2 border-[#ccdff2] dark:border-slate-700">
+                <tr className="font-bold text-[#004687] dark:text-blue-400">
+                  <td className="px-4 py-3" />
+                  <td className="px-4 py-3 uppercase tracking-wide">Total</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatMoney(totalDebit)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatMoney(totalCredit)}</td>
+                  <td className="px-4 py-3" />
+                </tr>
+              </tfoot>
+            </table>
+          )}
+        </div>
+
+        {/* Footer */}
+        <div className="flex justify-end px-6 py-4 border-t border-[#ccdff2] bg-[#fafcfe] dark:border-slate-800 dark:bg-slate-900">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-5 py-2.5 rounded-xl text-sm font-semibold text-gray-500 hover:bg-gray-100 dark:text-slate-400 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // ─── ReceiptVoucher (UI only) ────────────────────────────────────────────────
-const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
+const ReceiptVoucher = ({
+  onBack,
+  payOrRecId,
+}: {
+  onBack?: () => void;
+  payOrRecId?: number | null;
+}) => {
   const dispatch = useDispatch<any>();
   const {
     companyCurrency,
@@ -1686,6 +1794,22 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
     saveChangesLoading,
     saveChangesError,
     saveChangesResult,
+    selectedVoucher,
+    selectedVoucherError,
+    selectedFundCredit,
+    selectedFundCreditError,
+    updateChangesLoading,
+    updateChangesError,
+    updateChangesResult,
+    approveVoucherLoading,
+    approveVoucherError,
+    approveVoucherResult,
+    disapproveVoucherLoading,
+    disapproveVoucherError,
+    disapproveVoucherResult,
+    voucherDetail,
+    voucherDetailLoading,
+    voucherDetailError,
   } = useSelector((state: any) => state.receiptVoucher);
 
   const [voucherDate, setVoucherDate] = useState("2026-07-03");
@@ -1707,8 +1831,24 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
   const [bankDetailsModalOpen, setBankDetailsModalOpen] = useState(false);
   const [activeBankRowId, setActiveBankRowId] = useState<number | null>(null);
 
+  // Edit mode: the saved Voucher No. (e.g. "BR-9") replaces the "next number" preview
+  const [editVoucherNo, setEditVoucherNo] = useState("");
+  const prefilledRef = useRef(false);
+  const docPrefilledRef = useRef(false);
+
+  // Voucher Detail popup (edit mode)
+  const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+
   // ── Initial data load on mount ────────────────────────────────────────────
   useEffect(() => {
+    // Drop any voucher left in the store from a previous edit, then load this one
+    dispatch(clearSelectedVoucher());
+    dispatch(clearSelectedFundCredit());
+    if (payOrRecId) {
+      dispatch(fetchSelectedVoucher({ payOrRecId }));
+      dispatch(fetchSelectedFundCredit({ payOrRecId }));
+    }
+
     dispatch(fetchPreferenceDetails({ functionName: "Receipt Voucher" }));
     dispatch(fetchDocumentStartWith());
     dispatch(fetchDocumentStartWithActive({ documentType: "BANK RECEIPT" }));
@@ -1720,14 +1860,154 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
     dispatch(fetchCompanyCurrency())
       .unwrap()
       .then((currency: { CurrencyID: number }) => {
-        if (currency?.CurrencyID) {
+        // In edit mode the saved exchange rate is used, not today's rate
+        if (currency?.CurrencyID && !payOrRecId) {
           dispatch(fetchCurrencyExRate({ currencyId: currency.CurrencyID }));
         }
       })
       .catch(() => {
         // surfaced via currencyError in slice state
       });
+
+    return () => {
+      dispatch(clearSelectedVoucher());
+      dispatch(clearSelectedFundCredit());
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dispatch]);
+
+  // ── Edit mode: prefill the form from GetSelectedVoucher ───────────────────
+  useEffect(() => {
+    if (!payOrRecId || prefilledRef.current) return;
+    if (!selectedVoucher?.length || selectedVoucher[0].PayOrRecID !== payOrRecId) return;
+    prefilledRef.current = true;
+
+    const v = selectedVoucher[0];
+
+    setEditVoucherNo(v.VoucherNo ?? "");
+    setVoucherDate((v.Date ?? "").slice(0, 10));
+    setExchangeRate(String(v.ExchRate ?? 1));
+    setRemarks(v.Remarks ?? "");
+    setBankRefNo(v.BankRefNo ?? "");
+    setSettled(!!v.Settled);
+    setAdvance(!!v.Advance);
+
+    setDebitHead({ HeadID: v.HeaderHeadID, HeadName: v.HeaderHeadName, GroupID: v.HeaderGroupID });
+    dispatch(fetchAccountBalance(v.HeaderHeadID));
+
+    // Domestic Bank Charge → Current Account
+    if (v.DomesticHeadID) {
+      setBankCurrentAccount({ HeadID: v.DomesticHeadID, HeadName: v.DomesticHeadName });
+    }
+
+    setSelectedCurrency({
+      CurrencyID: v.CurrencyID,
+      Currency: v.Currency,
+      CurrencyCode: "",
+      FaClass: null,
+      FaChar: null,
+    });
+
+    // One API item per Receipt Details row
+    setRows(
+      selectedVoucher.map((line: any, idx: number) => ({
+        id: idx + 1,
+        creditHead: {
+          HeadID: line.DetailHeadID,
+          HeadName: line.DetailHeadName,
+          GroupID: line.DetailGroupID,
+        },
+        amount: String(line.Amount ?? 0),
+        orderNo: line.OrderNo ?? "",
+        narration: line.DetailNarration ?? "",
+      }))
+    );
+
+    // Bank details (BankReceiptTypeID: 1 = Cheque/DD, 2 = NEFT/RTGS, 3 = Cash Deposit)
+    const paymentTypeLabel =
+      v.BankReceiptTypeID === 1 ? "Cheque" : v.BankReceiptTypeID === 2 ? "NEFT" : v.BankReceiptTypeID === 3 ? "Cash Deposit" : "";
+    // Merge into row 1 (the bank charge rows may already have been prefilled)
+    setBankRows((prev) =>
+      prev.map((r, i) =>
+        i === 0
+          ? {
+            ...r,
+            bankPaymentType: paymentTypeLabel,
+            bankPaymentTypeId: null,
+            bankName: v.BankName ?? "",
+            bankId: v.BankID || null,
+            chequeDate: v.BankReceiptTypeID === 1 ? (v.ChequeDate ?? "").slice(0, 10) : "",
+            chequeNo: v.ChequeNo ?? "",
+            neftNo: v.NeftRefNo ?? "",
+            branch: v.Branch ?? "",
+          }
+          : r
+      )
+    );
+  }, [selectedVoucher, payOrRecId, dispatch]);
+
+  // ── Edit mode: prefill Domestic Bank Charge rows (GetSelectedVoucherFundCredit) ──
+  const fundCreditPrefilledRef = useRef(false);
+  useEffect(() => {
+    if (!payOrRecId || fundCreditPrefilledRef.current) return;
+    // selectedFundCredit is null until loaded; [] means the voucher has no bank charges
+    if (!selectedFundCredit) return;
+    if (selectedFundCredit.length > 0 && selectedFundCredit[0].PayOrRecID !== payOrRecId) return;
+    fundCreditPrefilledRef.current = true;
+    if (selectedFundCredit.length === 0) return;
+
+    setBankRows((prev) => {
+      const first = prev[0] ?? makeBankRow(1);
+      return selectedFundCredit.map((l: any, idx: number) => ({
+        ...makeBankRow(idx + 1),
+        credit: l.AccHeadName ?? "",
+        creditId: l.AccHeadID ?? null,
+        currency: l.Currency ?? "",
+        currencyId: l.CurrencyID ?? null,
+        amount: String(l.Amount ?? 0),
+        exRate: String(l.ExRate ?? 0),
+        baseAmt: String(l.BaseAmount ?? 0),
+        gst: !!l.TaxEnabled,
+        sgst: String(l.SGSTAmount ?? 0),
+        cgst: String(l.CGSTAmount ?? 0),
+        netAmt: String(l.NetAmount ?? 0),
+        // Bank Details popup data lives on row 1 only
+        ...(idx === 0
+          ? {
+            bankPaymentType: first.bankPaymentType,
+            bankPaymentTypeId: first.bankPaymentTypeId,
+            bankName: first.bankName,
+            bankId: first.bankId,
+            chequeDate: first.chequeDate,
+            chequeNo: first.chequeNo,
+            neftNo: first.neftNo,
+            branch: first.branch,
+          }
+          : {}),
+      }));
+    });
+  }, [selectedFundCredit, payOrRecId]);
+
+  useEffect(() => {
+    if (selectedFundCreditError) toast.error(selectedFundCreditError);
+  }, [selectedFundCreditError]);
+
+  // ── Edit mode: select the voucher's saved Document once the list is loaded ─
+  useEffect(() => {
+    if (!payOrRecId || docPrefilledRef.current) return;
+    if (!selectedVoucher?.length || selectedVoucher[0].PayOrRecID !== payOrRecId) return;
+    const doc = activeDocumentList.find(
+      (d: DocumentStartWith) => d.DocumentID === selectedVoucher[0].DocumentID
+    );
+    if (doc) {
+      docPrefilledRef.current = true;
+      dispatch(setSelectedActiveDocument(doc));
+    }
+  }, [selectedVoucher, activeDocumentList, payOrRecId, dispatch]);
+
+  useEffect(() => {
+    if (selectedVoucherError) toast.error(selectedVoucherError);
+  }, [selectedVoucherError]);
 
   // ── Prefill Exchange Rate once fetched ────────────────────────────────────
   useEffect(() => {
@@ -1776,6 +2056,78 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
     dispatch(clearSaveChangesResult());
     onBack?.();
   }, [saveChangesResult, dispatch, onBack]);
+
+  useEffect(() => {
+    if (updateChangesError) toast.error(updateChangesError);
+  }, [updateChangesError]);
+
+  useEffect(() => {
+    if (!updateChangesResult) return;
+    toast.success(
+      updateChangesResult.MessageId
+        ? `Receipt Voucher ${updateChangesResult.MessageId} updated successfully.`
+        : updateChangesResult.Message || "Receipt Voucher updated successfully."
+    );
+
+    dispatch(clearUpdateChangesResult());
+    onBack?.();
+  }, [updateChangesResult, dispatch, onBack]);
+
+  // ── Approve voucher (edit mode) ───────────────────────────────────────────
+  useEffect(() => {
+    if (approveVoucherError) toast.error(approveVoucherError);
+  }, [approveVoucherError]);
+
+  useEffect(() => {
+    if (!approveVoucherResult) return;
+    toast.success(
+      approveVoucherResult.Info
+        ? `Receipt Voucher ${approveVoucherResult.Info} approved successfully.`
+        : approveVoucherResult.Message || "Receipt Voucher approved successfully."
+    );
+
+    dispatch(clearApproveVoucherResult());
+    onBack?.(); // back to ReceiptEntry, which re-fetches the list
+  }, [approveVoucherResult, dispatch, onBack]);
+
+  // ── Disapprove voucher (edit mode, already approved) ──────────────────────
+  useEffect(() => {
+    if (disapproveVoucherError) toast.error(disapproveVoucherError);
+  }, [disapproveVoucherError]);
+
+  useEffect(() => {
+    if (!disapproveVoucherResult) return;
+    toast.success(
+      disapproveVoucherResult.Info
+        ? `Receipt Voucher ${disapproveVoucherResult.Info} disapproved successfully.`
+        : disapproveVoucherResult.Message || "Receipt Voucher disapproved successfully."
+    );
+
+    dispatch(clearDisapproveVoucherResult());
+    onBack?.(); // back to ReceiptEntry, which re-fetches the list
+  }, [disapproveVoucherResult, dispatch, onBack]);
+
+  // ── Voucher Detail popup ──────────────────────────────────────────────────
+  useEffect(() => {
+    if (voucherDetailError) toast.error(voucherDetailError);
+  }, [voucherDetailError]);
+
+  const handleOpenVoucherModal = () => {
+    if (!payOrRecId) return;
+    const documentId =
+      selectedVoucher?.[0]?.DocumentID ?? selectedActiveDocument?.DocumentID;
+    if (!documentId) {
+      toast.error("Document ID not available for this voucher.");
+      return;
+    }
+    setVoucherModalOpen(true);
+    dispatch(fetchVoucherDetail({ documentId, voucherId: payOrRecId }));
+  };
+
+  const handleCloseVoucherModal = () => {
+    setVoucherModalOpen(false);
+    dispatch(clearVoucherDetail());
+  };
 
   // ── Currency field opened → lazy-fetch currency list ──────────────────────
   const handleOpenCurrency = () => {
@@ -2100,20 +2452,25 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
     NetAmount: parseFloat(row.netAmt) || 0,
   });
 
-  const handleSubmit = () => {
+  // Builds the SaveChanges payload (and, in edit mode, the UpdateChanges payload
+  // which is also the approveForVoucher body). Returns null if validation fails.
+  const buildPayloads = (): {
+    payload: SaveChangesPayload;
+    updatePayload: UpdateChangesPayload | null;
+  } | null => {
     // ── Validation ───────────────────────────────────────────────────────────
     if (!debitHead) {
       toast.error("Please select a Debit Head.");
-      return;
+      return null;
     }
     if (!selectedActiveDocument) {
       toast.error("Please select a Document.");
-      return;
+      return null;
     }
     const validRows = rows.filter((r) => r.creditHead !== null && Number(r.amount) > 0);
     if (validRows.length === 0) {
       toast.error("Please add at least one Receipt Detail row with a Credit Head and Amount.");
-      return;
+      return null;
     }
 
     // Primary bank-charge row — the one the Bank Details popup writes into.
@@ -2177,7 +2534,7 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
       LstVoucherDetails: [...validRows.map(buildDetailLine), ...bankRows.map(buildBankChargeDetailLine)],
       NeftRefNo: primaryBankRow?.neftNo ?? "",
       NextTransNo: 0,
-      PayOrRecID: 0,
+      PayOrRecID: payOrRecId ?? 0,
       Percentage: "",
       ReceiptTypeID: 2,
       Remarks: remarks,
@@ -2198,55 +2555,108 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
       vouchersufix: selectedActiveDocument.Suffix ?? null,
     };
 
-    dispatch(saveChanges(payload));
+    // ── Edit mode → UpdateChanges ────────────────────────────────────────────
+    if (payOrRecId) {
+      const first = selectedVoucher?.[0];
+      const firstRow = validRows[0];
+      const firstAmount = parseFloat(firstRow.amount) || 0;
+
+      const updatePayload: UpdateChangesPayload = {
+        ...(first ?? {}),
+        ...payload,
+        VoucherNo: editVoucherNo,
+        PayOrRecID: payOrRecId,
+        PayOrRecMID: payOrRecId,
+        PayOrRecTID: payOrRecId,
+        // Flattened first Receipt Details row
+        Amount: firstAmount,
+        NetAmt: firstAmount,
+        DetailHeadID: firstRow.creditHead?.HeadID ?? 0,
+        DetailHeadName: firstRow.creditHead?.HeadName ?? "",
+        DetailGroupID: firstRow.creditHead?.GroupID ?? first?.DetailGroupID ?? 0,
+        DetailNarration: firstRow.narration || null,
+        OrderNo: firstRow.orderNo || null,
+        // Domestic head = the Current Account (same as GetSelectedVoucher.DomesticHeadName)
+        DomesticHeadID: bankCurrentAccount?.HeadID ?? payload.DomesticHeadID,
+        DomesticHeadName: bankCurrentAccount?.HeadName ?? payload.DomesticHeadName,
+        CashDenomination: {
+          NoOf1: 0,
+          NoOf2: 0,
+          NoOf5: 0,
+          NoOf10: 0,
+          NoOf20: 0,
+          NoOf50: 0,
+          NoOf100: 0,
+          NoOf500: 0,
+          NoOf1000: 0,
+        },
+      };
+
+      return { payload, updatePayload };
+    }
+
+    return { payload, updatePayload: null };
+  };
+
+  const handleSubmit = () => {
+    const built = buildPayloads();
+    if (!built) return;
+
+    if (payOrRecId && built.updatePayload) {
+      dispatch(updateChanges(built.updatePayload));
+      return;
+    }
+
+    dispatch(saveChanges(built.payload));
+  };
+
+  const isApproved = selectedVoucher?.[0]?.Approve === true;
+  const anyActionLoading =
+    approveVoucherLoading ||
+    disapproveVoucherLoading ||
+    saveChangesLoading ||
+    updateChangesLoading;
+
+  // Approve (edit mode): POST the current voucher payload to approveForVoucher
+  const handleApprove = () => {
+    if (!payOrRecId) return;
+    const built = buildPayloads();
+    if (!built?.updatePayload) return;
+    dispatch(approveVoucher(built.updatePayload));
+  };
+
+  // Disapprove (edit mode, already approved): POST the voucher payload to DisapproveForVoucher
+  const handleDisapprove = () => {
+    if (!payOrRecId) return;
+    const built = buildPayloads();
+    if (!built?.updatePayload) return;
+    dispatch(disapproveVoucher(built.updatePayload));
   };
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
+    <div className="flex flex-col min-h-full bg-slate-50 dark:bg-slate-950">
       {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div
-        className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0"
-        style={{ background: BRAND }}
-      >
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <Wallet size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">
-              Receipt Voucher
-            </h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">
-              Accounts · Incoming Receipts
-            </p>
-          </div>
-        </div>
-        <button
-          onClick={onBack}
-          className="bg-white font-semibold text-xs h-8 px-3 rounded-lg shadow-none flex items-center gap-1.5 shrink-0 whitespace-nowrap cursor-pointer hover:bg-blue-50 transition-colors"
-          style={{ color: BRAND }}
-        >
-          <Receipt size={13} />
-          Receipt Details
-        </button>
-      </div>
+      <PageHeader
+        title="Receipt Voucher"
+        subtitle="Accounts · Incoming Receipts"
+        icon={<Wallet size={15} className="text-white" />}
+        createButtonLabel="Receipt Details"
+        onCreateClick={() => onBack?.()}
+      />
 
       {/* ── Form Body ─────────────────────────────────────────────────────────── */}
       <div className="flex flex-col gap-5 p-5 flex-1">
         {/* ── Voucher Details Card ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           {/* Section label */}
           <div className="flex items-center gap-2.5 mb-5">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-              style={{ background: BRAND_LIGHT }}
-            >
-              <FileText size={15} strokeWidth={2.2} style={{ color: BRAND }} />
+            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+              <FileText size={15} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
             </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+            <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
               Voucher Details
             </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+            <div className="flex-1 h-px mx-2 bg-[#ccdff2] dark:bg-slate-800" />
           </div>
 
           {/* Row 1 : Voucher Type | Debit Head | Balance | Document | Voucher No. */}
@@ -2299,9 +2709,10 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
                 icon={<Hash size={14} />}
                 placeholder="Voucher No."
                 value={
-                  selectedActiveDocument
+                  editVoucherNo ||
+                  (selectedActiveDocument
                     ? `${selectedActiveDocument.Prefix}-${selectedActiveDocument.StartingNo}`
-                    : ""
+                    : "")
                 }
                 readOnly
               />
@@ -2364,21 +2775,11 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
                   placeholder="Enter Remarks, If Any"
                   value={remarks}
                   onChange={(e) => setRemarks(e.target.value)}
-                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                  style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                  onFocus={(e) => {
-                    e.currentTarget.style.borderColor = BRAND;
-                    e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-                  }}
-                  onBlur={(e) => {
-                    e.currentTarget.style.borderColor = "#d1dff0";
-                    e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-                  }}
+                  className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700 border-[#d1dff0] shadow-[0_1px_3px_rgba(0,70,135,0.05)] focus:border-[#004687] focus:shadow-[0_0_0_3px_rgba(0,70,135,0.13)] dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:shadow-none dark:placeholder:text-slate-500 dark:focus:border-sky-400 dark:focus:shadow-[0_0_0_3px_rgba(14,165,233,0.2)] dark:[color-scheme:dark]"
                 />
                 <StickyNote
                   size={14}
-                  className="absolute left-3 top-3.5 pointer-events-none"
-                  style={{ color: "#93b8d8" }}
+                  className="absolute left-3 top-3.5 pointer-events-none text-[#93b8d8] dark:text-slate-500"
                 />
               </div>
             </div>
@@ -2413,10 +2814,10 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
         {debitHead && (
           <>
             <div className="flex items-center gap-3">
-              <div className="flex-1 h-1.5 rounded-full" style={{ background: BRAND }} />
+              <div className="flex-1 h-1.5 rounded-full bg-[#004687] dark:bg-[#0b2a4a]" />
             </div>
             <div className="flex items-center gap-2.5 -mt-3 mb-1">
-              <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+              <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
                 Domestic Bank Charge
               </span>
             </div>
@@ -2466,23 +2867,17 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
             />
 
             {/* Bank Details: visible only when a Debit Head is selected */}
-            <div className="bg-white rounded-2xl shadow-sm border p-5" style={{ borderColor: BRAND_MID }}>
+            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-5">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <div
-                    className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                    style={{ background: BRAND_LIGHT }}
-                  >
-                    <Landmark size={14} strokeWidth={2.2} style={{ color: BRAND }} />
+                  <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0 bg-[#e8f0f9] dark:bg-blue-900/30">
+                    <Landmark size={14} strokeWidth={2.2} className="text-[#004687] dark:text-blue-400" />
                   </div>
-                  <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
+                  <span className="text-sm font-bold tracking-widest uppercase text-[#004687] dark:text-blue-400">
                     Bank Details
                   </span>
                   {bankRows[0]?.bankName && (
-                    <span
-                      className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold"
-                      style={{ background: BRAND_LIGHT, color: BRAND }}
-                    >
+                    <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#e8f0f9] text-[#004687] dark:bg-blue-900/30 dark:text-blue-400">
                       <ShieldCheck size={11} />
                       {bankRows[0].bankPaymentType} · {bankRows[0].bankName}
                     </span>
@@ -2491,8 +2886,7 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
                 <button
                   type="button"
                   onClick={() => handleOpenBankDetailsModal(bankRows[0]?.id ?? 1)}
-                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow transition-all hover:opacity-90 cursor-pointer"
-                  style={{ background: BRAND }}
+                  className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white shadow transition-all hover:opacity-90 cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
                 >
                   <Plus size={13} />
                   Add
@@ -2504,9 +2898,10 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
               open={bankDetailsModalOpen}
               onClose={handleCloseBankDetailsModal}
               voucherNo={
-                selectedActiveDocument
+                editVoucherNo ||
+                (selectedActiveDocument
                   ? `${selectedActiveDocument.Prefix}-${selectedActiveDocument.StartingNo}`
-                  : ""
+                  : "")
               }
               amount={totalAmount}
               row={activeBankRow}
@@ -2519,15 +2914,15 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
         )}
 
         {/* ── Footer Card : Totals ─────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
+        <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-[#ccdff2] dark:border-slate-800 p-6">
           <div className="flex flex-col items-end gap-3 max-w-sm ml-auto">
             <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                <Scale size={15} style={{ color: BRAND }} />
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                 Total Amount
               </div>
-              <span className="text-gray-300 text-sm">:</span>
-              <span className="text-xl font-bold text-gray-800 tabular-nums">
+              <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+              <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                 {totalAmount.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -2536,12 +2931,12 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
             </div>
 
             <div className="flex items-center justify-between w-full">
-              <div className="flex items-center gap-1.5 text-sm font-bold" style={{ color: BRAND }}>
-                <Scale size={15} style={{ color: BRAND }} />
+              <div className="flex items-center gap-1.5 text-sm font-bold text-[#004687] dark:text-blue-400">
+                <Scale size={15} className="text-[#004687] dark:text-blue-400" />
                 Net Amount
               </div>
-              <span className="text-gray-300 text-sm">:</span>
-              <span className="text-xl font-bold text-gray-800 tabular-nums">
+              <span className="text-gray-300 dark:text-slate-600 text-sm">:</span>
+              <span className="text-xl font-bold text-gray-800 dark:text-slate-100 tabular-nums">
                 {netAmount.toLocaleString("en-IN", {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
@@ -2553,10 +2948,50 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
 
         {/* ── Action Buttons ────────────────────────────────────────────────────── */}
         <div className="flex justify-end gap-3 pb-8">
+          {payOrRecId ? (
+            <button
+              type="button"
+              onClick={handleOpenVoucherModal}
+              className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
+            >
+              <ReceiptText size={15} />
+              Voucher
+            </button>
+          ) : null}
+          {payOrRecId ? (
+            isApproved ? (
+              <button
+                type="button"
+                onClick={handleDisapprove}
+                disabled={anyActionLoading}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-red-600 text-red-700 bg-white hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none dark:border-red-500/60 dark:text-red-400 dark:bg-transparent dark:hover:bg-red-900/30"
+              >
+                {disapproveVoucherLoading ? (
+                  <RefreshCw size={15} className="animate-spin" />
+                ) : (
+                  <XCircle size={15} />
+                )}
+                {disapproveVoucherLoading ? "Disapproving…" : "Disapprove"}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleApprove}
+                disabled={anyActionLoading}
+                className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-emerald-600 text-emerald-700 bg-white hover:bg-emerald-50 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:shadow-none dark:border-emerald-500/60 dark:text-emerald-400 dark:bg-transparent dark:hover:bg-emerald-900/30"
+              >
+                {approveVoucherLoading ? (
+                  <RefreshCw size={15} className="animate-spin" />
+                ) : (
+                  <CheckCircle2 size={15} />
+                )}
+                {approveVoucherLoading ? "Approving…" : "Approve"}
+              </button>
+            )
+          ) : null}
           <button
             type="button"
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md"
-            style={{ borderColor: "#f59e0b", color: "#f59e0b", background: "white" }}
+            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md cursor-pointer border-[#004687] text-[#004687] bg-white hover:bg-[#e8f0f9] dark:border-blue-500/60 dark:text-blue-400 dark:bg-transparent dark:hover:bg-blue-900/30"
           >
             <RefreshCw size={15} />
             Clear
@@ -2564,14 +2999,27 @@ const ReceiptVoucher = ({ onBack }: { onBack?: () => void }) => {
           <button
             type="button"
             onClick={handleSubmit}
-            disabled={saveChangesLoading}
-            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: BRAND }}
+            disabled={saveChangesLoading || updateChangesLoading}
+            className="flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:opacity-50 cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
-            <Save size={15} />
-            {saveChangesLoading ? "Saving..." : "Submit"}
+            {saveChangesLoading || updateChangesLoading ? (
+              <RefreshCw size={15} className="animate-spin" />
+            ) : (
+              <Save size={15} />
+            )}
+            {saveChangesLoading || updateChangesLoading
+              ? payOrRecId ? "Updating…" : "Saving…"
+              : payOrRecId ? "Update" : "Submit"}
           </button>
         </div>
+
+        <VoucherDetailModal
+          open={voucherModalOpen}
+          onClose={handleCloseVoucherModal}
+          voucherNo={editVoucherNo}
+          loading={voucherDetailLoading}
+          rows={voucherDetail ?? []}
+        />
       </div>
     </div>
   );

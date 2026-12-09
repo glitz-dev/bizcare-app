@@ -57,7 +57,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { PageHeader } from "../../../../common/PageHeader";
-import { DataTable, ActionsCell } from "../../../../common/DataTable";
+import { DataTable, ActionsCell, FilterHeader } from "../../../../common/DataTable";
 
 // NOTE: adjust this import path to wherever chartAccountsSlice.ts actually lives
 import {
@@ -83,10 +83,9 @@ import {
 } from "../../../../store/features/Accounts/accounts/chartAccountsSlice";
 import type { AppDispatch, RootState } from "@/store";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
-const BRAND_MID = "#3D6FA3";
+// ─── Tokens ─────────────────────────────────────────────────────────────────
+// Focus-ring colour for inputs (readable on both light and dark surfaces)
+const BRAND_RING = "#3091ff";
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 interface LedgerRow {
@@ -159,7 +158,7 @@ function RowActionsMenu({
         <Button
           variant="ghost"
           size="icon"
-          className="h-7 w-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-700 transition-all duration-150"
+          className="h-7 w-7 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 data-[state=open]:bg-slate-100 data-[state=open]:text-slate-700 transition-all duration-150 dark:text-slate-500 dark:hover:text-slate-200 dark:hover:bg-slate-800 dark:data-[state=open]:bg-slate-800 dark:data-[state=open]:text-slate-200"
           onClick={(e) => e.stopPropagation()}
         >
           <MoreVertical size={14} />
@@ -168,16 +167,16 @@ function RowActionsMenu({
       <DropdownMenuContent
         align="end"
         sideOffset={6}
-        className="w-52 p-1.5 rounded-xl border border-slate-200/80 shadow-lg shadow-slate-900/[0.06] backdrop-blur-sm"
+        className="w-52 p-1.5 rounded-xl border border-slate-200/80 shadow-lg shadow-slate-900/[0.06] backdrop-blur-sm dark:border-slate-700 dark:bg-slate-900"
       >
         <DropdownMenuItem
           onClick={(e) => {
             e.stopPropagation();
             onAddChild();
           }}
-          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-[#004687]/[0.06] focus:text-[#004687] cursor-pointer transition-colors"
+          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-[#004687]/[0.06] focus:text-[#004687] cursor-pointer transition-colors dark:text-slate-300 dark:focus:bg-sky-400/10 dark:focus:text-sky-400"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#004687]/10 text-[#004687] transition-colors group-hover/item:bg-[#004687]/15">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#004687]/10 text-[#004687] transition-colors group-hover/item:bg-[#004687]/15 dark:bg-sky-400/15 dark:text-sky-400 dark:group-hover/item:bg-sky-400/20">
             <Plus size={13} />
           </span>
           {isMajorGroup ? "Add Group" : "Add Sub Group"}
@@ -188,9 +187,9 @@ function RowActionsMenu({
             e.stopPropagation();
             onEdit();
           }}
-          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-amber-50 focus:text-amber-700 cursor-pointer transition-colors"
+          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-amber-50 focus:text-amber-700 cursor-pointer transition-colors dark:text-slate-300 dark:focus:bg-amber-900/20 dark:focus:text-amber-300"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-500 transition-colors group-hover/item:bg-amber-100">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-amber-50 text-amber-500 transition-colors group-hover/item:bg-amber-100 dark:bg-amber-900/20 dark:text-amber-400 dark:group-hover/item:bg-amber-900/30">
             <Pencil size={12} />
           </span>
           Rename
@@ -202,25 +201,25 @@ function RowActionsMenu({
               e.stopPropagation();
               onAddAccountHead();
             }}
-            className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-emerald-50 focus:text-emerald-700 cursor-pointer transition-colors"
+            className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-slate-600 focus:bg-emerald-50 focus:text-emerald-700 cursor-pointer transition-colors dark:text-slate-300 dark:focus:bg-emerald-900/20 dark:focus:text-emerald-300"
           >
-            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-500 transition-colors group-hover/item:bg-emerald-100">
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-emerald-50 text-emerald-500 transition-colors group-hover/item:bg-emerald-100 dark:bg-emerald-900/20 dark:text-emerald-400 dark:group-hover/item:bg-emerald-900/30">
               <FilePlus2 size={12} />
             </span>
             Add Account Head
           </DropdownMenuItem>
         )}
 
-        <DropdownMenuSeparator className="my-1.5 bg-slate-100" />
+        <DropdownMenuSeparator className="my-1.5 bg-slate-100 dark:bg-slate-800" />
 
         <DropdownMenuItem
           onClick={(e) => {
             e.stopPropagation();
             onDelete();
           }}
-          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-red-500 focus:bg-red-50 focus:text-red-600 cursor-pointer transition-colors"
+          className="group/item gap-2.5 rounded-lg px-2 py-2 text-[12.5px] font-medium text-red-500 focus:bg-red-50 focus:text-red-600 cursor-pointer transition-colors dark:text-red-400 dark:focus:bg-red-900/20 dark:focus:text-red-400"
         >
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-red-50 text-red-500 transition-colors group-hover/item:bg-red-100">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-red-50 text-red-500 transition-colors group-hover/item:bg-red-100 dark:bg-red-900/20 dark:text-red-400 dark:group-hover/item:bg-red-900/30">
             <Trash2 size={12} />
           </span>
           Delete
@@ -250,12 +249,11 @@ function FieldShell({
     <div className="space-y-1.5">
       <div className="flex items-center gap-1.5">
         <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
+          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-sky-400/15 dark:text-sky-300"
         >
           {icon}
         </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
           {label}
         </label>
       </div>
@@ -311,20 +309,19 @@ function CreateGroupModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
+      <DialogContent className="dark:bg-slate-900 dark:border-slate-700 sm:max-w-[520px] p-0 gap-0 overflow-hidden">
+        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
-              style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
+              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-sky-400/15 dark:text-sky-300"
             >
               <FolderPlus size={17} />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="text-sm font-bold text-slate-800">
+              <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
                 {title}
               </DialogTitle>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 truncate dark:text-slate-500">
                 {isSubGroup
                   ? `Nested under "${context.parentGroup?.title}"`
                   : `Directly under "${context.majorGroup?.title}"`}
@@ -342,13 +339,13 @@ function CreateGroupModal({
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Account Group Name"
                 className={cn(
-                  "h-9 text-sm border-slate-200 focus-visible:ring-1",
-                  errorMessage && "border-red-300 focus-visible:ring-red-300"
+                  "h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500",
+                  errorMessage && "border-red-300 focus-visible:ring-red-300 dark:border-red-800"
                 )}
-                style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND }}
+                style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND_RING }}
               />
               {errorMessage && (
-                <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1">
+                <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1 dark:text-red-400">
                   <AlertCircle size={11} />
                   {errorMessage}
                 </p>
@@ -360,7 +357,7 @@ function CreateGroupModal({
             <Input
               value={context.majorGroup?.title ?? ""}
               disabled
-              className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+              className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
             />
           </FieldShell>
 
@@ -368,7 +365,7 @@ function CreateGroupModal({
             <Input
               value={context.parentGroup?.title ?? "— Top level —"}
               disabled
-              className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+              className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
             />
           </FieldShell>
 
@@ -379,20 +376,20 @@ function CreateGroupModal({
                 value={form.orderPosition}
                 onChange={(e) => setForm((f) => ({ ...f, orderPosition: e.target.value }))}
                 placeholder="Order Position (optional)"
-                className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
+                className="h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+                style={{ ["--tw-ring-color" as any]: BRAND_RING }}
               />
             </FieldShell>
           </div>
         </div>
 
-        <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2">
+        <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2 dark:border-slate-800">
           <Button
             type="button"
             variant="outline"
             onClick={handleReset}
             disabled={submitting}
-            className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+            className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
           >
             <RotateCcw size={13} />
             Reset
@@ -401,8 +398,7 @@ function CreateGroupModal({
             type="button"
             onClick={handleSubmit}
             disabled={!form.name.trim() || submitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-            style={{ backgroundColor: BRAND }}
+            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-[#004687] hover:bg-[#003a70] text-white dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             {submitting ? (
               <>
@@ -472,20 +468,19 @@ function CreateAccountHeadModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[650px] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
+      <DialogContent className="dark:bg-slate-900 dark:border-slate-700 sm:max-w-[650px] p-0 gap-0 overflow-hidden">
+        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
-              style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
+              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-sky-400/15 dark:text-sky-300"
             >
               <FilePlus2 size={17} />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="text-sm font-bold text-slate-800">
+              <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
                 Create Account Head
               </DialogTitle>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 truncate dark:text-slate-500">
                 Adding a ledger under &quot;{context.group.title}&quot;
               </p>
             </div>
@@ -499,8 +494,8 @@ function CreateAccountHeadModal({
                 value={form.code}
                 onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                 placeholder="Account Code"
-                className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
+                className="h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+                style={{ ["--tw-ring-color" as any]: BRAND_RING }}
               />
             </FieldShell>
           </div>
@@ -513,13 +508,13 @@ function CreateAccountHeadModal({
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                 placeholder="Account Name"
                 className={cn(
-                  "h-9 text-sm border-slate-200 focus-visible:ring-1",
-                  errorMessage && "border-red-300 focus-visible:ring-red-300"
+                  "h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500",
+                  errorMessage && "border-red-300 focus-visible:ring-red-300 dark:border-red-800"
                 )}
-                style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND }}
+                style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND_RING }}
               />
               {errorMessage && (
-                <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1">
+                <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1 dark:text-red-400">
                   <AlertCircle size={11} />
                   {errorMessage}
                 </p>
@@ -532,7 +527,7 @@ function CreateAccountHeadModal({
               <Input
                 value={context.group.title}
                 disabled
-                className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+                className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
               />
             </FieldShell>
           </div>
@@ -542,7 +537,7 @@ function CreateAccountHeadModal({
               <Input
                 value={context.majorGroup?.title ?? ""}
                 disabled
-                className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+                className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
               />
             </FieldShell>
           </div>
@@ -554,8 +549,8 @@ function CreateAccountHeadModal({
                 value={form.openingBalance}
                 onChange={(e) => setForm((f) => ({ ...f, openingBalance: e.target.value }))}
                 placeholder="0"
-                className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
+                className="h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+                style={{ ["--tw-ring-color" as any]: BRAND_RING }}
               />
             </FieldShell>
           </div>
@@ -566,25 +561,25 @@ function CreateAccountHeadModal({
                 value={form.balanceType}
                 onValueChange={(v) => setForm((f) => ({ ...f, balanceType: v as "Debit" | "Credit" }))}
               >
-                <SelectTrigger className="h-9 text-sm border-slate-200 focus:ring-1">
+                <SelectTrigger className="h-9 text-sm border-slate-200 focus:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Debit">Debit</SelectItem>
-                  <SelectItem value="Credit">Credit</SelectItem>
+                <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
+                  <SelectItem value="Debit" className="dark:text-slate-200 dark:focus:bg-slate-800">Debit</SelectItem>
+                  <SelectItem value="Credit" className="dark:text-slate-200 dark:focus:bg-slate-800">Credit</SelectItem>
                 </SelectContent>
               </Select>
             </FieldShell>
           </div>
         </div>
 
-        <DialogFooter className="px-5 py-7 border-t border-slate-100 flex-row justify-end gap-2">
+        <DialogFooter className="px-5 py-7 border-t border-slate-100 flex-row justify-end gap-2 dark:border-slate-800">
           <Button
             type="button"
             variant="outline"
             onClick={handleReset}
             disabled={submitting}
-            className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+            className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
           >
             <RotateCcw size={13} />
             Reset
@@ -593,8 +588,7 @@ function CreateAccountHeadModal({
             type="button"
             onClick={handleSubmit}
             disabled={!form.name.trim() || submitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-            style={{ backgroundColor: BRAND }}
+            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-[#004687] hover:bg-[#003a70] text-white dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             {submitting ? (
               <>
@@ -676,20 +670,19 @@ function EditAccountHeadModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[520px] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
+      <DialogContent className="dark:bg-slate-900 dark:border-slate-700 sm:max-w-[520px] p-0 gap-0 overflow-hidden">
+        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0 dark:border-slate-800">
           <div className="flex items-center gap-3">
             <span
-              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
-              style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
+              className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-sky-400/15 dark:text-sky-300"
             >
               <Pencil size={16} />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="text-sm font-bold text-slate-800">
+              <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
                 Edit Account Head
               </DialogTitle>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 truncate dark:text-slate-500">
                 {detail
                   ? `Updating "${detail.HeadName}"`
                   : loading
@@ -702,8 +695,8 @@ function EditAccountHeadModal({
 
         {loading && !detail ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16">
-            <Loader2 size={20} className="animate-spin" style={{ color: BRAND }} />
-            <p className="text-xs font-medium text-slate-400">Fetching account head…</p>
+            <Loader2 size={20} className="animate-spin text-[#004687] dark:text-sky-400" />
+            <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Fetching account head…</p>
           </div>
         ) : (
           <>
@@ -713,8 +706,8 @@ function EditAccountHeadModal({
                   value={form.code}
                   onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
                   placeholder="Account Code"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
+                  className="h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+                  style={{ ["--tw-ring-color" as any]: BRAND_RING }}
                 />
               </FieldShell>
 
@@ -726,13 +719,13 @@ function EditAccountHeadModal({
                     onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
                     placeholder="Account Name"
                     className={cn(
-                      "h-9 text-sm border-slate-200 focus-visible:ring-1",
-                      errorMessage && "border-red-300 focus-visible:ring-red-300"
+                      "h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500",
+                      errorMessage && "border-red-300 focus-visible:ring-red-300 dark:border-red-800"
                     )}
-                    style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND }}
+                    style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND_RING }}
                   />
                   {errorMessage && (
-                    <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1">
+                    <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1 dark:text-red-400">
                       <AlertCircle size={11} />
                       {errorMessage}
                     </p>
@@ -744,7 +737,7 @@ function EditAccountHeadModal({
                 <Input
                   value={detail?.GroupName ?? ""}
                   disabled
-                  className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+                  className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </FieldShell>
 
@@ -752,7 +745,7 @@ function EditAccountHeadModal({
                 <Input
                   value={detail?.MajorGroupName ?? ""}
                   disabled
-                  className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium"
+                  className="h-9 text-sm border-slate-200 bg-slate-50 text-slate-500 font-medium dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:placeholder:text-slate-500"
                 />
               </FieldShell>
 
@@ -762,8 +755,8 @@ function EditAccountHeadModal({
                   value={form.openingBalance}
                   onChange={(e) => setForm((f) => ({ ...f, openingBalance: e.target.value }))}
                   placeholder="0"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
+                  className="h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500"
+                  style={{ ["--tw-ring-color" as any]: BRAND_RING }}
                 />
               </FieldShell>
 
@@ -772,24 +765,24 @@ function EditAccountHeadModal({
                   value={form.balanceType}
                   onValueChange={(v) => setForm((f) => ({ ...f, balanceType: v as "Debit" | "Credit" }))}
                 >
-                  <SelectTrigger className="h-9 text-sm border-slate-200 focus:ring-1">
+                  <SelectTrigger className="h-9 text-sm border-slate-200 focus:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Debit">Debit</SelectItem>
-                    <SelectItem value="Credit">Credit</SelectItem>
+                  <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
+                    <SelectItem value="Debit" className="dark:text-slate-200 dark:focus:bg-slate-800">Debit</SelectItem>
+                    <SelectItem value="Credit" className="dark:text-slate-200 dark:focus:bg-slate-800">Credit</SelectItem>
                   </SelectContent>
                 </Select>
               </FieldShell>
             </div>
 
-            <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2">
+            <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2 dark:border-slate-800">
               <Button
                 type="button"
                 variant="outline"
                 onClick={handleReset}
                 disabled={submitting}
-                className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+                className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-900/20 dark:hover:text-amber-300"
               >
                 <RotateCcw size={13} />
                 Reset
@@ -798,8 +791,7 @@ function EditAccountHeadModal({
                 type="button"
                 onClick={handleSubmit}
                 disabled={!form.name.trim() || submitting}
-                className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-                style={{ backgroundColor: BRAND }}
+                className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-[#004687] hover:bg-[#003a70] text-white dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
               >
                 {submitting ? (
                   <>
@@ -856,11 +848,11 @@ function GroupNode({
         className={cn(
           "group flex items-center justify-between gap-2 rounded-lg cursor-pointer transition-colors",
           isTopLevel
-            ? "px-2 py-2 hover:bg-slate-50"
+            ? "px-2 py-2 hover:bg-slate-50 dark:hover:bg-slate-800/50"
             : "pl-2 pr-1 py-1.5 text-[12px]",
-          !isTopLevel && (isSelected ? "font-semibold" : "text-slate-600 hover:bg-slate-50")
+          !isTopLevel &&
+            (isSelected ? "font-semibold bg-[#EAF1FA] text-[#004687] dark:bg-sky-400/15 dark:text-sky-300" : "text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800/50")
         )}
-        style={!isTopLevel && isSelected ? { backgroundColor: BRAND_LIGHT, color: BRAND } : undefined}
       >
         <div className="flex items-center gap-1.5 min-w-0">
           {hasChildren ? (
@@ -870,29 +862,30 @@ function GroupNode({
                 e.stopPropagation();
                 onToggleExpand(node.id);
               }}
-              className="shrink-0 rounded hover:bg-slate-200/60 -m-0.5 p-0.5"
+              className="shrink-0 rounded hover:bg-slate-200/60 -m-0.5 p-0.5 dark:hover:bg-slate-700/60"
             >
               {isOpen ? (
-                <ChevronDown size={isTopLevel ? 14 : 12} className={isTopLevel ? "" : "text-slate-400"} style={isTopLevel ? { color: BRAND } : undefined} />
+                <ChevronDown size={isTopLevel ? 14 : 12} className={isTopLevel ? "text-[#004687] dark:text-sky-400" : "text-slate-400 dark:text-slate-500"} />
               ) : (
-                <ChevronRight size={isTopLevel ? 14 : 12} className="text-slate-400" />
+                <ChevronRight size={isTopLevel ? 14 : 12} className="text-slate-400 dark:text-slate-500" />
               )}
             </button>
           ) : (
             <span className="w-[12px] shrink-0" />
           )}
-          {isTopLevel && <FolderTree size={13} style={{ color: BRAND }} className="shrink-0" />}
+          {isTopLevel && <FolderTree size={13} className="shrink-0 text-[#004687] dark:text-sky-400" />}
           <span
-            className={cn("truncate", isTopLevel && "text-[12px] font-bold uppercase tracking-wide")}
-            style={isTopLevel ? { color: BRAND } : undefined}
+            className={cn(
+              "truncate",
+              isTopLevel && "text-[12px] font-bold uppercase tracking-wide text-[#004687] dark:text-sky-400"
+            )}
           >
             {node.title}
           </span>
           {isTopLevel && hasChildren && (
             <Badge
               variant="secondary"
-              className="h-4 px-1.5 text-[9px] font-semibold border-0"
-              style={{ backgroundColor: BRAND_LIGHT, color: BRAND_MID }}
+              className="h-4 px-1.5 text-[9px] font-semibold border-0 bg-[#EAF1FA] text-[#3D6FA3] hover:bg-[#EAF1FA] dark:bg-sky-400/15 dark:text-sky-300 dark:hover:bg-sky-400/15"
             >
               {node.items.length}
             </Badge>
@@ -908,7 +901,7 @@ function GroupNode({
       </div>
 
       {hasChildren && isOpen && (
-        <div className="ml-3 pl-3 border-l border-slate-100 pb-1">
+        <div className="ml-3 pl-3 border-l border-slate-100 pb-1 dark:border-slate-800">
           {node.items.map((child) => (
             <GroupNode
               key={child.id}
@@ -962,7 +955,7 @@ function DeleteConfirmDialog({
       />
 
       {/* Card */}
-      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-950/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-950/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200 dark:bg-slate-900 dark:ring-white/10">
         {/* Accent bar */}
         <div className="h-1 w-full bg-gradient-to-r from-red-400 via-red-500 to-rose-500" />
 
@@ -971,30 +964,30 @@ function DeleteConfirmDialog({
           type="button"
           onClick={() => !submitting && onCancel()}
           disabled={submitting}
-          className="absolute right-3 top-4 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="absolute right-3 top-4 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
         >
           <X size={15} />
         </button>
 
         <div className="px-6 pb-6 pt-6">
           {/* Icon */}
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50">
-            <Trash2 size={20} className="text-red-500" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50 dark:bg-red-900/20 dark:ring-red-900/20">
+            <Trash2 size={20} className="text-red-500 dark:text-red-400" />
           </div>
 
           {/* Copy */}
-          <h2 className="mt-4 text-[15px] font-bold text-slate-900">
+          <h2 className="mt-4 text-[15px] font-bold text-slate-900 dark:text-slate-100">
             Delete "{title}"?
           </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
             This will permanently remove this account group. This can't be undone, and it will fail
             if the group still has sub-groups or account heads linked to it.
           </p>
 
           {errorMessage && (
-            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2.5">
-              <AlertCircle size={14} className="mt-[1px] shrink-0 text-red-500" />
-              <p className="text-[12px] font-medium leading-snug text-red-600">{errorMessage}</p>
+            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2.5 dark:border-red-900/40 dark:bg-red-900/20">
+              <AlertCircle size={14} className="mt-[1px] shrink-0 text-red-500 dark:text-red-400" />
+              <p className="text-[12px] font-medium leading-snug text-red-600 dark:text-red-400">{errorMessage}</p>
             </div>
           )}
 
@@ -1005,7 +998,7 @@ function DeleteConfirmDialog({
               variant="ghost"
               onClick={onCancel}
               disabled={submitting}
-              className="h-9 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+              className="h-9 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             >
               Cancel
             </Button>
@@ -1069,7 +1062,7 @@ function DeleteAccountHeadDialog({
       />
 
       {/* Card */}
-      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-950/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200">
+      <div className="relative w-full max-w-sm overflow-hidden rounded-2xl bg-white shadow-2xl shadow-slate-900/20 ring-1 ring-slate-950/5 animate-in fade-in zoom-in-95 slide-in-from-bottom-2 duration-200 dark:bg-slate-900 dark:ring-white/10">
         {/* Accent bar */}
         <div className="h-1 w-full bg-gradient-to-r from-red-400 via-red-500 to-rose-500" />
 
@@ -1078,44 +1071,44 @@ function DeleteAccountHeadDialog({
           type="button"
           onClick={() => !submitting && onCancel()}
           disabled={submitting}
-          className="absolute right-3 top-4 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+          className="absolute right-3 top-4 flex h-7 w-7 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed dark:text-slate-500 dark:hover:bg-slate-800 dark:hover:text-slate-300"
         >
           <X size={15} />
         </button>
 
         <div className="px-6 pb-6 pt-6">
           {/* Icon */}
-          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50">
-            <Trash2 size={20} className="text-red-500" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-50 ring-8 ring-red-50/50 dark:bg-red-900/20 dark:ring-red-900/20">
+            <Trash2 size={20} className="text-red-500 dark:text-red-400" />
           </div>
 
           {/* Copy */}
-          <h2 className="mt-4 text-[15px] font-bold text-slate-900">
+          <h2 className="mt-4 text-[15px] font-bold text-slate-900 dark:text-slate-100">
             Delete "{accountName}"?
           </h2>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500">
+          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
             This will permanently remove this ledger account. This can't be undone, and it will
             fail if the account head still has linked transactions.
           </p>
 
           {checking && (
-            <div className="mt-3.5 flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5">
-              <Loader2 size={13} className="animate-spin text-slate-400" />
-              <p className="text-[12px] font-medium text-slate-500">Checking account usage…</p>
+            <div className="mt-3.5 flex items-center gap-2 rounded-lg border border-slate-100 bg-slate-50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/50">
+              <Loader2 size={13} className="animate-spin text-slate-400 dark:text-slate-500" />
+              <p className="text-[12px] font-medium text-slate-500 dark:text-slate-400">Checking account usage…</p>
             </div>
           )}
 
           {!checking && warning && (
-            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-amber-100 bg-amber-50/70 px-3 py-2.5">
-              <AlertCircle size={14} className="mt-[1px] shrink-0 text-amber-500" />
-              <p className="text-[12px] font-medium leading-snug text-amber-700">{warning}</p>
+            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-amber-100 bg-amber-50/70 px-3 py-2.5 dark:border-amber-900/40 dark:bg-amber-900/20">
+              <AlertCircle size={14} className="mt-[1px] shrink-0 text-amber-500 dark:text-amber-400" />
+              <p className="text-[12px] font-medium leading-snug text-amber-700 dark:text-amber-300">{warning}</p>
             </div>
           )}
 
           {errorMessage && (
-            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2.5">
-              <AlertCircle size={14} className="mt-[1px] shrink-0 text-red-500" />
-              <p className="text-[12px] font-medium leading-snug text-red-600">{errorMessage}</p>
+            <div className="mt-3.5 flex items-start gap-2 rounded-lg border border-red-100 bg-red-50/70 px-3 py-2.5 dark:border-red-900/40 dark:bg-red-900/20">
+              <AlertCircle size={14} className="mt-[1px] shrink-0 text-red-500 dark:text-red-400" />
+              <p className="text-[12px] font-medium leading-snug text-red-600 dark:text-red-400">{errorMessage}</p>
             </div>
           )}
 
@@ -1126,7 +1119,7 @@ function DeleteAccountHeadDialog({
               variant="ghost"
               onClick={onCancel}
               disabled={submitting}
-              className="h-9 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+              className="h-9 px-4 text-xs font-semibold text-slate-600 hover:bg-slate-100 hover:text-slate-800 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             >
               Cancel
             </Button>
@@ -1186,17 +1179,17 @@ function RenameGroupModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[420px] p-0 gap-0 overflow-hidden">
-        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
+      <DialogContent className="dark:bg-slate-900 dark:border-slate-700 sm:max-w-[420px] p-0 gap-0 overflow-hidden">
+        <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0 dark:border-slate-800">
           <div className="flex items-center gap-3">
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-amber-50 text-amber-500">
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-amber-50 text-amber-500 dark:bg-amber-900/20 dark:text-amber-400">
               <Pencil size={16} />
             </span>
             <div className="min-w-0">
-              <DialogTitle className="text-sm font-bold text-slate-800">
+              <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
                 Rename
               </DialogTitle>
-              <p className="text-[11px] text-slate-400 truncate">
+              <p className="text-[11px] text-slate-400 truncate dark:text-slate-500">
                 Renaming "{node.title}"
               </p>
             </div>
@@ -1211,16 +1204,16 @@ function RenameGroupModal({
               onChange={(e) => setName(e.target.value)}
               placeholder="Account Group Name"
               className={cn(
-                "h-9 text-sm border-slate-200 focus-visible:ring-1",
-                errorMessage && "border-red-300 focus-visible:ring-red-300"
+                "h-9 text-sm border-slate-200 focus-visible:ring-1 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500",
+                errorMessage && "border-red-300 focus-visible:ring-red-300 dark:border-red-800"
               )}
-              style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND }}
+              style={{ ["--tw-ring-color" as any]: errorMessage ? "#f87171" : BRAND_RING }}
               onKeyDown={(e) => {
                 if (e.key === "Enter") handleSubmit();
               }}
             />
             {errorMessage && (
-              <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1">
+              <p className="mt-1 text-[11px] font-medium text-red-500 flex items-center gap-1 dark:text-red-400">
                 <AlertCircle size={11} />
                 {errorMessage}
               </p>
@@ -1228,13 +1221,13 @@ function RenameGroupModal({
           </FieldShell>
         </div>
 
-        <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2">
+        <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2 dark:border-slate-800">
           <Button
             type="button"
             variant="ghost"
             onClick={() => onOpenChange(false)}
             disabled={submitting}
-            className="h-9 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer"
+            className="h-9 text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer dark:text-slate-300 dark:hover:bg-slate-800"
           >
             Cancel
           </Button>
@@ -1242,8 +1235,7 @@ function RenameGroupModal({
             type="button"
             onClick={handleSubmit}
             disabled={!name.trim() || submitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-            style={{ backgroundColor: BRAND }}
+            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-[#004687] hover:bg-[#003a70] text-white dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             {submitting ? (
               <>
@@ -1862,15 +1854,47 @@ export default function ChartOfAccounts() {
   );
 
   const columns: Column<LedgerRow>[] = [
-    { key: "slNo", name: "Sl No.", width: 64 },
-    { key: "code", name: "Code", width: 110 },
-    { key: "accountName", name: "Account Name", minWidth: 220 },
+    {
+      key: "slNo",
+      name: "Sl No.",
+      width: 80,
+      renderHeaderCell: (p: any) => <FilterHeader {...p} />,
+      renderCell: ({ row }) => (
+        <span className="text-xs text-slate-600 dark:text-slate-300">{row.slNo}</span>
+      ),
+    },
+    {
+      key: "code",
+      name: "Code",
+      width: 120,
+      renderHeaderCell: (p: any) => <FilterHeader {...p} />,
+      renderCell: ({ row }) => (
+        <span className="font-semibold text-[#004687] dark:text-sky-400 text-xs">{row.code}</span>
+      ),
+    },
+    {
+      key: "accountName",
+      name: "Account Name",
+      minWidth: 220,
+      renderHeaderCell: (p: any) => <FilterHeader {...p} />,
+      renderCell: ({ row }) => (
+        <span className="text-xs text-slate-700 dark:text-slate-200 truncate">{row.accountName}</span>
+      ),
+    },
     {
       key: "credit",
       name: "Credit",
       width: 150,
+      renderHeaderCell: (p: any) => <FilterHeader {...p} />,
       renderCell: ({ row }) => (
-        <span className={cn("tabular-nums", row.credit > 0 ? "text-emerald-600 font-medium" : "text-slate-300")}>
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            row.credit > 0
+              ? "text-emerald-600 dark:text-emerald-400 font-semibold"
+              : "text-slate-300 dark:text-slate-600"
+          )}
+        >
           {currency(row.credit)}
         </span>
       ),
@@ -1879,8 +1903,16 @@ export default function ChartOfAccounts() {
       key: "debit",
       name: "Debit",
       width: 150,
+      renderHeaderCell: (p: any) => <FilterHeader {...p} />,
       renderCell: ({ row }) => (
-        <span className={cn("tabular-nums", row.debit > 0 ? "text-red-500 font-medium" : "text-slate-300")}>
+        <span
+          className={cn(
+            "text-xs tabular-nums",
+            row.debit > 0
+              ? "text-red-500 dark:text-red-400 font-semibold"
+              : "text-slate-300 dark:text-slate-600"
+          )}
+        >
           {currency(row.debit)}
         </span>
       ),
@@ -1888,7 +1920,13 @@ export default function ChartOfAccounts() {
     {
       key: "actions",
       name: "Actions",
-      width: 110,
+      width: 100,
+      resizable: false,
+      renderHeaderCell: () => (
+        <div className="px-2 py-1 text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
+          Actions
+        </div>
+      ),
       renderCell: ({ row }) => (
         <ActionsCell
           row={row}
@@ -1901,107 +1939,122 @@ export default function ChartOfAccounts() {
   ];
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-[#0d1117]">
+      {/* Header */}
       <PageHeader
         title="Chart of Accounts"
-        subtitle="Accounts Master"
+        subtitle="Accounts · Master"
         icon={<Landmark size={16} className="text-white" />}
       />
 
-      <div className="p-5 grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-5 items-start">
-        {/* ── Left: Group tree ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="p-3 border-b border-slate-100">
-            <div className="relative">
-              <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-300" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search groups..."
-                className="h-8 pl-8 text-xs border-slate-200 bg-slate-50 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
-              />
-            </div>
-          </div>
-
-          <div className="max-h-[calc(100vh-220px)] overflow-y-auto py-1">
-            {majorGroupLoading && (
-              <div className="flex flex-col items-center justify-center gap-2 py-14">
-                <RefreshCcw size={20} className="text-slate-300 animate-spin" />
-                <p className="text-xs font-medium text-slate-400">Loading account groups…</p>
-              </div>
-            )}
-
-            {!majorGroupLoading && majorGroupError && (
-              <div className="flex flex-col items-center justify-center gap-2 py-14 px-4 text-center">
-                <AlertCircle size={20} className="text-red-400" />
-                <p className="text-xs font-semibold text-red-500">{majorGroupError}</p>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="h-7 text-xs mt-1 cursor-pointer"
-                  onClick={() => dispatch(fetchMajorGroupAndGroups())}
-                >
-                  Retry
-                </Button>
-              </div>
-            )}
-
-            {!majorGroupLoading && !majorGroupError && filteredGroups.length === 0 && (
-              <p className="text-center text-xs text-slate-400 py-14">
-                {search ? `No groups match "${search}"` : "No account groups found"}
-              </p>
-            )}
-
-            {!majorGroupLoading &&
-              !majorGroupError &&
-              filteredGroups.map((mg) => (
-                <GroupNode
-                  key={mg.id}
-                  node={mg}
-                  level={0}
-                  expandedMap={expanded}
-                  onToggleExpand={toggleExpanded}
-                  selectedGroupId={selectedGroupId}
-                  onSelect={handleSelectNode}
-                  forceExpand={!!search.trim()}
-                  onAddChild={handleOpenAddGroup}
-                  onAddAccountHead={handleOpenAddAccountHead}
-                  onDeleteRequest={handleRequestDeleteGroup}
-                  onRenameRequest={handleOpenRenameGroup}
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-3 items-start">
+          {/* ── Left: Group tree card ── */}
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm overflow-hidden">
+            <div className="flex flex-col gap-1 px-4 py-3 border-b border-[#ccdff2] dark:border-slate-800">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                <FolderTree size={10} /> Account Groups
+              </label>
+              <div className="relative">
+                <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search groups..."
+                  className="h-8 pl-8 text-sm border-slate-200 rounded-lg focus-visible:ring-1 dark:border-slate-700"
+                  style={{ ["--tw-ring-color" as any]: BRAND_RING }}
                 />
-              ))}
-          </div>
-        </div>
-
-        {/* ── Right: Ledger table ──────────────────────────────────────── */}
-        <div className="flex flex-col gap-4">
-          {selectedNode ? (
-            <>
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>   
-                  <p className="text-[10px] uppercase tracking-widest text-slate-400 font-semibold">
-                    {selectedPath!.slice(0, -1).map((n) => n.title).join(" / ") || "Chart of Accounts"}
-                  </p>
-                  <h2 className="text-base font-bold text-slate-800">{selectedNode.title}</h2>
-                </div>
               </div>
-
-              <DataTable
-                columns={columns}
-                rows={ledgerRows}
-                rowKey="id"
-                loading={accHeadsForOpeningLoading}
-                loadingLabel="Loading ledgers…"
-              />
-            </>
-          ) : (
-            <div className="bg-white rounded-xl border border-slate-100 shadow-sm min-h-[400px] flex flex-col items-center justify-center gap-2">
-              <Wallet size={28} className="text-slate-200" />
-              <p className="text-sm font-semibold text-slate-400">Select a group to view its ledgers</p>
-              <p className="text-xs text-slate-300">Choose an account group from the tree on the left</p>
             </div>
-          )}
+
+            <div className="max-h-[calc(100vh-240px)] overflow-y-auto py-1">
+              {majorGroupLoading && (
+                <div className="flex flex-col items-center justify-center gap-2 py-14">
+                  <RefreshCcw size={20} className="text-slate-300 animate-spin dark:text-slate-600" />
+                  <p className="text-xs font-medium text-slate-400 dark:text-slate-500">Loading account groups…</p>
+                </div>
+              )}
+
+              {!majorGroupLoading && majorGroupError && (
+                <div className="flex flex-col items-center justify-center gap-2 py-14 px-4 text-center">
+                  <AlertCircle size={20} className="text-red-400" />
+                  <p className="text-xs font-semibold text-red-500 dark:text-red-400">{majorGroupError}</p>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="h-7 text-xs mt-1 cursor-pointer dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                    onClick={() => dispatch(fetchMajorGroupAndGroups())}
+                  >
+                    Retry
+                  </Button>
+                </div>
+              )}
+
+              {!majorGroupLoading && !majorGroupError && filteredGroups.length === 0 && (
+                <p className="text-center text-xs text-slate-400 py-14 dark:text-slate-500">
+                  {search ? `No groups match "${search}"` : "No account groups found"}
+                </p>
+              )}
+
+              {!majorGroupLoading &&
+                !majorGroupError &&
+                filteredGroups.map((mg) => (
+                  <GroupNode
+                    key={mg.id}
+                    node={mg}
+                    level={0}
+                    expandedMap={expanded}
+                    onToggleExpand={toggleExpanded}
+                    selectedGroupId={selectedGroupId}
+                    onSelect={handleSelectNode}
+                    forceExpand={!!search.trim()}
+                    onAddChild={handleOpenAddGroup}
+                    onAddAccountHead={handleOpenAddAccountHead}
+                    onDeleteRequest={handleRequestDeleteGroup}
+                    onRenameRequest={handleOpenRenameGroup}
+                  />
+                ))}
+            </div>
+          </div>
+
+          {/* ── Right: Ledger table ── */}
+          <div className="space-y-3 min-w-0">
+            {selectedNode ? (
+              <>
+                {/* Results summary */}
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-[10px] uppercase tracking-widest text-slate-400 dark:text-slate-500 font-semibold truncate">
+                      {selectedPath!.slice(0, -1).map((n) => n.title).join(" / ") || "Chart of Accounts"}
+                    </p>
+                    <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400 truncate">
+                      {selectedNode.title}
+                    </p>
+                  </div>
+                  <span className="shrink-0 bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+                    {ledgerRows.length} {ledgerRows.length === 1 ? "record" : "records"}
+                  </span>
+                </div>
+
+                <DataTable
+                  columns={columns}
+                  rows={ledgerRows}
+                  rowKey="id"
+                  loading={accHeadsForOpeningLoading}
+                  loadingLabel="Loading ledgers…"
+                  rowHeight={36}
+                  headerRowHeight={58}
+                />
+              </>
+            ) : (
+              <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm min-h-[400px] flex flex-col items-center justify-center gap-2">
+                <Wallet size={28} className="text-slate-200 dark:text-slate-700" />
+                <p className="text-sm font-semibold text-slate-400 dark:text-slate-500">Select a group to view its ledgers</p>
+                <p className="text-xs text-slate-300 dark:text-slate-600">Choose an account group from the tree on the left</p>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

@@ -1,499 +1,468 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { TrendingUp, CalendarDays, Search, Printer, Download } from "lucide-react";
+import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
-import {
-  Calendar,
-  Boxes,
-  Rows3,
-  Search,
-  Printer,
-  Download,
-  TrendingUp,
-  Check,
-} from "lucide-react";
-import { cn } from "@/lib/utils";
 
 import type { RootState, AppDispatch } from "@/store";
 import {
   fetchUnclosedFinancialYear,
-  fetchPandLReportGroupwise,
+  fetchProfitAndLoss,
+  clearProfitAndLoss,
+  type ProfitAndLossItem,
 } from "../../../store/features/Accounts/reports/profitandlossSlice"; // adjust path to match actual slice location
 
-// ─── Brand tokens (matches BankReconciliationDetails) ───────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+import { PageHeader } from "../../../common/PageHeader";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-type FormatMode = "Headwise" | "Groupwise";
-
-interface PLLineItem {
+interface Line {
   label: string;
   amount: number;
 }
 
-interface ProfitAndLossData {
-  expenses: PLLineItem[];
-  income: PLLineItem[];
-  totalExpense: number;
-  totalIncome: number;
-  netProfit: number | null; // populated when income > expense
-  netLoss: number | null; // populated when expense > income
+interface BodyRow {
+  left?: Line;
+  right?: Line;
+  isNet?: boolean;
 }
 
-const round2 = (v: number) => Math.round(v * 100) / 100;
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const round2 = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
 
-const fmt = (v: number) =>
-  v.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// en-US grouping to match the existing screen (1,055,554,017.01)
+const amountFormatter = new Intl.NumberFormat("en-US", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const formatAmount = (n: number) => amountFormatter.format(n);
 
-const todayIso = () => new Date().toISOString().slice(0, 10);
+// "YYYY-MM-DD" in local time (avoids the UTC shift of toISOString)
+const toIsoDate = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// ─── FieldLabel ───────────────────────────────────────────────────────────────
-function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
-  return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
-      {label}
-    </label>
-  );
-}
+// Indian financial year starts on 1 April
+const getFyStart = (d: Date) => {
+  const year = d.getMonth() >= 3 ? d.getFullYear() : d.getFullYear() - 1;
+  return `${year}-04-01`;
+};
 
-// ─── InputField ───────────────────────────────────────────────────────────────
-function InputField({
-  icon,
-  placeholder,
-  value,
-  onChange,
-  type = "text",
-  readOnly,
-}: {
-  icon: React.ReactNode;
-  placeholder: string;
-  value?: string;
-  onChange?: (v: string) => void;
-  type?: string;
-  readOnly?: boolean;
-}) {
-  return (
-    <div className="relative">
-      <input
-        type={type}
-        value={value}
-        readOnly={readOnly}
-        onChange={(e) => onChange?.(e.target.value)}
-        placeholder={placeholder}
-        disabled={readOnly}
-        className={cn(
-          "w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border transition-all outline-none placeholder:text-gray-300 font-medium",
-          readOnly
-            ? "bg-gray-100 text-gray-400 cursor-not-allowed border-gray-200 shadow-none"
-            : "bg-white text-gray-700"
-        )}
-        style={
-          !readOnly
-            ? { borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }
-            : undefined
-        }
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = "#d1dff0";
-            e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-          }
-        }}
-      />
-      <span
-        className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"
-        style={{ color: readOnly ? "#cbd5e1" : "#93b8d8" }}
-      >
-        {icon}
-      </span>
-    </div>
-  );
-}
+// Which side of the P&L a group belongs to, from the slice field MajorGroupName only
+// (ProfitAndLossItem.MajorGroupName: "EXPENSE" / "INCOME"). Rows without it are skipped.
+const classify = (item: ProfitAndLossItem): "expense" | "income" | null => {
+  const name = (item.MajorGroupName ?? "").trim().toUpperCase();
+  if (name === "EXPENSE") return "expense";
+  if (name === "INCOME") return "income";
+  return null;
+};
 
-// ─── FormatToggle : Headwise / Groupwise segmented control ──────────────────
-function FormatToggle({ value, onChange }: { value: FormatMode; onChange: (v: FormatMode) => void }) {
-  return (
-    <div className="flex items-center rounded-xl border overflow-hidden h-[42px]" style={{ borderColor: "#d1dff0" }}>
-      {(["Headwise", "Groupwise"] as FormatMode[]).map((opt) => (
-        <button
-          key={opt}
-          type="button"
-          onClick={() => onChange(opt)}
-          className="flex-1 h-full text-xs font-bold transition-colors"
-          style={{
-            background: value === opt ? BRAND : "white",
-            color: value === opt ? "white" : "#9ca3af",
-          }}
-        >
-          {opt}
-        </button>
-      ))}
-    </div>
-  );
-}
+const csvCell = (v: string | number) => `"${String(v).replace(/"/g, '""')}"`;
 
-// ─── Checkbox (matches BankReconciliationDetails table checkbox style) ──────
-function Checkbox({ checked, onChange, label }: { checked: boolean; onChange: () => void; label?: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onChange}
-      className="flex items-center gap-2 h-[42px] cursor-pointer select-none"
-    >
-      <span
-        className="w-4 h-4 rounded-md border flex items-center justify-center transition-colors shrink-0"
-        style={{
-          borderColor: checked ? BRAND : "#d1dff0",
-          background: checked ? BRAND : "white",
-        }}
-      >
-        {checked && <Check size={11} strokeWidth={3} color="white" />}
-      </span>
-      {label && <span className="text-sm font-medium text-gray-600">{label}</span>}
-    </button>
-  );
-}
+// ─── Component ────────────────────────────────────────────────────────────────
+export function ProfitAndLoss() {
+  const now = new Date();
 
-// ─── Main component ──────────────────────────────────────────────────────────
-const ProfitAndLoss = () => {
   const dispatch = useDispatch<AppDispatch>();
-
   const {
     unclosedFinYear,
-    pandLGroupwiseList,
-    pandLGroupwiseLoading,
-    pandLGroupwiseError,
+    unclosedFinYearError,
+    profitAndLossList,
+    profitAndLossLoading,
+    profitAndLossError,
   } = useSelector((state: RootState) => state.profitAndLoss);
 
-  const [fromDate, setFromDate] = useState(todayIso());
-  const [toDate, setToDate] = useState(todayIso());
-  const [showStockValue, setShowStockValue] = useState(false);
-  // Headwise is the default selected format when the page first loads.
-  const [formatMode, setFormatMode] = useState<FormatMode>("Headwise");
+  const [fromDate, setFromDate] = useState(getFyStart(now));
+  const [toDate, setToDate] = useState(toIsoDate(now));
+  const [includeInventory, setIncludeInventory] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
 
-  const [hasShown, setHasShown] = useState(false);
+  // ── Load the open financial year once; use it for the default date range ──
+  const datesInitialised = useRef(false);
 
-  // Fetch the current unclosed financial year on mount so From/To Date can be prefilled.
   useEffect(() => {
     dispatch(fetchUnclosedFinancialYear());
+    return () => {
+      dispatch(clearProfitAndLoss());
+    };
   }, [dispatch]);
 
-  // Prefill From/To Date from the unclosed financial year response.
   useEffect(() => {
-    if (unclosedFinYear) {
-      setFromDate(unclosedFinYear.FromDate.slice(0, 10));
-      setToDate(unclosedFinYear.ToDate.slice(0, 10));
-    }
+    if (!unclosedFinYear || datesInitialised.current) return;
+    datesInitialised.current = true;
+
+    const fyFrom = unclosedFinYear.FromDate.slice(0, 10);
+    const fyTo = unclosedFinYear.ToDate.slice(0, 10);
+    const today = toIsoDate(new Date());
+
+    setFromDate(fyFrom);
+    // default To Date = today, kept inside the financial year
+    setToDate(today > fyTo ? fyTo : today < fyFrom ? fyFrom : today);
   }, [unclosedFinYear]);
 
-  const handleShow = () => {
-    setHasShown(true);
-    // TODO: once a Headwise report endpoint is confirmed, branch on formatMode here.
+  useEffect(() => {
+    if (unclosedFinYearError) toast.error(unclosedFinYearError);
+  }, [unclosedFinYearError]);
+
+  useEffect(() => {
+    if (profitAndLossError) toast.error(profitAndLossError);
+  }, [profitAndLossError]);
+
+  const handleShow = useCallback(() => {
+    if (!fromDate || !toDate) {
+      toast.error("Please select both From Date and To Date.");
+      return;
+    }
+    if (fromDate > toDate) {
+      toast.error("From Date cannot be after To Date.");
+      return;
+    }
+
+    setHasSearched(true);
     dispatch(
-      fetchPandLReportGroupwise({
+      fetchProfitAndLoss({
         fromDate,
         toDate,
-        showStockVal: showStockValue,
+        showStockValue: includeInventory,
+        finYearId: unclosedFinYear?.FinYearID,
       })
     );
-  };
+  }, [dispatch, fromDate, toDate, includeInventory, unclosedFinYear]);
 
-  const handlePrint = () => {
-    window.print();
-  };
+  // ── Build the two-sided statement ──
+  const report = useMemo(() => {
+    const expense: Line[] = [];
+    const income: Line[] = [];
 
-  const handleExport = () => {
-    if (!data) return;
+    for (const item of profitAndLossList) {
+      const side = classify(item);
+      if (!side) continue;
+      const line: Line = { label: item.AcGroupName ?? "", amount: round2(item.NetBalance ?? 0) };
+      (side === "expense" ? expense : income).push(line);
+    }
 
-    const rows: string[][] = [["Expense", "Amount", "Income", "Amount"]];
-    const rowCountForExport = Math.max(
-      data.expenses.length,
-      data.income.length,
-      data.netProfit !== null || data.netLoss !== null ? 1 : 0
+    const expenseSum = round2(expense.reduce((s, l) => s + l.amount, 0));
+    const incomeSum = round2(income.reduce((s, l) => s + l.amount, 0));
+    const diff = round2(expenseSum - incomeSum);
+
+    // expenses > income → NET LOSS balances the income side
+    // income > expenses → NET PROFIT balances the expense side
+    const net =
+      diff > 0
+        ? { side: "income" as const, line: { label: "NET LOSS", amount: diff } }
+        : diff < 0
+        ? { side: "expense" as const, line: { label: "NET PROFIT", amount: -diff } }
+        : null;
+
+    const totalExpense = round2(expenseSum + (net?.side === "expense" ? net.line.amount : 0));
+    const totalIncome = round2(incomeSum + (net?.side === "income" ? net.line.amount : 0));
+
+    const rows: BodyRow[] = Array.from(
+      { length: Math.max(expense.length, income.length) },
+      (_, i) => ({ left: expense[i], right: income[i] })
+    );
+    if (net) {
+      rows.push({
+        left: net.side === "expense" ? net.line : undefined,
+        right: net.side === "income" ? net.line : undefined,
+        isNet: true,
+      });
+    }
+
+    return { rows, totalExpense, totalIncome, hasData: expense.length + income.length > 0 };
+  }, [profitAndLossList]);
+
+  const periodLabel = `${fromDate} to ${toDate}`;
+
+  // ── Export (CSV) ──
+  const handleExport = useCallback(() => {
+    const lines: string[] = [["Expense", "Amount", "Income", "Amount"].map(csvCell).join(",")];
+
+    for (const r of report.rows) {
+      lines.push(
+        [
+          r.left?.label ?? "",
+          r.left ? r.left.amount.toFixed(2) : "",
+          r.right?.label ?? "",
+          r.right ? r.right.amount.toFixed(2) : "",
+        ]
+          .map(csvCell)
+          .join(",")
+      );
+    }
+    lines.push(
+      ["TOTAL EXPENSE", report.totalExpense.toFixed(2), "TOTAL INCOME", report.totalIncome.toFixed(2)]
+        .map(csvCell)
+        .join(",")
     );
 
-    for (let idx = 0; idx < rowCountForExport; idx++) {
-      const exp = data.expenses[idx];
-      const inc = data.income[idx];
-      const isLastRow = idx === rowCountForExport - 1;
-
-      const expLabel = exp?.label ?? (isLastRow && data.netProfit !== null ? "Net Profit" : "");
-      const expAmount = exp ? fmt(exp.amount) : isLastRow && data.netProfit !== null ? fmt(data.netProfit) : "";
-      const incLabel = inc?.label ?? (isLastRow && data.netLoss !== null ? "Net Loss" : "");
-      const incAmount = inc ? fmt(inc.amount) : isLastRow && data.netLoss !== null ? fmt(data.netLoss) : "";
-
-      rows.push([expLabel, expAmount, incLabel, incAmount]);
-    }
-
-    rows.push([]);
-    rows.push(["Total Expense", fmt(data.totalExpense), "Total Income", fmt(data.totalIncome)]);
-
-    const escapeCell = (cell: string) =>
-      /[",\n]/.test(cell) ? `"${cell.replace(/"/g, '""')}"` : cell;
-
-    const csvContent = rows.map((row) => row.map(escapeCell).join(",")).join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `Profit_and_Loss_${fromDate}_to_${toDate}.csv`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `Profit_and_Loss_${fromDate}_to_${toDate}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
     URL.revokeObjectURL(url);
-  };
+  }, [report, fromDate, toDate]);
 
-  // Transform the flat groupwise response into Expense/Income columns + balancing
-  // Net Profit / Net Loss line, matching the report's visual layout.
-  const data: ProfitAndLossData | null = useMemo(() => {
-    if (!pandLGroupwiseList.length) return null;
+  // ── Print ──
+  // The printable report is rendered by <PrintableReport /> (Tailwind `print:` classes,
+  // portalled to <body>). While printing, the app root is hidden with `print:hidden`.
+  const handlePrint = useCallback(() => {
+    const root = document.getElementById("root");
+    root?.classList.add("print:hidden");
 
-    const rows = pandLGroupwiseList.filter((item) => item.AcGroupName?.trim() !== "");
+    const cleanup = () => {
+      root?.classList.remove("print:hidden");
+      window.removeEventListener("afterprint", cleanup);
+    };
+    window.addEventListener("afterprint", cleanup);
 
-    const expenses: PLLineItem[] = rows
-      .filter((item) => item.MajorGroupName === "EXPENSE")
-      .map((item) => ({ label: item.AcGroupName, amount: item.NetBalance }));
+    window.print();
+  }, []);
 
-    const income: PLLineItem[] = rows
-      .filter((item) => item.MajorGroupName === "INCOME")
-      .map((item) => ({ label: item.AcGroupName, amount: item.NetBalance }));
-
-    const sumExpense = round2(expenses.reduce((sum, item) => sum + item.amount, 0));
-    const sumIncome = round2(income.reduce((sum, item) => sum + item.amount, 0));
-    const diff = round2(sumExpense - sumIncome);
-
-    let totalExpense = sumExpense;
-    let totalIncome = sumIncome;
-    let netProfit: number | null = null;
-    let netLoss: number | null = null;
-
-    if (diff > 0) {
-      // Expense exceeds income — show Net Loss on the Income side to balance both totals.
-      netLoss = diff;
-      totalIncome = round2(sumIncome + diff);
-    } else if (diff < 0) {
-      // Income exceeds expense — show Net Profit on the Expense side to balance both totals.
-      netProfit = round2(-diff);
-      totalExpense = round2(sumExpense + -diff);
-    }
-
-    return { expenses, income, totalExpense, totalIncome, netProfit, netLoss };
-  }, [pandLGroupwiseList]);
-
-  const rowCount = useMemo(
-    () => Math.max(data?.expenses.length ?? 0, data?.income.length ?? 0, data?.netProfit !== null || data?.netLoss !== null ? 1 : 0),
-    [data]
-  );
+  const showReportSection = hasSearched || profitAndLossLoading || !!profitAndLossError;
 
   return (
-    <div className="flex flex-col min-h-full bg-slate-50">
-      {/* ── Page Header ──────────────────────────────────────────────────────── */}
-      <div className="px-5 py-3.5 flex items-center justify-between gap-4 shrink-0" style={{ background: BRAND }}>
-        <div className="flex items-center gap-3 min-w-0">
-          <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-            <TrendingUp size={15} color="white" />
-          </div>
-          <div className="min-w-0">
-            <h1 className="text-white font-bold text-sm tracking-wide truncate">Profit and Loss</h1>
-            <p className="text-blue-200 text-[10px] tracking-widest uppercase">Accounts · Financial Reports</p>
-          </div>
-        </div>
-      </div>
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-[#0d1117]">
+      {/* Header */}
+      <PageHeader
+        title="Profit & Loss"
+        subtitle="Financial Reports"
+        icon={<TrendingUp size={16} className="text-white" />}
+        showCreateButton={false}
+      />
 
-      {/* ── Body ──────────────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-5 p-5 flex-1">
-        {/* ── Filter Card ───────────────────────────────────────────────────── */}
-        <div className="bg-white rounded-2xl shadow-sm border p-6" style={{ borderColor: BRAND_MID }}>
-          <div className="flex items-center gap-2.5 mb-5">
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style={{ background: BRAND_LIGHT }}>
-              <Rows3 size={15} strokeWidth={2.2} style={{ color: BRAND }} />
-            </div>
-            <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
-              Report Filters
-            </span>
-            <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
-          </div>
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-5 items-end">
-            <div>
-              <FieldLabel icon={Calendar} label="From Date" />
-              <InputField icon={<Calendar size={14} />} placeholder="From Date" value={fromDate} onChange={setFromDate} type="date" />
+        {/* ── Filters Card ── */}
+        <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm px-5 py-4">
+          <div className="flex items-end gap-3 flex-wrap">
+
+            {/* From Date */}
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                <CalendarDays size={10} /> From Date
+              </label>
+              <Input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+              />
             </div>
-            <div>
-              <FieldLabel icon={Calendar} label="To Date" />
-              <InputField icon={<Calendar size={14} />} placeholder="To Date" value={toDate} onChange={setToDate} type="date" />
+
+            {/* To Date */}
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1">
+                <CalendarDays size={10} /> To Date
+              </label>
+              <Input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]"
+              />
             </div>
-            <div>
-              <FieldLabel icon={Rows3} label="Format" />
-              <FormatToggle value={formatMode} onChange={setFormatMode} />
-            </div>
-            <div>
-              <FieldLabel icon={Boxes} label="Stock Value" />
-              <div className="h-[42px] flex items-center">
-                <Checkbox checked={showStockValue} onChange={() => setShowStockValue((v) => !v)} label="Show Stock Value" />
-              </div>
-            </div>
-            <div>
-              <button
-                type="button"
-                onClick={handlePrint}
-                className="w-full flex items-center justify-center gap-2 h-[42px] rounded-xl text-sm font-bold border-2 transition-all hover:shadow-md"
-                style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-              >
-                <Printer size={14} />
-                Print
-              </button>
-            </div>
-            <div>
-              <button
-                type="button"
+
+            {/* Include inventory */}
+            <label className="h-8 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={includeInventory}
+                onChange={(e) => setIncludeInventory(e.target.checked)}
+                className="h-4 w-4 rounded border-slate-300 accent-[#004687] dark:accent-[#3091ff] cursor-pointer"
+              />
+              Include Inventory
+            </label>
+
+            {/* Spacer */}
+            <div className="flex-1" />
+
+            {/* Actions */}
+            <div className="flex items-center gap-2 pb-0.5">
+              <Button
                 onClick={handleShow}
-                disabled={pandLGroupwiseLoading}
-                className="w-full flex items-center justify-center gap-2 h-[42px] rounded-xl text-sm font-bold text-white shadow transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-                style={{ background: BRAND }}
+                disabled={profitAndLossLoading}
+                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer"
               >
-                <Search size={14} />
-                {pandLGroupwiseLoading ? "Loading..." : "Show"}
-              </button>
+                <Search size={12} />
+                {profitAndLossLoading ? "Loading…" : "Show"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={handlePrint}
+                disabled={!report.hasData || profitAndLossLoading}
+                className="h-8 px-4 text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer"
+              >
+                <Printer size={12} />
+                Print
+              </Button>
             </div>
+
           </div>
         </div>
 
-        {/* ── Report Card ───────────────────────────────────────────────────── */}
-        <div className="rounded-2xl overflow-hidden shadow-sm border" style={{ borderColor: BRAND_MID }}>
-          {/* Header bar */}
-          <div className="px-6 py-3.5 flex items-center justify-between" style={{ background: BRAND }}>
-            <div className="flex items-center gap-2.5">
-              <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                <TrendingUp size={14} strokeWidth={2.2} color="white" />
-              </div>
-              <span className="text-sm font-bold text-white tracking-wide">Profit and Loss</span>
+        {/* ── Report ── */}
+        {showReportSection ? (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm px-5 py-5">
+            {/* Title */}
+            <div className="text-center pb-2 border-b border-[#004687] dark:border-[#3091ff]">
+              <h2 className="text-base font-semibold tracking-wide text-[#004687] dark:text-[#3091ff]">
+                PROFIT &amp; LOSS
+              </h2>
+              <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+                {periodLabel}
+                {unclosedFinYear ? ` · FY ${unclosedFinYear.FinYearName}` : ""}
+              </p>
             </div>
-            <button
-              type="button"
-              onClick={handleExport}
-              disabled={!data}
-              className="flex items-center gap-1.5 px-3 h-7 rounded-lg text-xs font-semibold bg-white/15 text-white hover:bg-white/25 transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-            >
-              <Download size={12} />
-              Export
-            </button>
-          </div>
 
-          <div className="overflow-x-auto bg-white">
-            {!hasShown ? (
-              <div className="px-3 py-10 text-center text-gray-400 text-xs">
-                Set your filters and click "Show" to generate the report.
+            {/* Export */}
+            <div className="flex justify-end mt-3 mb-2">
+              <Button
+                onClick={handleExport}
+                disabled={!report.hasData || profitAndLossLoading}
+                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none cursor-pointer"
+              >
+                <Download size={12} />
+                Export
+              </Button>
+            </div>
+
+            {profitAndLossLoading ? (
+              <div className="min-h-[200px] flex items-center justify-center text-sm text-slate-400 dark:text-slate-500">
+                Generating profit &amp; loss…
               </div>
-            ) : pandLGroupwiseLoading ? (
-              <div className="px-3 py-10 text-center text-gray-400 text-xs">Generating profit &amp; loss...</div>
-            ) : pandLGroupwiseError ? (
-              <div className="px-3 py-10 text-center text-red-500 text-xs">{pandLGroupwiseError}</div>
-            ) : !data ? (
-              <div className="px-3 py-10 text-center text-gray-400 text-xs">
+            ) : profitAndLossError ? (
+              <div className="min-h-[200px] flex items-center justify-center text-sm text-red-500">
+                {profitAndLossError}
+              </div>
+            ) : !report.hasData ? (
+              <div className="min-h-[200px] flex items-center justify-center text-sm text-slate-400 dark:text-slate-500">
                 No data found for the selected period.
               </div>
             ) : (
-              <table className="w-full text-sm border-collapse">
-                <thead>
-                  <tr style={{ background: BRAND_LIGHT, borderBottom: `1.5px solid ${BRAND_MID}` }}>
-                    <th className="px-4 py-2.5 text-left font-bold tracking-wide" style={{ color: BRAND }}>
-                      Expense
-                    </th>
-                    <th className="px-4 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>
-                      Amount
-                    </th>
-                    <th className="px-4 py-2.5 text-left font-bold tracking-wide" style={{ color: BRAND }}>
-                      Income
-                    </th>
-                    <th className="px-4 py-2.5 text-right font-bold tracking-wide" style={{ color: BRAND }}>
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {Array.from({ length: rowCount }).map((_, idx) => {
-                    const exp = data.expenses[idx];
-                    const inc = data.income[idx];
-                    const isLastRow = idx === rowCount - 1;
-
-                    return (
-                      <tr
-                        key={idx}
-                        className="border-b transition-colors hover:bg-blue-50/30"
-                        style={{ borderColor: BRAND_MID, background: idx % 2 === 1 ? "#f5f9fd" : "white" }}
-                      >
-                        <td className="px-4 py-2.5 text-gray-700">
-                          {exp?.label ?? (isLastRow && data.netProfit !== null ? "Net Profit" : "")}
-                        </td>
-                        <td
-                          className={cn(
-                            "px-4 py-2.5 text-right tabular-nums font-semibold",
-                            exp && exp.amount < 0 ? "text-red-600" : "text-gray-700"
-                          )}
-                        >
-                          {exp
-                            ? fmt(exp.amount)
-                            : isLastRow && data.netProfit !== null
-                            ? fmt(data.netProfit)
-                            : ""}
-                        </td>
-                        <td className="px-4 py-2.5 text-gray-700">
-                          {inc?.label ?? (isLastRow && data.netLoss !== null ? "Net Loss" : "")}
-                        </td>
-                        <td className="px-4 py-2.5 text-right tabular-nums font-semibold text-gray-700">
-                          {inc
-                            ? fmt(inc.amount)
-                            : isLastRow && data.netLoss !== null
-                            ? fmt(data.netLoss)
-                            : ""}
-                        </td>
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm border-collapse table-fixed min-w-[760px]">
+                    <colgroup>
+                      <col className="w-[28%]" />
+                      <col className="w-[22%]" />
+                      <col className="w-[28%]" />
+                      <col className="w-[22%]" />
+                    </colgroup>
+                    <thead>
+                      <tr className="bg-[#004687] dark:bg-[#3091ff] text-white text-[11px] font-semibold uppercase tracking-wide">
+                        <th className="text-left px-2.5 py-2">Expense</th>
+                        <th className="text-right px-2.5 py-2">Amount</th>
+                        <th className="text-left px-2.5 py-2">Income</th>
+                        <th className="text-right px-2.5 py-2">Amount</th>
                       </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                    </thead>
+                    <tbody>
+                      {report.rows.map((r, i) => {
+                        const strong = r.isNet ? "font-bold text-slate-800 dark:text-slate-100" : "text-slate-600 dark:text-slate-300";
+                        return (
+                          <tr key={i} className="border-b border-slate-200 dark:border-slate-800 h-7">
+                            <td className={`px-2.5 py-1.5 ${strong}`}>{r.left?.label ?? ""}</td>
+                            <td className={`px-2.5 py-1.5 text-right tabular-nums border-r border-slate-200 dark:border-slate-800 ${strong}`}>
+                              {r.left ? formatAmount(r.left.amount) : ""}
+                            </td>
+                            <td className={`px-2.5 py-1.5 ${strong}`}>{r.right?.label ?? ""}</td>
+                            <td className={`px-2.5 py-1.5 text-right tabular-nums ${strong}`}>
+                              {r.right ? formatAmount(r.right.amount) : ""}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Totals */}
+                <div className="grid grid-cols-[28%_22%_28%_22%] min-w-[760px] mt-4 px-2.5 text-[#0d2a4d] dark:text-slate-100 font-bold">
+                  <span className="text-sm">TOTAL EXPENSE :</span>
+                  <span className="text-right text-base tabular-nums">{formatAmount(report.totalExpense)}</span>
+                  <span className="text-sm pl-2.5">TOTAL INCOME :</span>
+                  <span className="text-right text-base tabular-nums">{formatAmount(report.totalIncome)}</span>
+                </div>
+              </>
             )}
           </div>
-
-          {/* Totals footer */}
-          {hasShown && !pandLGroupwiseLoading && !pandLGroupwiseError && data && (
-            <div
-              className="grid grid-cols-1 sm:grid-cols-2 gap-4 px-6 py-4 border-t"
-              style={{ borderColor: BRAND_MID, background: BRAND_LIGHT }}
-            >
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold" style={{ color: BRAND }}>
-                  Total Expense
-                </span>
-                <span style={{ color: BRAND }}>:</span>
-                <span className="ml-auto font-bold text-gray-800 text-base tabular-nums">{fmt(data.totalExpense)}</span>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-sm font-bold" style={{ color: BRAND }}>
-                  Total Income
-                </span>
-                <span style={{ color: BRAND }}>:</span>
-                <span className="ml-auto font-bold text-gray-800 text-base tabular-nums">{fmt(data.totalIncome)}</span>
-              </div>
+        ) : (
+          <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm min-h-[300px] flex items-center justify-center">
+            <div className="text-center">
+              <TrendingUp size={28} className="text-slate-200 dark:text-slate-700 mx-auto mb-2" />
+              <p className="text-sm font-medium text-slate-400 dark:text-slate-500">
+                Select a date range and click Show to generate the report
+              </p>
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
+
+      {/* ── Print-only report (outside #root so it survives print:hidden on the app) ── */}
+      {report.hasData &&
+        createPortal(
+          <div className="hidden print:block bg-white text-black p-6 text-xs">
+            <h2 className="text-center text-base font-semibold text-[#004687] [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+              PROFIT &amp; LOSS
+            </h2>
+            <p className="text-center text-[11px] text-slate-500 mb-4">
+              {periodLabel}
+              {unclosedFinYear ? ` · FY ${unclosedFinYear.FinYearName}` : ""}
+            </p>
+
+            <table className="w-full border-collapse table-fixed">
+              <colgroup>
+                <col className="w-[28%]" />
+                <col className="w-[22%]" />
+                <col className="w-[28%]" />
+                <col className="w-[22%]" />
+              </colgroup>
+              <thead>
+                <tr className="bg-[#004687] text-white text-[11px] font-semibold uppercase [print-color-adjust:exact] [-webkit-print-color-adjust:exact]">
+                  <th className="text-left px-2 py-1.5">Expense</th>
+                  <th className="text-right px-2 py-1.5">Amount</th>
+                  <th className="text-left px-2 py-1.5">Income</th>
+                  <th className="text-right px-2 py-1.5">Amount</th>
+                </tr>
+              </thead>
+              <tbody>
+                {report.rows.map((r, i) => {
+                  const weight = r.isNet ? "font-bold" : "";
+                  return (
+                    <tr key={i} className="border-b border-slate-300 break-inside-avoid">
+                      <td className={`px-2 py-1 ${weight}`}>{r.left?.label ?? ""}</td>
+                      <td className={`px-2 py-1 text-right tabular-nums border-r border-slate-300 ${weight}`}>
+                        {r.left ? formatAmount(r.left.amount) : ""}
+                      </td>
+                      <td className={`px-2 py-1 ${weight}`}>{r.right?.label ?? ""}</td>
+                      <td className={`px-2 py-1 text-right tabular-nums ${weight}`}>
+                        {r.right ? formatAmount(r.right.amount) : ""}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+
+            <div className="grid grid-cols-[28%_22%_28%_22%] mt-4 px-2 font-bold text-sm">
+              <span>TOTAL EXPENSE :</span>
+              <span className="text-right tabular-nums">{formatAmount(report.totalExpense)}</span>
+              <span className="pl-2">TOTAL INCOME :</span>
+              <span className="text-right tabular-nums">{formatAmount(report.totalIncome)}</span>
+            </div>
+          </div>,
+          document.body
+        )}
     </div>
   );
-};
+}
 
 export default ProfitAndLoss;

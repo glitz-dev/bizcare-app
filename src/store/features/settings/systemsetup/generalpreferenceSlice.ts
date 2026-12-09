@@ -50,6 +50,13 @@ export interface ItemTypeStartWithItem {
     ItemTypeID: number;
 }
 
+// GET /AccountHead/GetAllAccHeadStartWith?startWith=...
+// Returns a flat array (no envelope wrapper)
+export interface AccHeadStartWithItem {
+    HeadName: string;
+    HeadID: number;
+}
+
 // ─── Param Types ──────────────────────────────────────────────────────────────
 
 export interface FetchAllGeneralPreferenceParams {
@@ -75,6 +82,12 @@ export interface FetchItemTypeStartWithParams {
     finYearId?: number;            // default 2
 }
 
+export interface FetchAccHeadStartWithParams {
+    startWith?: string;            // default ""
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface GeneralPreferenceState {
@@ -90,6 +103,9 @@ export interface GeneralPreferenceState {
     itemTypeStartWithList: ItemTypeStartWithItem[];
     itemTypeStartWithLoading: boolean;
     itemTypeStartWithError: string | null;
+    accHeadStartWithList: AccHeadStartWithItem[];
+    accHeadStartWithLoading: boolean;
+    accHeadStartWithError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -107,6 +123,9 @@ const initialState: GeneralPreferenceState = {
     itemTypeStartWithList: [],
     itemTypeStartWithLoading: false,
     itemTypeStartWithError: null,
+    accHeadStartWithList: [],
+    accHeadStartWithLoading: false,
+    accHeadStartWithError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -279,6 +298,47 @@ export const fetchItemTypeStartWith = createAsyncThunk<
     }
 );
 
+// 5. GetAllAccHeadStartWith — flat array response (no envelope)
+export const fetchAccHeadStartWith = createAsyncThunk<
+    AccHeadStartWithItem[],
+    FetchAccHeadStartWithParams | void,
+    { state: RootState; rejectValue: string }
+>(
+    "generalPreference/fetchAccHeadStartWith",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const startWith = params?.startWith ?? "";
+        const companyId = params?.companyId ?? 1;
+        const finYearId = params?.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/AccountHead/GetAllAccHeadStartWith?startWith=${encodeURIComponent(
+                startWith
+            )}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: AccHeadStartWithItem[] = await response.json();
+
+            return json ?? [];
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const generalPreferenceSlice = createSlice({
@@ -300,6 +360,10 @@ const generalPreferenceSlice = createSlice({
         clearItemTypeStartWithList(state) {
             state.itemTypeStartWithList = [];
             state.itemTypeStartWithError = null;
+        },
+        clearAccHeadStartWithList(state) {
+            state.accHeadStartWithList = [];
+            state.accHeadStartWithError = null;
         },
         resetGeneralPreference() {
             return initialState;
@@ -358,6 +422,19 @@ const generalPreferenceSlice = createSlice({
             .addCase(fetchItemTypeStartWith.rejected, (state, action) => {
                 state.itemTypeStartWithLoading = false;
                 state.itemTypeStartWithError = action.payload ?? "Unknown error";
+            })
+            // GetAllAccHeadStartWith
+            .addCase(fetchAccHeadStartWith.pending, (state) => {
+                state.accHeadStartWithLoading = true;
+                state.accHeadStartWithError = null;
+            })
+            .addCase(fetchAccHeadStartWith.fulfilled, (state, action) => {
+                state.accHeadStartWithLoading = false;
+                state.accHeadStartWithList = action.payload;
+            })
+            .addCase(fetchAccHeadStartWith.rejected, (state, action) => {
+                state.accHeadStartWithLoading = false;
+                state.accHeadStartWithError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -369,6 +446,7 @@ export const {
     clearStockType,
     clearStockTypeStartWithList,
     clearItemTypeStartWithList,
+    clearAccHeadStartWithList,
     resetGeneralPreference,
 } = generalPreferenceSlice.actions;
 

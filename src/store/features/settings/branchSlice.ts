@@ -1,4 +1,4 @@
-import { createAsyncThunk, createSlice, PayloadAction } from "@reduxjs/toolkit";
+import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
 import { RootState } from "@/store";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -55,6 +55,69 @@ export interface BranchListItem {
     LogoPath: string | null;
 }
 
+// GET /Branch/GetBranch?BranchID=...
+// Returns a plain array (no envelope) holding the single matching branch
+export interface BranchCurrencyM {
+    CurrencyID: number;
+    CurrencyCode: string;
+    Currency: string;
+    Active: boolean;
+    CompanyID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    CurrencyGuid: string;
+    Symbol: string;
+    FaClass: string | null;
+    FaChar: string | null;
+    Common: boolean;
+}
+
+export interface BranchTimeZoneM {
+    TimeZoneID: number;
+    TimeZoneDesc: string;
+    OffsetMins: number;
+    Active: boolean;
+    Status: boolean;
+}
+
+export interface BranchDetails {
+    CurrencyM: BranchCurrencyM | null;
+    TimeZoneM: BranchTimeZoneM | null;
+    BranchID: number;
+    BranchCode: string;
+    BranchName: string;
+    LogoPath: string | null;
+    ShortName: string | null;
+    TimeZoneID: number;
+    CompanyID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    Address: string | null;
+    PhoneNo: string | null;
+    BranchGUID: string;
+    MobileNo: string | null;
+    GSTIN: string | null;
+    CurrencyID: number;
+}
+
+// POST /Branch/UpdateBranch
+// Sends the full branch record back (everything GetBranch returned, with the edited
+// fields changed) plus the Currency / TimeZoneDesc labels. Returns an empty body on success.
+export interface UpdateBranchPayload extends BranchDetails {
+    Currency: string;
+    TimeZoneDesc: string;
+}
+
+// POST /Branch/DeleteBranch?BranchID=...&ModUserID=...
+// No request body. Responds with "0" on success.
+
 export interface ApiResponseWrapper<T> {
     Server: {
         Success: boolean;
@@ -100,6 +163,25 @@ export interface FetchAllBranchesParams {
     finYearId?: number;            // default 2
 }
 
+export interface FetchBranchParams {
+    branchId: number;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface UpdateBranchParams {
+    payload: UpdateBranchPayload;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
+export interface DeleteBranchParams {
+    branchId: number;
+    modUserId?: number;            // default 1
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface BranchState {
@@ -122,6 +204,18 @@ export interface BranchState {
     branchList: BranchListItem[];
     branchListLoading: boolean;
     branchListError: string | null;
+
+    branchDetails: BranchDetails | null;
+    branchDetailsLoading: boolean;
+    branchDetailsError: string | null;
+
+    updateBranchLoading: boolean;
+    updateBranchError: string | null;
+    updateBranchSuccess: boolean;
+
+    deleteBranchLoading: boolean;
+    deleteBranchError: string | null;
+    deleteBranchSuccess: boolean;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -146,6 +240,18 @@ const initialState: BranchState = {
     branchList: [],
     branchListLoading: false,
     branchListError: null,
+
+    branchDetails: null,
+    branchDetailsLoading: false,
+    branchDetailsError: null,
+
+    updateBranchLoading: false,
+    updateBranchError: null,
+    updateBranchSuccess: false,
+
+    deleteBranchLoading: false,
+    deleteBranchError: null,
+    deleteBranchSuccess: false,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -362,6 +468,129 @@ export const fetchAllBranches = createAsyncThunk<
     }
 );
 
+// 6. GetBranch — plain array response with a single branch
+export const fetchGetBranch = createAsyncThunk<
+    BranchDetails,
+    FetchBranchParams,
+    { state: RootState; rejectValue: string }
+>(
+    "branch/fetchGetBranch",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Branch/GetBranch?BranchID=${params.branchId}`;
+
+            const response = await fetch(url, {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const data: BranchDetails[] = await response.json();
+            const branch = Array.isArray(data) ? data[0] : undefined;
+            if (!branch) return rejectWithValue("Branch not found.");
+            return branch;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 7. UpdateBranch — empty response body on success (no envelope)
+export const updateBranch = createAsyncThunk<
+    void,
+    UpdateBranchParams,
+    { state: RootState; rejectValue: string }
+>(
+    "branch/updateBranch",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Branch/UpdateBranch`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // The endpoint returns an empty body on success; tolerate "OK" / "true" too.
+            const text = (await response.text()).trim().replace(/^"|"$/g, "");
+            const normalised = text.toLowerCase();
+            if (text && normalised !== "ok" && normalised !== "true") {
+                return rejectWithValue(text || "Failed to update branch.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// 8. DeleteBranch — POST with query params, no body; responds "0" on success
+export const deleteBranch = createAsyncThunk<
+    void,
+    DeleteBranchParams,
+    { state: RootState; rejectValue: string }
+>(
+    "branch/deleteBranch",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+        const modUserId = params.modUserId ?? 1;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Branch/DeleteBranch?BranchID=${params.branchId}&ModUserID=${modUserId}`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // "0" means success; tolerate an empty body / "OK" / "true" too.
+            const text = (await response.text()).trim().replace(/^"|"$/g, "");
+            const normalised = text.toLowerCase();
+            if (text && text !== "0" && normalised !== "ok" && normalised !== "true") {
+                return rejectWithValue(text || "Failed to delete branch.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const branchSlice = createSlice({
     name: "branch",
     initialState,
@@ -385,6 +614,18 @@ const branchSlice = createSlice({
         clearBranchList(state) {
             state.branchList = [];
             state.branchListError = null;
+        },
+        clearGetBranch(state) {
+            state.branchDetails = null;
+            state.branchDetailsError = null;
+        },
+        clearUpdateBranchStatus(state) {
+            state.updateBranchError = null;
+            state.updateBranchSuccess = false;
+        },
+        clearDeleteBranchStatus(state) {
+            state.deleteBranchError = null;
+            state.deleteBranchSuccess = false;
         },
         resetBranch() {
             return initialState;
@@ -461,6 +702,50 @@ const branchSlice = createSlice({
             .addCase(fetchAllBranches.rejected, (state, action) => {
                 state.branchListLoading = false;
                 state.branchListError = action.payload ?? "Unknown error";
+            })
+
+            // GetBranch
+            .addCase(fetchGetBranch.pending, (state) => {
+                state.branchDetailsLoading = true;
+                state.branchDetailsError = null;
+            })
+            .addCase(fetchGetBranch.fulfilled, (state, action) => {
+                state.branchDetailsLoading = false;
+                state.branchDetails = action.payload;
+            })
+            .addCase(fetchGetBranch.rejected, (state, action) => {
+                state.branchDetailsLoading = false;
+                state.branchDetailsError = action.payload ?? "Unknown error";
+            })
+
+            // UpdateBranch
+            .addCase(updateBranch.pending, (state) => {
+                state.updateBranchLoading = true;
+                state.updateBranchError = null;
+                state.updateBranchSuccess = false;
+            })
+            .addCase(updateBranch.fulfilled, (state) => {
+                state.updateBranchLoading = false;
+                state.updateBranchSuccess = true;
+            })
+            .addCase(updateBranch.rejected, (state, action) => {
+                state.updateBranchLoading = false;
+                state.updateBranchError = action.payload ?? "Unknown error";
+            })
+
+            // DeleteBranch
+            .addCase(deleteBranch.pending, (state) => {
+                state.deleteBranchLoading = true;
+                state.deleteBranchError = null;
+                state.deleteBranchSuccess = false;
+            })
+            .addCase(deleteBranch.fulfilled, (state) => {
+                state.deleteBranchLoading = false;
+                state.deleteBranchSuccess = true;
+            })
+            .addCase(deleteBranch.rejected, (state, action) => {
+                state.deleteBranchLoading = false;
+                state.deleteBranchError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -473,6 +758,9 @@ export const {
     clearDuplicateCheck,
     clearCreateBranchStatus,
     clearBranchList,
+    clearGetBranch,
+    clearUpdateBranchStatus,
+    clearDeleteBranchStatus,
     resetBranch,
 } = branchSlice.actions;
 

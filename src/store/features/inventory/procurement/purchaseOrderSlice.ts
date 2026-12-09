@@ -313,6 +313,24 @@ export interface ItemUnit {
   UnitID: number;
 }
 
+// ─── GetPreviousPurchaseDetailsOfSeletedItem ───────────────────────────────────
+export interface PreviousPurchaseDetail {
+  ItemID: number;
+  ItemName: string;
+  Quantity: number;
+  PurchaseRate: number;
+  Unit: string;
+  InvoiceNo: string;
+  InvoiceDate: string;
+  Supplier: string;
+}
+
+export interface FetchPreviousPurchaseDetailsParams {
+  itemID: number;
+  companyId?: number;
+  finYearId?: number;
+}
+
 export interface FetchSelectedIndentForPRParams {
   indentID: number;
   invoiceTaxTypeID: number;
@@ -750,6 +768,7 @@ export interface PurchaseOrderState {
   productionItemDetails: ProductionItemDetail[];
   selectedItemForPR: SelectedItemForPR[];
   itemUnits: ItemUnit[];
+  previousPurchaseDetails: PreviousPurchaseDetail[];
   updatePurchaseOrderResult: UpdatePurchaseOrderResult | null;
   loading: boolean;
   error: string | null;
@@ -798,8 +817,13 @@ export interface PurchaseOrderState {
   selectedPOError: string | null;
   itemUnitsLoading: boolean;
   itemUnitsError: string | null;
+  previousPurchaseDetailsLoading: boolean;
+  previousPurchaseDetailsError: string | null;
   updatePurchaseOrderLoading: boolean;
   updatePurchaseOrderError: string | null;
+  deletePurchaseOrderLoading: boolean;
+  deletePurchaseOrderError: string | null;
+  deletePurchaseOrderResult: DeletePurchaseOrderResult | null;
 }
 
 export interface PurchaseOrderDueDays {
@@ -863,6 +887,20 @@ export interface UpdatePurchaseOrderPayload extends SavePurchaseOrderPayload {
 }
 
 export interface UpdatePurchaseOrderResult {
+  Success: boolean;
+  Message: string;
+  Id: number;
+  Info: string | null;
+}
+
+export interface DeletePurchaseOrderParams {
+  orderID: number;
+  companyId?: number;
+  finYearId?: number;
+}
+
+export interface DeletePurchaseOrderResult {
+  OrderID: number;
   Success: boolean;
   Message: string;
   Id: number;
@@ -1966,6 +2004,54 @@ export const fetchItemUnits = createAsyncThunk<
   }
 );
 
+// ─── GetPreviousPurchaseDetailsOfSeletedItem ───────────────────────────────────
+export const fetchPreviousPurchaseDetails = createAsyncThunk<
+  PreviousPurchaseDetail[],
+  FetchPreviousPurchaseDetailsParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchaseOrder/fetchPreviousPurchaseDetails",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const { itemID, companyId = 1, finYearId = 2 } = params;
+
+    try {
+      const url = new URL(
+        "https://erp.glitzit.com/service/api/Purchase/GetPreviousPurchaseDetailsOfSeletedItem"
+      );
+      url.searchParams.set("itemID", String(itemID));
+
+      const response = await fetch(url.toString(), {
+        method: "GET",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+          "x-company-id": String(companyId),
+          "x-finyear-id": String(finYearId),
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: ApiResponse = await response.json();
+
+      if (!json?.Server?.Success) {
+        return rejectWithValue(json?.Server?.Message ?? "Failed to fetch previous purchase details");
+      }
+
+      return json.Server.Data as PreviousPurchaseDetail[];
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
 export const updatePurchaseOrder = createAsyncThunk<
   UpdatePurchaseOrderResult,
   UpdatePurchaseOrderPayload,
@@ -2017,6 +2103,58 @@ export const updatePurchaseOrder = createAsyncThunk<
   }
 );
 
+export const deletePurchaseOrder = createAsyncThunk<
+  DeletePurchaseOrderResult,
+  DeletePurchaseOrderParams,
+  { state: RootState; rejectValue: string }
+>(
+  "purchaseOrder/deletePurchaseOrder",
+  async (params, { rejectWithValue, getState }) => {
+    const token = getCleanToken(getState());
+    if (!token) {
+      return rejectWithValue("No authentication token found. Please login again.");
+    }
+
+    const { orderID, companyId = 1, finYearId = 2 } = params;
+
+    try {
+      const url = new URL("https://erp.glitzit.com/service/api/PurchaseOrder/DeletePurchaseOrder");
+      url.searchParams.set("OrderID", String(orderID));
+
+      const response = await fetch(url.toString(), {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: token,
+          "x-company-id": String(companyId),
+          "x-finyear-id": String(finYearId),
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const json: ApiResponse = await response.json();
+
+      // e.g. { Success: false, Message: "Approved Bill. Cant Delete..." }
+      if (!json?.Server?.Success) {
+        return rejectWithValue(json?.Server?.Message ?? "Failed to delete purchase order");
+      }
+
+      return {
+        OrderID: orderID,
+        Success: json.Server.Success,
+        Message: json.Server.Message,
+        Id: json.Server.Id,
+        Info: json.Server.Info,
+      } as DeletePurchaseOrderResult;
+    } catch (err: unknown) {
+      return rejectWithValue(err instanceof Error ? err.message : "Network error");
+    }
+  }
+);
+
 // ─── Slice ─────────────────────────────────────────────────────────────────────
 const initialState: PurchaseOrderState = {
   purchaseOrders: [],
@@ -2038,6 +2176,7 @@ const initialState: PurchaseOrderState = {
   productionItemDetails: [],
   selectedItemForPR: [],
   itemUnits: [],
+  previousPurchaseDetails: [],
   updatePurchaseOrderResult: null,
   loading: false,
   error: null,
@@ -2085,8 +2224,13 @@ const initialState: PurchaseOrderState = {
   selectedPOError: null,
   itemUnitsLoading: false,
   itemUnitsError: null,
+  previousPurchaseDetailsLoading: false,
+  previousPurchaseDetailsError: null,
   updatePurchaseOrderLoading: false,
   updatePurchaseOrderError: null,
+  deletePurchaseOrderLoading: false,
+  deletePurchaseOrderError: null,
+  deletePurchaseOrderResult: null,
 };
 
 const purchaseOrderSlice = createSlice({
@@ -2177,9 +2321,17 @@ const purchaseOrderSlice = createSlice({
       state.itemUnits = [];
       state.itemUnitsError = null;
     },
+    clearPreviousPurchaseDetails(state) {
+      state.previousPurchaseDetails = [];
+      state.previousPurchaseDetailsError = null;
+    },
     clearUpdatePurchaseOrder(state) {
       state.updatePurchaseOrderResult = null;
       state.updatePurchaseOrderError = null;
+    },
+    clearDeletePurchaseOrder(state) {
+      state.deletePurchaseOrderResult = null;
+      state.deletePurchaseOrderError = null;
     },
   },
   extraReducers: (builder) => {
@@ -2438,7 +2590,7 @@ const purchaseOrderSlice = createSlice({
       })
 
       // savePurchaseOrder
-      .addCase(savePurchaseOrder.pending, (state) => {
+      .addCase(savePurchaseOrder.pending,  (state) => {
         state.savePurchaseOrderLoading = true;
         state.savePurchaseOrderError = null;
         state.savePurchaseOrderResult = null;
@@ -2478,6 +2630,19 @@ const purchaseOrderSlice = createSlice({
         state.itemUnitsLoading = false;
         state.itemUnitsError = action.payload ?? "Failed to load item units";
       })
+      // fetchPreviousPurchaseDetails
+      .addCase(fetchPreviousPurchaseDetails.pending, (state) => {
+        state.previousPurchaseDetailsLoading = true;
+        state.previousPurchaseDetailsError = null;
+      })
+      .addCase(fetchPreviousPurchaseDetails.fulfilled, (state, action) => {
+        state.previousPurchaseDetailsLoading = false;
+        state.previousPurchaseDetails = action.payload;
+      })
+      .addCase(fetchPreviousPurchaseDetails.rejected, (state, action) => {
+        state.previousPurchaseDetailsLoading = false;
+        state.previousPurchaseDetailsError = action.payload ?? "Failed to load previous purchase details";
+      })
       // updatePurchaseOrder
       .addCase(updatePurchaseOrder.pending, (state) => {
         state.updatePurchaseOrderLoading = true;
@@ -2491,6 +2656,23 @@ const purchaseOrderSlice = createSlice({
       .addCase(updatePurchaseOrder.rejected, (state, action) => {
         state.updatePurchaseOrderLoading = false;
         state.updatePurchaseOrderError = action.payload ?? "Failed to update purchase order";
+      })
+      // deletePurchaseOrder
+      .addCase(deletePurchaseOrder.pending, (state) => {
+        state.deletePurchaseOrderLoading = true;
+        state.deletePurchaseOrderError = null;
+        state.deletePurchaseOrderResult = null;
+      })
+      .addCase(deletePurchaseOrder.fulfilled, (state, action) => {
+        state.deletePurchaseOrderLoading = false;
+        state.deletePurchaseOrderResult = action.payload;
+        state.purchaseOrders = state.purchaseOrders.filter(
+          (po) => po.OrderID !== action.payload.OrderID
+        );
+      })
+      .addCase(deletePurchaseOrder.rejected, (state, action) => {
+        state.deletePurchaseOrderLoading = false;
+        state.deletePurchaseOrderError = action.payload ?? "Failed to delete purchase order";
       })
   },
 });
@@ -2517,7 +2699,9 @@ export const {
   clearSavePurchaseOrder,
   clearSelectedPO,
   clearItemUnits,
+  clearPreviousPurchaseDetails,
   clearUpdatePurchaseOrder,
+  clearDeletePurchaseOrder,
 } = purchaseOrderSlice.actions;
 
 export default purchaseOrderSlice.reducer;

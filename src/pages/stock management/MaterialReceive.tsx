@@ -1,8 +1,18 @@
 "use client";
 
 import { useState, useMemo } from "react";
-import { ArrowLeftRight } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, Store, Search, X } from "lucide-react";
 import { type Column } from "react-data-grid";
+
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 import { PageHeader } from "../../common/PageHeader";
 import { DataTable, FilterHeader, ActionsCell, StatusBadge } from "../../common/DataTable";
@@ -23,18 +33,14 @@ interface MaterialReceiveRow {
 // ─── Mock Data ────────────────────────────────────────────────────────────────
 const MOCK_ROWS: MaterialReceiveRow[] = [];
 
-// ─── Filters Bar ─────────────────────────────────────────────────────────────
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { CalendarDays, Store, Search, X } from "lucide-react";
+// ─── Shared styles ────────────────────────────────────────────────────────────
+const textCell = "text-[12px] text-slate-600 dark:text-slate-300";
+const labelCls =
+  "text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1 dark:text-slate-400";
+const fieldCls =
+  "h-8 text-sm border-slate-200 rounded-lg w-full bg-white dark:bg-slate-800 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]";
 
+// ─── Filters Bar ─────────────────────────────────────────────────────────────
 interface MaterialReceiveFiltersProps {
   fromDate: string;
   setFromDate: (v: string) => void;
@@ -61,48 +67,48 @@ function MaterialReceiveFilters({
   onSearch,
 }: MaterialReceiveFiltersProps) {
   return (
-    <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3">
+    <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3 dark:bg-slate-900 dark:border-slate-800">
       <div
         className="grid gap-3 items-end"
         style={{ gridTemplateColumns: "1fr 1fr 2fr auto" }}
       >
         {/* From Date */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+          <label className={labelCls}>
             <CalendarDays size={10} /> From Date
           </label>
           <Input
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="h-8 text-sm border-slate-200 rounded-lg w-full"
+            className={fieldCls}
           />
         </div>
 
         {/* To Date */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+          <label className={labelCls}>
             <CalendarDays size={10} /> To Date
           </label>
           <Input
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="h-8 text-sm border-slate-200 rounded-lg w-full"
+            className={fieldCls}
           />
         </div>
 
         {/* Receiving Store */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest flex items-center gap-1">
+          <label className={labelCls}>
             <Store size={10} /> Receiving Store
           </label>
           <div className="relative">
             <Select value={selectedStore} onValueChange={setSelectedStore}>
-              <SelectTrigger className="h-8 text-sm border-slate-200 rounded-lg w-full">
+              <SelectTrigger className={fieldCls}>
                 <SelectValue placeholder="Select Store" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
                 {storesLoading ? (
                   <SelectItem value="__loading__" disabled>
                     Loading stores…
@@ -113,7 +119,11 @@ function MaterialReceiveFilters({
                   </SelectItem>
                 ) : (
                   stores.map((s) => (
-                    <SelectItem key={s.StoreID} value={String(s.StoreID)}>
+                    <SelectItem
+                      key={s.StoreID}
+                      value={String(s.StoreID)}
+                      className="dark:text-slate-200 dark:focus:bg-slate-800"
+                    >
                       {s.StoreName}
                     </SelectItem>
                   ))
@@ -123,7 +133,7 @@ function MaterialReceiveFilters({
             {selectedStore && (
               <button
                 onClick={() => setSelectedStore("")}
-                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-300 cursor-pointer"
               >
                 <X size={12} />
               </button>
@@ -136,7 +146,7 @@ function MaterialReceiveFilters({
           <Button
             onClick={onSearch}
             disabled={loading}
-            className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer"
+            className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
           >
             <Search size={12} />
             {loading ? "Searching…" : "Search"}
@@ -185,23 +195,24 @@ export default function MaterialReceive() {
     // TODO: dispatch deleteMaterialReceive(row.id)
   };
 
-  const columns: Column<MaterialReceiveRow>[] = useMemo(
-    () => [
+  const columns: Column<MaterialReceiveRow>[] = useMemo(() => {
+    const filterHeader = (props: any) => (
+      <FilterHeader
+        column={props.column}
+        filterValue={props.filterValue ?? ""}
+        onFilterChange={props.onFilterChange ?? (() => {})}
+      />
+    );
+
+    return [
       {
         key: "docNo",
         name: "Doc No.",
-        width: 110,
+        width: 130,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
+        renderHeaderCell: filterHeader,
         renderCell: ({ row }) => (
-          <span className="text-xs font-semibold text-[#004687]">
+          <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-sky-400">
             {row.docNo}
           </span>
         ),
@@ -209,132 +220,73 @@ export default function MaterialReceive() {
       {
         key: "date",
         name: "Date",
-        width: 100,
+        width: 120,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
-        renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.date}</span>
-        ),
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.date}</span>,
       },
       {
         key: "documentName",
         name: "Document Name",
-        width: 160,
+        width: 180,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
-        renderCell: ({ row }) => (
-          <span className="text-xs text-slate-700">{row.documentName}</span>
-        ),
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.documentName}</span>,
       },
       {
         key: "fromStore",
         name: "From Store",
-        width: 140,
+        width: 160,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
-        renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.fromStore}</span>
-        ),
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.fromStore}</span>,
       },
       {
         key: "toStore",
         name: "To Store",
-        width: 140,
+        width: 160,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
-        renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.toStore}</span>
-        ),
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.toStore}</span>,
       },
       {
         key: "issuedQty",
         name: "Issued Qty",
-        width: 100,
+        width: 120,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
+        renderHeaderCell: filterHeader,
         renderCell: ({ row }) => (
-          <span className="text-xs font-medium text-slate-700">
-            {row.issuedQty}
+          <span className="text-[12px] font-semibold text-slate-700 dark:text-slate-200 tabular-nums">
+            {row.issuedQty.toLocaleString()}
           </span>
         ),
       },
       {
         key: "status",
         name: "Status",
-        width: 110,
+        width: 130,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
+        renderHeaderCell: filterHeader,
         renderCell: ({ row }) => <StatusBadge label={row.status} />,
       },
       {
         key: "approvedBy",
         name: "Approved By",
-        width: 130,
+        width: 140,
         resizable: true,
-        renderHeaderCell: (props) => (
-          <FilterHeader
-            column={props.column}
-            filterValue={""}
-            onFilterChange={() => {}}
-            {...(props as any)}
-          />
-        ),
-        renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600">{row.approvedBy}</span>
-        ),
+        renderHeaderCell: filterHeader,
+        renderCell: ({ row }) => <span className={textCell}>{row.approvedBy}</span>,
       },
       {
         key: "actions",
         name: "Actions",
-        width: 100,
+        width: 122,
         resizable: false,
         renderHeaderCell: () => (
-          <div className="flex flex-col gap-1 py-1 px-2">
-            <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider">
+          <div className="flex items-center h-full px-2">
+            <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
               Actions
-            </div>
+            </span>
           </div>
         ),
         renderCell: ({ row }) => (
@@ -346,23 +298,22 @@ export default function MaterialReceive() {
           />
         ),
       },
-    ],
-    []
-  );
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
-      {/* Header */}
+    <>
+      {/* ── Page Header ──────────────────────────────────────────────────── */}
       <PageHeader
-        title="Material Receive"
-        subtitle="Inventory · Receive"
+        title="MATERIAL RECEIVE"
+        subtitle="Inventory — Receive"
         icon={<ArrowLeftRight size={16} className="text-white" />}
         showCreateButton={false}
       />
 
-      {/* Body */}
-      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
-        {/* Filters */}
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
+        {/* ── Filters ──────────────────────────────────────────────────── */}
         <MaterialReceiveFilters
           fromDate={fromDate}
           setFromDate={setFromDate}
@@ -376,15 +327,29 @@ export default function MaterialReceive() {
           onSearch={handleSearch}
         />
 
-        {/* Table */}
-        <DataTable
-          columns={columns}
-          rows={rows}
-          rowKey="id"
-          loading={loading}
-          loadingLabel="Fetching material receive records…"
-        />
+        <div className="space-y-3">
+          {/* ── Results summary ──────────────────────────────────────── */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Material Receives
+            </p>
+            <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+              {rows.length} {rows.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+
+          {/* ── Data Table ───────────────────────────────────────────── */}
+          <DataTable
+            columns={columns}
+            rows={rows}
+            rowKey="id"
+            loading={loading}
+            loadingLabel="Fetching material receive records…"
+            rowHeight={40}
+            headerRowHeight={60}
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }

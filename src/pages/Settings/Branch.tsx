@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import {
   GitBranch,
@@ -7,10 +7,8 @@ import {
   Search,
   ChevronLeft,
   ChevronRight,
-  Building2,
-  MapPin,
-  Check,
-  RotateCcw,
+  ChevronsLeft,
+  ChevronsRight,
 } from "lucide-react";
 import { PageHeader } from "../../common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -29,14 +27,32 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { AppDispatch, RootState } from "@/store";
-import { fetchAllBranches } from "../../store/features/settings/branchSlice";
+import { fetchAllBranches, deleteBranch } from "../../store/features/settings/branchSlice";
 import CreateBranch from "../../components/Createbranch";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (light: #004687, dark: #3091ff — same as Daybook) ──
+const FOCUS_RING =
+  "focus-visible:ring-1 focus-visible:ring-[#004687] dark:focus-visible:ring-[#3091ff]";
+
+const FILTER_INPUT_CLS = `h-8 text-xs rounded-lg border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 ${FOCUS_RING}`;
+
+const NEUTRAL_BTN =
+  "border-slate-200 dark:border-slate-700 dark:text-slate-200 dark:bg-transparent";
+
+const PAGER_BTN =
+  "h-7 w-7 p-0 rounded-md shadow-none cursor-pointer border-slate-200 dark:border-slate-700 dark:text-slate-200 dark:bg-transparent";
+
+const CARD_CLS =
+  "bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm";
+
+const FIELD_LABEL_CLS =
+  "text-[10px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-widest flex items-center gap-1";
+
+const TH_CLS =
+  "text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-300 px-4 py-3";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Branch {
@@ -48,41 +64,13 @@ interface Branch {
 
 const ENTRY_OPTIONS = [10, 25, 50, 100];
 
-// ─── Shared labeled-field wrapper (matches Chart of Accounts / Organisation modals) ─
-function FieldShell({
-  icon,
-  label,
-  children,
-}: {
-  icon: ReactNode;
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
-          {icon}
-        </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </label>
-      </div>
-      {children}
-    </div>
-  );
-}
-
-type ViewMode = "list" | "create";
+type ViewMode = "list" | "create" | "edit";
 
 export default function Branch() {
   const [view, setView] = useState<ViewMode>("list");
 
   const dispatch = useDispatch<AppDispatch>();
-  const { branchList, branchListLoading, branchListError } = useSelector(
+  const { branchList, branchListLoading, branchListError, deleteBranchLoading } = useSelector(
     (s: RootState) => s.branch
   );
 
@@ -107,10 +95,7 @@ export default function Branch() {
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [dialogOpen, setDialogOpen] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
-  const [formName, setFormName] = useState("");
-  const [formAddress, setFormAddress] = useState("");
 
   const [deleteTarget, setDeleteTarget] = useState<Branch | null>(null);
 
@@ -144,45 +129,59 @@ export default function Branch() {
       address: data.address.trim(),
     };
     setBranches((prev) => [newBranch, ...prev]);
+    // Reload so the new row carries its real BranchID (needed to open it for editing)
+    dispatch(fetchAllBranches());
   }
 
-  function openEditDialog(branch: Branch) {
+  function openEditView(branch: Branch) {
     setEditingBranch(branch);
-    setFormName(branch.name);
-    setFormAddress(branch.address);
-    setDialogOpen(true);
+    setView("edit");
   }
 
-  function handleReset() {
-    setFormName(editingBranch?.name ?? "");
-    setFormAddress(editingBranch?.address ?? "");
-  }
-
-  function handleSave() {
-    if (!editingBranch || !formName.trim()) return;
-
+  function handleEditSubmit(data: { code: string; name: string; address: string }) {
+    if (!editingBranch) return;
     setBranches((prev) =>
       prev.map((b) =>
         b.id === editingBranch.id
-          ? { ...b, name: formName.trim(), address: formAddress.trim() }
+          ? {
+              ...b,
+              code: data.code.trim(),
+              name: data.name.trim(),
+              address: data.address.trim(),
+            }
           : b
       )
     );
-    setDialogOpen(false);
   }
 
-  function confirmDelete() {
+  async function confirmDelete() {
     if (!deleteTarget) return;
-    setBranches((prev) => prev.filter((b) => b.id !== deleteTarget.id));
-    setDeleteTarget(null);
+    try {
+      await dispatch(deleteBranch({ branchId: Number(deleteTarget.id) })).unwrap();
+      setBranches((prev) => prev.filter((b) => b.id !== deleteTarget.id));
+      toast.success(`Branch "${deleteTarget.name}" deleted successfully.`);
+      setDeleteTarget(null);
+    } catch (err) {
+      toast.error(typeof err === "string" ? err : "Failed to delete branch. Please try again.");
+    }
   }
 
   if (view === "create") {
     return <CreateBranch onBack={() => setView("list")} onSubmit={handleCreateSubmit} />;
   }
 
+  if (view === "edit" && editingBranch) {
+    return (
+      <CreateBranch
+        branchId={Number(editingBranch.id)}
+        onBack={() => setView("list")}
+        onSubmit={handleEditSubmit}
+      />
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex flex-col h-full min-h-screen bg-slate-50 dark:bg-[#0d1117]">
       <PageHeader
         title="Branch"
         subtitle="Branch Setup"
@@ -192,12 +191,14 @@ export default function Branch() {
         onCreateClick={openCreateView}
       />
 
-      <div className="p-5">
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          {/* Toolbar */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-3 border-b border-slate-100">
-            <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span>Show</span>
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
+        {/* ── Filters Card ── */}
+        <div className={cn(CARD_CLS, "px-5 py-4")}>
+          <div className="flex items-end gap-3 flex-wrap">
+            {/* Entries per page */}
+            <div className="flex flex-col gap-1">
+              <label className={FIELD_LABEL_CLS}>Show Entries</label>
               <Select
                 value={String(entriesPerPage)}
                 onValueChange={(v) => {
@@ -206,290 +207,266 @@ export default function Branch() {
                 }}
               >
                 <SelectTrigger
-                  className="h-8 w-[68px] text-xs border-slate-200 bg-slate-50 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
+                  className={cn(
+                    "h-8 w-[84px] text-xs rounded-lg border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer",
+                    FOCUS_RING
+                  )}
                 >
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
                   {ENTRY_OPTIONS.map((n) => (
-                    <SelectItem key={n} value={String(n)}>
+                    <SelectItem
+                      key={n}
+                      value={String(n)}
+                      className="dark:text-slate-200 dark:focus:bg-slate-800"
+                    >
                       {n}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
-              <span>entries</span>
             </div>
 
-            <div className="relative w-full sm:w-72">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-300"
-              />
-              <Input
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setCurrentPage(1);
-                }}
-                placeholder="Search branch..."
-                className="h-8 pl-8 text-xs border-slate-200 bg-slate-50 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
-              />
-            </div>
-          </div>
-
-          {/* Table */}
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse">
-              <thead>
-                <tr className="border-b border-slate-100 bg-slate-50/70">
-                  <th className="text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 px-4 py-2.5 w-64">
-                    Branch
-                  </th>
-                  <th className="text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 px-4 py-2.5">
-                    Address
-                  </th>
-                  <th className="text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 px-4 py-2.5 w-28">
-                    Actions
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {branchListLoading && branches.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="text-center text-xs text-slate-400 py-10">
-                      Loading branches...
-                    </td>
-                  </tr>
-                ) : branchListError ? (
-                  <tr>
-                    <td colSpan={3} className="text-center text-xs text-red-500 py-10">
-                      {branchListError}
-                    </td>
-                  </tr>
-                ) : pageRows.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="text-center text-xs text-slate-400 py-10">
-                      No matching branches found.
-                    </td>
-                  </tr>
-                ) : (
-                  pageRows.map((branch) => (
-                    <tr
-                      key={branch.id}
-                      className="group border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60 transition-colors"
-                    >
-                      <td className="px-4 py-3 text-sm font-medium text-slate-700">
-                        {branch.name}
-                      </td>
-                      <td className="px-4 py-3 text-sm text-slate-500">
-                        {branch.address || <span className="text-slate-300">—</span>}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div className="flex items-center gap-1">
-                          <button
-                            type="button"
-                            onClick={() => openEditDialog(branch)}
-                            className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#004687] hover:bg-[#004687]/[0.08] transition-colors cursor-pointer"
-                            aria-label={`Edit ${branch.name}`}
-                          >
-                            <Pencil size={13} />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(branch)}
-                            className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors cursor-pointer"
-                            aria-label={`Delete ${branch.name}`}
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-
-          {/* Footer / Pagination */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 px-4 py-3 border-t border-slate-100">
-            <p className="text-[11px] text-slate-400">
-              Showing{" "}
-              <span className="font-semibold text-slate-600">
-                {filtered.length === 0 ? 0 : startIdx + 1}
-              </span>{" "}
-              to{" "}
-              <span className="font-semibold text-slate-600">
-                {Math.min(startIdx + entriesPerPage, filtered.length)}
-              </span>{" "}
-              of <span className="font-semibold text-slate-600">{filtered.length}</span> entries
-            </p>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                disabled={safePage === 1}
-                onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className={cn(
-                  "h-7 px-2.5 rounded-lg text-[11px] font-medium border border-slate-200 flex items-center gap-1",
-                  safePage === 1
-                    ? "text-slate-300 cursor-not-allowed"
-                    : "text-slate-500 hover:bg-slate-50 cursor-pointer"
-                )}
-              >
-                <ChevronLeft size={12} />
-                Previous
-              </button>
-
-              {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setCurrentPage(p)}
-                  className={cn(
-                    "h-7 w-7 rounded-lg text-[11px] font-semibold border transition-colors",
-                    p === safePage
-                      ? "text-white border-transparent"
-                      : "text-slate-500 border-slate-200 hover:bg-slate-50 cursor-pointer"
-                  )}
-                  style={p === safePage ? { backgroundColor: BRAND } : undefined}
-                >
-                  {p}
-                </button>
-              ))}
-
-              <button
-                type="button"
-                disabled={safePage === totalPages}
-                onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className={cn(
-                  "h-7 px-2.5 rounded-lg text-[11px] font-medium border border-slate-200 flex items-center gap-1",
-                  safePage === totalPages
-                    ? "text-slate-300 cursor-not-allowed"
-                    : "text-slate-500 hover:bg-slate-50 cursor-pointer"
-                )}
-              >
-                Next
-                <ChevronRight size={12} />
-              </button>
+            {/* Search */}
+            <div className="flex flex-col gap-1 w-full sm:w-72">
+              <label className={FIELD_LABEL_CLS}>Search</label>
+              <div className="relative">
+                <Search
+                  size={13}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search branch..."
+                  className={cn(FILTER_INPUT_CLS, "pl-8")}
+                />
+              </div>
             </div>
           </div>
         </div>
+
+        {/* ── Table ── */}
+        <div className="space-y-3">
+          {/* Results summary */}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Branch List
+            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full tabular-nums dark:bg-sky-400/15 dark:text-sky-300">
+                {filtered.length} {filtered.length === 1 ? "record" : "records"}
+              </span>
+            </div>
+          </div>
+
+          <div className={cn(CARD_CLS, "overflow-hidden")}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+                    <th className={cn(TH_CLS, "w-16")}>#</th>
+                    <th className={cn(TH_CLS, "w-80")}>Branch</th>
+                    <th className={TH_CLS}>Address</th>
+                    <th className={cn(TH_CLS, "w-28")}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {branchListLoading && branches.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="text-center text-xs text-slate-400 dark:text-slate-500 py-12"
+                      >
+                        Loading branches...
+                      </td>
+                    </tr>
+                  ) : branchListError ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="text-center text-xs font-medium text-red-600 dark:text-red-400 py-12"
+                      >
+                        {branchListError}
+                      </td>
+                    </tr>
+                  ) : pageRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={4}
+                        className="text-center text-xs text-slate-400 dark:text-slate-500 py-12"
+                      >
+                        No matching branches found.
+                      </td>
+                    </tr>
+                  ) : (
+                    pageRows.map((branch, idx) => (
+                      <tr
+                        key={branch.id}
+                        className="group border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="px-4 py-3 text-xs text-slate-400 dark:text-slate-500 tabular-nums">
+                          {startIdx + idx + 1}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-[#3091ff]/20 dark:text-[#79b8ff]">
+                              <GitBranch size={13} />
+                            </span>
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                              {branch.name}
+                            </span>
+                            {branch.code && (
+                              <span className="shrink-0 bg-[#004687]/10 text-[#004687] text-[10px] font-semibold px-2 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+                                {branch.code}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300">
+                          {branch.address || (
+                            <span className="text-slate-300 dark:text-slate-600">—</span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditView(branch)}
+                              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#004687] hover:bg-[#004687]/[0.08] dark:text-slate-400 dark:hover:text-[#79b8ff] dark:hover:bg-[#3091ff]/10 transition-colors cursor-pointer"
+                              aria-label={`Edit ${branch.name}`}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(branch)}
+                              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                              aria-label={`Delete ${branch.name}`}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Footer / Pagination */}
+          {filtered.length > 0 && (
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                Showing {startIdx + 1}–{Math.min(startIdx + entriesPerPage, filtered.length)} of{" "}
+                {filtered.length}
+              </p>
+
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage(1)}
+                  aria-label="First page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronsLeft size={14} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronLeft size={14} />
+                </Button>
+
+                <span className="px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                  Page {safePage} of {totalPages}
+                </span>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                  aria-label="Next page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronRight size={14} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage(totalPages)}
+                  aria-label="Last page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronsRight size={14} />
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-[480px] p-0 gap-0 overflow-hidden">
-          <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <DialogContent className="sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+          <DialogHeader className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-0">
             <div className="flex items-center gap-3">
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0"
-                style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-              >
-                <GitBranch size={17} />
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+                <Trash2 size={17} />
               </span>
               <div className="min-w-0">
-                <DialogTitle className="text-sm font-bold text-slate-800">
-                  Edit Branch
+                <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Delete Branch
                 </DialogTitle>
-                <p className="text-[11px] text-slate-400 truncate">
-                  Updating "{editingBranch?.name}"
+                <p className="text-[11px] text-slate-400 dark:text-slate-400 truncate">
+                  This cannot be undone
                 </p>
               </div>
             </div>
           </DialogHeader>
 
-          <div className="px-5 py-5 space-y-4">
-            <FieldShell icon={<Building2 size={11} />} label="Branch Name">
-              <Input
-                autoFocus
-                value={formName}
-                onChange={(e) => setFormName(e.target.value)}
-                placeholder="e.g. Main Branch"
-                className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
-              />
-            </FieldShell>
-
-            <FieldShell icon={<MapPin size={11} />} label="Address">
-              <textarea
-                value={formAddress}
-                onChange={(e) => setFormAddress(e.target.value)}
-                placeholder="Address"
-                rows={3}
-                className="w-full rounded-md border border-slate-200 px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-1"
-                style={{ ["--tw-ring-color" as any]: BRAND }}
-              />
-            </FieldShell>
-          </div>
-
-          <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleReset}
-              className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
-            >
-              <RotateCcw size={13} />
-              Reset
-            </Button>
-            <Button
-              type="button"
-              onClick={handleSave}
-              disabled={!formName.trim()}
-              className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-              style={{ backgroundColor: BRAND }}
-            >
-              <Check size={14} />
-              Save Changes
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <DialogContent className="sm:max-w-[400px] p-0 gap-0 overflow-hidden">
-          <DialogHeader className="px-5 py-4 border-b border-slate-100 space-y-0">
-            <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-red-50 text-red-600">
-                <Trash2 size={17} />
-              </span>
-              <div className="min-w-0">
-                <DialogTitle className="text-sm font-bold text-slate-800">
-                  Delete Branch
-                </DialogTitle>
-                <p className="text-[11px] text-slate-400 truncate">This cannot be undone</p>
-              </div>
-            </div>
-          </DialogHeader>
-
           <div className="px-5 py-5">
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
               Are you sure you want to delete{" "}
-              <span className="font-semibold text-slate-800">"{deleteTarget?.name}"</span>?
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                "{deleteTarget?.name}"
+              </span>
+              ?
             </p>
           </div>
 
-          <DialogFooter className="px-5 py-4 border-t border-slate-100 flex-row justify-end gap-2">
+          <DialogFooter className="px-5 py-7 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex-row justify-end gap-2">
             <Button
               type="button"
               variant="outline"
               onClick={() => setDeleteTarget(null)}
-              className="h-9 text-xs font-semibold cursor-pointer"
+              disabled={deleteBranchLoading}
+              className={cn("h-9 text-xs font-semibold shadow-none cursor-pointer", NEUTRAL_BTN)}
             >
               Cancel
             </Button>
             <Button
               type="button"
               onClick={confirmDelete}
-              className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-red-600 hover:bg-red-700"
+              disabled={deleteBranchLoading}
+              className="h-9 text-xs font-semibold gap-1.5 shadow-none cursor-pointer bg-red-600 hover:bg-red-700 text-white dark:bg-red-500 dark:hover:bg-red-400"
             >
               <Trash2 size={13} />
-              Delete
+              {deleteBranchLoading ? "Deleting..." : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

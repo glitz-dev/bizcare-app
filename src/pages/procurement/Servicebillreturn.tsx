@@ -1,0 +1,304 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { type Column } from "react-data-grid";
+import {
+    DataTable,
+    StatusBadge,
+    ActionsCell,
+    FilterHeader,
+} from "../../common/DataTable";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { PageHeader } from "@/common/PageHeader";
+import { Search, RotateCcw, FileText, CalendarDays } from "lucide-react";
+import CreateServiceBillReturn from "../../components/Createservicebillreturn";
+
+// ─── Types (UI only — replace with the slice type when wiring up) ─────────────
+interface ServiceBillReturnListItem {
+    ReturnID: number;
+    ServiceBillNo: string;
+    ReturnNo: string;
+    ReturnDate: string;
+    Supplier: string;
+    TotalAmt: number;
+    Status: string;
+    CreatedBy: string;
+    CreatedDate: string;
+    ApprovedDate: string | null;
+    ApprovedBy: string | null;
+    TotalQty: number;
+}
+
+// ─── Main Component ───────────────────────────────────────────────────────────
+export default function ServiceBillReturn() {
+    // ─── Date helpers ────────────────────────────────────────────────────────────
+    const today = new Date().toISOString().split("T")[0];
+
+    const [fromDate, setFromDate] = useState(today);
+    const [toDate, setToDate] = useState(today);
+    const [showDetail, setShowDetail] = useState(false);
+    const [searched, setSearched] = useState(false);
+
+    // UI only: no data source yet
+    const rows: ServiceBillReturnListItem[] = [];
+    const loading = false;
+
+    const handleSearch = () => setSearched(true);
+    const handleReset = () => {
+        setFromDate(today);
+        setToDate(today);
+        setSearched(false);
+    };
+
+    // ─── Columns ────────────────────────────────────────────────────────────────
+    const columns: Column<ServiceBillReturnListItem>[] = useMemo(() => {
+        const header = (props: any) => (
+            <FilterHeader
+                column={props.column}
+                filterValue={props.filterValue ?? ""}
+                onFilterChange={props.onFilterChange}
+            />
+        );
+
+        return [
+            {
+                key: "ServiceBillNo",
+                name: "Service Bill No",
+                width: 140,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="font-mono text-[12px] font-semibold text-[#004687] dark:text-white">
+                        {row.ServiceBillNo}
+                    </span>
+                ),
+            },
+            {
+                key: "ReturnNo",
+                name: "Return No",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="font-mono text-[12px] font-semibold text-[#004687] dark:text-white">
+                        {row.ReturnNo}
+                    </span>
+                ),
+            },
+            {
+                key: "ReturnDate",
+                name: "Return Date",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.ReturnDate}</span>
+                ),
+            },
+            {
+                key: "Supplier",
+                name: "Supplier",
+                width: 180,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-700 font-medium dark:text-white">{row.Supplier}</span>
+                ),
+            },
+            {
+                key: "TotalAmt",
+                name: "Total Amt",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] font-semibold text-slate-700 dark:text-white">
+                        ₹{row.TotalAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </span>
+                ),
+            },
+            {
+                key: "Status",
+                name: "Status",
+                width: 130,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => <StatusBadge label={row.Status} />,
+            },
+            {
+                key: "CreatedBy",
+                name: "Created By",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.CreatedBy}</span>
+                ),
+            },
+            {
+                key: "CreatedDate",
+                name: "Created Date",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.CreatedDate}</span>
+                ),
+            },
+            {
+                key: "ApprovedDate",
+                name: "Approved Date",
+                width: 130,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.ApprovedDate ?? "—"}</span>
+                ),
+            },
+            {
+                key: "ApprovedBy",
+                name: "Approved By",
+                width: 120,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] text-slate-500 dark:text-white">{row.ApprovedBy ?? "—"}</span>
+                ),
+            },
+            {
+                key: "actions",
+                name: "Actions",
+                width: 110,
+                renderHeaderCell: () => (
+                    <div className="flex flex-col gap-1 py-1 px-2">
+                        <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider dark:text-white">Actions</div>
+                        <div className="h-6" />
+                    </div>
+                ),
+                renderCell: ({ row }) => (
+                    <ActionsCell
+                        row={row}
+                        onView={() => { }}
+                        onEdit={() => { }}
+                        onDelete={() => { }}
+                    />
+                ),
+            },
+            {
+                key: "TotalQty",
+                name: "Total Qty",
+                width: 110,
+                renderHeaderCell: header,
+                renderCell: ({ row }) => (
+                    <span className="text-[12px] font-semibold text-slate-700 dark:text-white">
+                        {row.TotalQty.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
+                    </span>
+                ),
+            },
+        ];
+    }, []);
+
+    // ─── Show Create Page ────────────────────────────────────────────────────────
+    if (showDetail) {
+        return (
+            <div className="min-h-screen bg-slate-50 font-sans dark:bg-[#0d1117]">
+                <CreateServiceBillReturn onBack={() => setShowDetail(false)} />
+            </div>
+        );
+    }
+
+    // ─── Render ──────────────────────────────────────────────────────────────────
+    return (
+        <div className="min-h-screen bg-slate-50 font-sans dark:bg-[#0d1117]">
+            {/* ── Top Bar ── */}
+            <PageHeader
+                title="Service Bill Return"
+                subtitle="Manage & track all service bill returns"
+                icon={<FileText size={16} className="text-white" />}
+                createButtonLabel="Create Service Bill Return"
+                onCreateClick={() => setShowDetail(true)}
+            />
+
+            <main className="px-6 py-5 space-y-5 max-w-[1400px] mx-auto">
+                {/* ── Filter Card ── */}
+                <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4 dark:bg-[#161b22]  dark:border-[#30363d]">
+                    <div className="flex flex-wrap items-end gap-4">
+                        {/* From Date */}
+                        <div className="flex flex-col gap-1 min-w-[180px]">
+                            <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                                <CalendarDays size={11} className="text-[#004687]" />
+                                From Date
+                            </Label>
+                            <div className="relative">
+                                <Input
+                                    type="date"
+                                    value={fromDate}
+                                    onChange={(e) => setFromDate(e.target.value)}
+                                    className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
+                                />
+                            </div>
+                        </div>
+
+                        {/* To Date */}
+                        <div className="flex flex-col gap-1 min-w-[180px]">
+                            <Label className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                                <CalendarDays size={11} className="text-[#004687]" />
+                                To Date
+                            </Label>
+                            <div className="relative">
+                                <Input
+                                    type="date"
+                                    value={toDate}
+                                    onChange={(e) => setToDate(e.target.value)}
+                                    className="h-9 text-sm pl-3 border-slate-200 focus-visible:ring-2 focus-visible:ring-[#004687]/30 focus-visible:border-[#004687]/50"
+                                />
+                            </div>
+                        </div>
+
+                        {/* Actions */}
+                        <div className="flex items-center gap-2 pb-0.5">
+                            <Button
+                                onClick={handleSearch}
+                                disabled={loading}
+                                className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer dark:bg-[#58a6ff] dark:hover:bg-[#79b8ff] dark:text-[#0d1117] dark:font-semibold dark:shadow-none"
+                            >
+                                <Search size={14} />
+                                Search
+                            </Button>
+                            <Button
+                                variant="outline"
+                                onClick={handleReset}
+                                className="h-9 px-4 text-sm font-medium flex items-center gap-1.5 rounded-lg border-slate-200 text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                            >
+                                <RotateCcw size={13} />
+                                Reset
+                            </Button>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Data Table ── */}
+                <DataTable
+                    columns={columns}
+                    rows={rows}
+                    rowKey="ReturnID"
+                    loading={loading}
+                    loadingLabel="Fetching service bill returns…"
+                    rowHeight={38}
+                    headerRowHeight={60}
+                />
+
+                {/* Empty state */}
+                {!loading && searched && rows.length === 0 && (
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <FileText size={40} className="text-slate-200 mb-3" />
+                        <p className="text-sm font-semibold text-slate-400">
+                            No service bill returns found for the selected date range.
+                        </p>
+                    </div>
+                )}
+                {!loading && !searched && (
+                    <div className="flex flex-col items-center justify-center py-16 text-center">
+                        <FileText size={40} className="text-slate-200 mb-3" />
+                        <p className="text-sm font-semibold text-slate-400">
+                            Select a date range and press{" "}
+                            <span className="text-[#004687]">Search</span> to load service bill returns.
+                        </p>
+                    </div>
+                )}
+            </main>
+        </div>
+    );
+}

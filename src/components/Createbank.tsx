@@ -14,17 +14,17 @@ import {
   X,
   Plus,
   Trash2,
-  Check,
   Check as CheckIcon,
-  RotateCcw,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
   CalendarDays,
   Percent,
   FileStack,
   Loader2,
+  type LucideIcon,
 } from "lucide-react";
 import { PageHeader } from "../common/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Accordion,
   AccordionContent,
@@ -58,11 +58,68 @@ import {
   type BankDetail,
 } from "../store/features/settings/bankSlice";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (mirrors GenerateCountercash) ───────────────────────
+const fieldInputCls =
+  "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const comboTriggerCls =
+  "flex items-center gap-2 h-9 px-3 text-[13px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls =
+  "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls =
+  "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm";
+const sectionHeaderCls =
+  "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
 
-// ─── Shared labeled-field wrapper (sourced from Createcurrency.tsx) ───────
+const tableWrapCls =
+  "overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800";
+const theadRowCls =
+  "bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30";
+const thCls =
+  "py-2.5 px-3 font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide whitespace-nowrap";
+const rowCls =
+  "border-t border-slate-100 dark:border-slate-800 transition-colors odd:bg-white even:bg-slate-50/40 dark:odd:bg-slate-900 dark:even:bg-slate-800/50 hover:bg-sky-50/30 dark:hover:bg-blue-900/30";
+const removeBtnCls =
+  "text-slate-400 hover:text-red-500 dark:hover:text-red-400 disabled:opacity-30 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors";
+
+// ─── Shared sub-components ───────────────────────────────────────────────────
+function SectionHeader({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+        {title}
+      </span>
+    </div>
+  );
+}
+
+// Section title used inside the accordion triggers (same look as SectionHeader)
+function AccordionTitle({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <div className="flex items-center gap-2">
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+        {title}
+      </span>
+    </div>
+  );
+}
+
+function RowNumber({ n }: { n: number }) {
+  return (
+    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+      {n}
+    </span>
+  );
+}
+
+// ─── Shared labeled-field wrapper ─────────────────────────────────────────
 function FieldShell({
   icon,
   label,
@@ -73,18 +130,11 @@ function FieldShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
-          {icon}
-        </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </label>
-      </div>
+    <div>
+      <label className={labelCls}>
+        <span className={labelIconCls}>{icon}</span>
+        {label}
+      </label>
       {children}
     </div>
   );
@@ -106,15 +156,14 @@ function ComboField({
         value={value}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
-        className="h-9 w-full rounded-md border border-slate-200 bg-white pl-3 pr-14 text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:ring-1 transition-shadow"
-        style={{ ["--tw-ring-color" as any]: BRAND }}
+        className={cn(fieldInputCls, "pr-14")}
       />
       <div className="absolute inset-y-0 right-2 flex items-center gap-1 text-slate-400">
         {value && (
           <button
             type="button"
             onClick={() => onChange("")}
-            className="hover:text-slate-600 cursor-pointer"
+            className="hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           >
             <X size={13} />
           </button>
@@ -157,13 +206,18 @@ function SearchableSelect({
           type="button"
           role="combobox"
           aria-expanded={open}
-          className="flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white pl-3 pr-2 text-sm outline-none focus:ring-1 transition-shadow cursor-pointer"
-          style={{ ["--tw-ring-color" as any]: BRAND }}
+          className={cn(
+            comboTriggerCls,
+            "w-full justify-between pr-2",
+            open && "ring-2 ring-sky-500/30 border-sky-400"
+          )}
         >
           <span
             className={cn(
               "truncate",
-              selected ? "text-slate-700" : "text-slate-400"
+              selected
+                ? "text-slate-700 dark:text-slate-200"
+                : "text-slate-300 dark:text-slate-500"
             )}
           >
             {selected ? selected.label : placeholder}
@@ -177,7 +231,7 @@ function SearchableSelect({
                   e.stopPropagation();
                   onChange("");
                 }}
-                className="hover:text-slate-600"
+                className="hover:text-slate-600 dark:hover:text-slate-200"
               >
                 <X size={13} />
               </span>
@@ -213,13 +267,14 @@ function SearchableSelect({
                 >
                   <CheckIcon
                     size={14}
-                    className="mr-2 shrink-0"
-                    style={{
-                      color: BRAND,
-                      opacity: value === option.value ? 1 : 0,
-                    }}
+                    className={cn(
+                      "mr-2 shrink-0 text-[#004687] dark:text-blue-400",
+                      value === option.value ? "opacity-100" : "opacity-0"
+                    )}
                   />
-                  <span className="truncate">{option.label}</span>
+                  <span className="truncate font-medium text-slate-700 dark:text-slate-200">
+                    {option.label}
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>
@@ -236,8 +291,7 @@ function AddRowButton({ onClick, label }: { onClick: () => void; label: string }
     <button
       type="button"
       onClick={onClick}
-      className="flex items-center gap-1.5 h-8 px-3 rounded-md text-xs font-semibold cursor-pointer transition-colors border"
-      style={{ color: BRAND, borderColor: BRAND_LIGHT, backgroundColor: BRAND_LIGHT }}
+      className="flex items-center gap-1.5 h-8 px-3 rounded-lg text-xs font-semibold cursor-pointer transition-colors border border-[#004687]/20 dark:border-blue-800/50 bg-[#004687]/5 dark:bg-blue-900/20 text-[#004687] dark:text-blue-300 hover:bg-[#004687]/10 dark:hover:bg-blue-900/30"
     >
       <Plus size={13} />
       {label}
@@ -689,7 +743,8 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
+      {/* ── Page Header ── */}
       <PageHeader
         title="Bank"
         subtitle="Bank Setup"
@@ -703,206 +758,182 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
           : {})}
       />
 
-      <div className="p-5 space-y-5">
-        {/* ── Bank details card ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="p-6 space-y-5">
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <FieldShell icon={<Landmark size={11} />} label="Bank">
-                <Input
-                  value={bankName}
-                  onChange={(e) => setBankName(e.target.value)}
-                  placeholder="Bank Name"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
+          {/* ── BANK DETAILS ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={Landmark} title="Bank Details" />
+            <div className={cn(sectionBodyCls, "space-y-4")}>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <FieldShell icon={<Landmark size={11} />} label="Bank">
+                  <input
+                    value={bankName}
+                    onChange={(e) => setBankName(e.target.value)}
+                    placeholder="Bank Name"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<MapPinned size={11} />} label="Branch">
-                <Input
-                  value={branch}
-                  onChange={(e) => setBranch(e.target.value)}
-                  placeholder="Branch Name"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+                <FieldShell icon={<MapPinned size={11} />} label="Branch">
+                  <input
+                    value={branch}
+                    onChange={(e) => setBranch(e.target.value)}
+                    placeholder="Branch Name"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<Hash size={11} />} label="Account No">
-                <Input
-                  value={accountNo}
-                  onChange={(e) => setAccountNo(e.target.value)}
-                  placeholder="Account No"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+                <FieldShell icon={<Hash size={11} />} label="Account No">
+                  <input
+                    value={accountNo}
+                    onChange={(e) => setAccountNo(e.target.value)}
+                    placeholder="Account No"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <FieldShell icon={<ShieldCheck size={11} />} label="IFSC">
-                <Input
-                  value={ifsc}
-                  onChange={(e) => setIfsc(e.target.value)}
-                  placeholder="IFSC Code"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <FieldShell icon={<ShieldCheck size={11} />} label="Swift">
-                <Input
-                  value={swift}
-                  onChange={(e) => setSwift(e.target.value)}
-                  placeholder="SWIFT Code"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
-
-              <FieldShell icon={<Wallet size={11} />} label="Account Head">
-                <SearchableSelect
-                  options={accHeadOptions}
-                  value={accountHead}
-                  onChange={setAccountHead}
-                  placeholder="Select Account Head"
-                  loading={accHeadLoading}
-                />
-              </FieldShell>
-
-              <FieldShell icon={<User size={11} />} label="Contact Person">
-                <Input
-                  value={contactPerson}
-                  onChange={(e) => setContactPerson(e.target.value)}
-                  placeholder="Contact Person Name"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
-
-              <FieldShell icon={<Phone size={11} />} label="Contact Number">
-                <Input
-                  value={contactNumber}
-                  onChange={(e) => setContactNumber(e.target.value)}
-                  placeholder="Contact Number, If Any"
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
-              <div className="lg:col-span-2">
-                <FieldShell icon={<Home size={11} />} label="Address">
-                  <textarea
-                    value={address}
-                    onChange={(e) => setAddress(e.target.value)}
-                    placeholder="Address"
-                    rows={2}
-                    className="w-full rounded-md border border-slate-200 bg-white p-2.5 text-sm text-slate-700 placeholder:text-slate-400 outline-none focus:ring-1 resize-none transition-shadow"
-                    style={{ ["--tw-ring-color" as any]: BRAND }}
+                <FieldShell icon={<ShieldCheck size={11} />} label="IFSC">
+                  <input
+                    value={ifsc}
+                    onChange={(e) => setIfsc(e.target.value)}
+                    placeholder="IFSC Code"
+                    className={fieldInputCls}
                   />
                 </FieldShell>
               </div>
 
-              <FieldShell icon={<Phone size={11} />} label="Phone">
-                <Input
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="Mobile/Phone No."
-                  className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                  style={{ ["--tw-ring-color" as any]: BRAND }}
-                />
-              </FieldShell>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <FieldShell icon={<ShieldCheck size={11} />} label="Swift">
+                  <input
+                    value={swift}
+                    onChange={(e) => setSwift(e.target.value)}
+                    placeholder="SWIFT Code"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-              <div className="flex items-end h-full pb-1.5">
-                <div className="flex flex-wrap items-center gap-5">
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={isDefault}
-                      onChange={(e) => setIsDefault(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
-                    />
-                    <span className="text-xs font-medium text-slate-600">Default</span>
-                  </label>
+                <FieldShell icon={<Wallet size={11} />} label="Account Head">
+                  <SearchableSelect
+                    options={accHeadOptions}
+                    value={accountHead}
+                    onChange={setAccountHead}
+                    placeholder="Select Account Head"
+                    loading={accHeadLoading}
+                  />
+                </FieldShell>
 
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={active}
-                      onChange={(e) => setActive(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
-                    />
-                    <span className="text-xs font-medium text-slate-600">Active</span>
-                  </label>
+                <FieldShell icon={<User size={11} />} label="Contact Person">
+                  <input
+                    value={contactPerson}
+                    onChange={(e) => setContactPerson(e.target.value)}
+                    placeholder="Contact Person Name"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
 
-                  <label className="flex items-center gap-2 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={common}
-                      onChange={(e) => setCommon(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                <FieldShell icon={<Phone size={11} />} label="Contact Number">
+                  <input
+                    value={contactNumber}
+                    onChange={(e) => setContactNumber(e.target.value)}
+                    placeholder="Contact Number, If Any"
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
+                <div className="lg:col-span-2">
+                  <FieldShell icon={<Home size={11} />} label="Address">
+                    <textarea
+                      value={address}
+                      onChange={(e) => setAddress(e.target.value)}
+                      placeholder="Address"
+                      rows={2}
+                      className={cn(fieldInputCls, "h-auto py-2 resize-none")}
                     />
-                    <span className="text-xs font-medium text-slate-600">Common</span>
-                  </label>
+                  </FieldShell>
+                </div>
+
+                <FieldShell icon={<Phone size={11} />} label="Phone">
+                  <input
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="Mobile/Phone No."
+                    className={fieldInputCls}
+                  />
+                </FieldShell>
+
+                <div className="flex items-end h-full pb-1.5">
+                  <div className="flex flex-wrap items-center gap-5">
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={isDefault}
+                        onChange={(e) => setIsDefault(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]"
+                      />
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Default</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={active}
+                        onChange={(e) => setActive(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]"
+                      />
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>
+                    </label>
+
+                    <label className="flex items-center gap-2 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={common}
+                        onChange={(e) => setCommon(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687] dark:accent-[#3091ff]"
+                      />
+                      <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Common</span>
+                    </label>
+                  </div>
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* ── Loan Accounts / Bank Facility / Documents accordions ───────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+          {/* ── Loan Accounts / Bank Facility / Documents accordions ───────── */}
           <Accordion
             type="multiple"
             defaultValue={["loan-accounts", "bank-facility", "documents"]}
+            className="space-y-4"
           >
             {/* ── Loan Accounts ─────────────────────────────────────────── */}
-            <AccordionItem value="loan-accounts" className="border-b border-slate-100">
-              <AccordionTrigger className="px-6 py-4 hover:no-underline [&>svg]:text-slate-400">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex h-6 w-6 items-center justify-center rounded-md shrink-0"
-                    style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-                  >
-                    <Wallet size={13} />
-                  </span>
-                  <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                    Loan Accounts
-                  </span>
-                </div>
+            <AccordionItem value="loan-accounts" className={cn(sectionCls, "overflow-hidden")}>
+              <AccordionTrigger className={cn(sectionHeaderCls, "py-3 hover:no-underline [&>svg]:text-white")}>
+                <AccordionTitle icon={Wallet} title="Loan Accounts" />
               </AccordionTrigger>
-              <AccordionContent className="px-6 pb-6">
+              <AccordionContent className="px-5 pt-5 pb-5">
                 <div className="flex justify-end mb-3">
                   <AddRowButton onClick={addLoanAccountRow} label="Add Row" />
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-slate-100">
-                  <table className="w-full text-sm">
+                <div className={tableWrapCls}>
+                  <table className="w-full text-[12px] text-left border-collapse">
                     <thead>
-                      <tr style={{ backgroundColor: BRAND_LIGHT }}>
-                        <th className="w-12 text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          No
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Document Type
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Account Head
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Currency
-                        </th>
-                        <th className="w-20 text-center font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Remove
-                        </th>
+                      <tr className={theadRowCls}>
+                        <th className={cn(thCls, "w-12 text-left")}>No</th>
+                        <th className={cn(thCls, "text-left")}>Document Type</th>
+                        <th className={cn(thCls, "text-left")}>Account Head</th>
+                        <th className={cn(thCls, "text-left")}>Currency</th>
+                        <th className={cn(thCls, "w-20 text-center")}>Remove</th>
                       </tr>
                     </thead>
                     <tbody>
                       {loanAccounts.map((row, idx) => (
-                        <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
-                          <td className="px-3 py-2 text-slate-500 font-medium">{idx + 1}</td>
+                        <tr key={row.id} className={rowCls}>
+                          <td className="px-3 py-2 text-center">
+                            <RowNumber n={idx + 1} />
+                          </td>
                           <td className="px-3 py-2">
                             <ComboField
                               value={row.documentType}
@@ -933,7 +964,7 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
                               type="button"
                               onClick={() => removeLoanAccountRow(row.id)}
                               disabled={loanAccounts.length === 1}
-                              className="text-slate-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                              className={removeBtnCls}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -947,39 +978,27 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
             </AccordionItem>
 
             {/* ── Bank Facility ─────────────────────────────────────────── */}
-            <AccordionItem value="bank-facility" className="border-b border-slate-100">
-              <AccordionTrigger className="px-6 py-4 hover:no-underline [&>svg]:text-slate-400">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex h-6 w-6 items-center justify-center rounded-md shrink-0"
-                    style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-                  >
-                    <Percent size={13} />
-                  </span>
-                  <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                    Bank Facility
-                  </span>
-                </div>
+            <AccordionItem value="bank-facility" className={cn(sectionCls, "overflow-hidden")}>
+              <AccordionTrigger className={cn(sectionHeaderCls, "py-3 hover:no-underline [&>svg]:text-white")}>
+                <AccordionTitle icon={Percent} title="Bank Facility" />
               </AccordionTrigger>
-              <AccordionContent className="px-6 pb-6 space-y-5">
+              <AccordionContent className="px-5 pt-5 pb-5 space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <FieldShell icon={<Wallet size={11} />} label="Preshipment Credit">
-                    <Input
+                    <input
                       value={preshipmentCredit}
                       onChange={(e) => setPreshipmentCredit(e.target.value)}
                       placeholder="Preshipment Credit"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={fieldInputCls}
                     />
                   </FieldShell>
 
                   <FieldShell icon={<Wallet size={11} />} label="Postshipment Credit">
-                    <Input
+                    <input
                       value={postshipmentCredit}
                       onChange={(e) => setPostshipmentCredit(e.target.value)}
                       placeholder="Postshipment Credit"
-                      className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={fieldInputCls}
                     />
                   </FieldShell>
                 </div>
@@ -988,35 +1007,26 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
                   <AddRowButton onClick={addFacilityRow} label="Add Row" />
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-slate-100">
-                  <table className="w-full text-sm">
+                <div className={tableWrapCls}>
+                  <table className="w-full text-[12px] text-left border-collapse">
                     <thead>
-                      <tr style={{ backgroundColor: BRAND_LIGHT }}>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          W.E Date
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          PCFC Interest Rate
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          PCL Interest Rate
-                        </th>
-                        <th className="w-20 text-center font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Remove
-                        </th>
+                      <tr className={theadRowCls}>
+                        <th className={cn(thCls, "text-left")}>W.E Date</th>
+                        <th className={cn(thCls, "text-left")}>PCFC Interest Rate</th>
+                        <th className={cn(thCls, "text-left")}>PCL Interest Rate</th>
+                        <th className={cn(thCls, "w-20 text-center")}>Remove</th>
                       </tr>
                     </thead>
                     <tbody>
                       {facilityRows.map((row) => (
-                        <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
+                        <tr key={row.id} className={rowCls}>
                           <td className="px-3 py-2">
                             <div className="relative">
                               <input
                                 type="date"
                                 value={row.weDate}
                                 onChange={(e) => updateFacilityRow(row.id, "weDate", e.target.value)}
-                                className="h-9 w-full rounded-md border border-slate-200 bg-white pl-8 pr-2 text-sm text-slate-700 outline-none focus:ring-1 transition-shadow"
-                                style={{ ["--tw-ring-color" as any]: BRAND }}
+                                className={cn(fieldInputCls, "pl-8 pr-2")}
                               />
                               <CalendarDays
                                 size={13}
@@ -1025,21 +1035,19 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
                             </div>
                           </td>
                           <td className="px-3 py-2">
-                            <Input
+                            <input
                               value={row.pcfcRate}
                               onChange={(e) => updateFacilityRow(row.id, "pcfcRate", e.target.value)}
                               placeholder="PCFC Interest Rate"
-                              className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                              style={{ ["--tw-ring-color" as any]: BRAND }}
+                              className={fieldInputCls}
                             />
                           </td>
                           <td className="px-3 py-2">
-                            <Input
+                            <input
                               value={row.pclRate}
                               onChange={(e) => updateFacilityRow(row.id, "pclRate", e.target.value)}
                               placeholder="PCL Interest Rate"
-                              className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                              style={{ ["--tw-ring-color" as any]: BRAND }}
+                              className={fieldInputCls}
                             />
                           </td>
                           <td className="px-3 py-2 text-center">
@@ -1047,7 +1055,7 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
                               type="button"
                               onClick={() => removeFacilityRow(row.id)}
                               disabled={facilityRows.length === 1}
-                              className="text-slate-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                              className={removeBtnCls}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -1061,44 +1069,30 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
             </AccordionItem>
 
             {/* ── Documents ─────────────────────────────────────────────── */}
-            <AccordionItem value="documents" className="border-b-0">
-              <AccordionTrigger className="px-6 py-4 hover:no-underline [&>svg]:text-slate-400">
-                <div className="flex items-center gap-2">
-                  <span
-                    className="flex h-6 w-6 items-center justify-center rounded-md shrink-0"
-                    style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-                  >
-                    <FileStack size={13} />
-                  </span>
-                  <span className="text-xs font-bold uppercase tracking-wide text-slate-700">
-                    Documents
-                  </span>
-                </div>
+            <AccordionItem value="documents" className={cn(sectionCls, "overflow-hidden")}>
+              <AccordionTrigger className={cn(sectionHeaderCls, "py-3 hover:no-underline [&>svg]:text-white")}>
+                <AccordionTitle icon={FileStack} title="Documents" />
               </AccordionTrigger>
-              <AccordionContent className="px-6 pb-6">
+              <AccordionContent className="px-5 pt-5 pb-5">
                 <div className="flex justify-end mb-3">
                   <AddRowButton onClick={addDocumentRow} label="Add Row" />
                 </div>
 
-                <div className="overflow-x-auto rounded-lg border border-slate-100">
-                  <table className="w-full text-sm">
+                <div className={tableWrapCls}>
+                  <table className="w-full text-[12px] text-left border-collapse">
                     <thead>
-                      <tr style={{ backgroundColor: BRAND_LIGHT }}>
-                        <th className="w-12 text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          No
-                        </th>
-                        <th className="text-left font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Documents
-                        </th>
-                        <th className="w-20 text-center font-semibold text-[11px] uppercase tracking-wide px-3 py-2.5" style={{ color: BRAND }}>
-                          Remove
-                        </th>
+                      <tr className={theadRowCls}>
+                        <th className={cn(thCls, "w-12 text-left")}>No</th>
+                        <th className={cn(thCls, "text-left")}>Documents</th>
+                        <th className={cn(thCls, "w-20 text-center")}>Remove</th>
                       </tr>
                     </thead>
                     <tbody>
                       {documents.map((row, idx) => (
-                        <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
-                          <td className="px-3 py-2 text-slate-500 font-medium">{idx + 1}</td>
+                        <tr key={row.id} className={rowCls}>
+                          <td className="px-3 py-2 text-center">
+                            <RowNumber n={idx + 1} />
+                          </td>
                           <td className="px-3 py-2">
                             <SearchableSelect
                               options={documentOptions}
@@ -1113,7 +1107,7 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
                               type="button"
                               onClick={() => removeDocumentRow(row.id)}
                               disabled={documents.length === 1}
-                              className="text-slate-400 hover:text-red-500 disabled:opacity-30 disabled:hover:text-slate-400 cursor-pointer disabled:cursor-not-allowed transition-colors"
+                              className={removeBtnCls}
                             >
                               <Trash2 size={15} />
                             </button>
@@ -1128,26 +1122,30 @@ export default function CreateBank({ onBack, editBank }: CreateBankProps) {
           </Accordion>
         </div>
 
-        {/* ── Footer actions ──────────────────────────────────────────────── */}
-        <div className="flex items-center justify-end gap-2 bg-white rounded-xl border border-slate-100 shadow-sm px-6 py-4">
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isSubmitting}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-60"
-            style={{ backgroundColor: BRAND }}
-          >
-            <Check size={14} />
-            {isSubmitting ? "Saving..." : "Submit"}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleClear}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-amber-500 hover:bg-amber-600 text-white"
-          >
-            <RotateCcw size={13} />
-            Clear
-          </Button>
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <SlidersHorizontal size={10} /> Bank Master
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClear}
+              className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer"
+            >
+              <RefreshCw size={13} />
+              Clear
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <Save size={13} />
+              {isSubmitting ? "Saving..." : "Submit"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

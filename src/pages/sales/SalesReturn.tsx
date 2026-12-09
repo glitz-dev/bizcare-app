@@ -171,7 +171,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-400 tabular-nums">
+          <span className="text-[12px] text-slate-400 dark:text-white tabular-nums">
             {row.slNo}
           </span>
         ),
@@ -188,7 +188,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] font-bold text-[#004687]">
+          <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-green-200">
             {row.returnNo}
           </span>
         ),
@@ -205,7 +205,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.returnDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.returnDate}</span>
         ),
       },
       {
@@ -222,9 +222,9 @@ const SalesReturn = () => {
         renderCell: ({ row }) => (
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-full bg-[#004687]/10 flex items-center justify-center shrink-0">
-              <User size={11} className="text-[#004687]" />
+              <User size={11} className="text-[#004687] dark:text-green-200" />
             </div>
-            <span className="text-[12px] font-medium text-slate-700">
+            <span className="text-[12px] font-medium text-slate-700 dark:text-white">
               {row.customer}
             </span>
           </div>
@@ -265,7 +265,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-semibold text-slate-700 tabular-nums">
+          <span className="text-[12px] font-semibold text-slate-700 dark:text-white tabular-nums">
             {row.totalQty}
           </span>
         ),
@@ -282,7 +282,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-semibold text-slate-800 tabular-nums">
+          <span className="text-[12px] font-semibold text-slate-800 dark:text-white tabular-nums">
             ₹{row.totalAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </span>
         ),
@@ -312,7 +312,7 @@ const SalesReturn = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-medium text-slate-700">
+          <span className="text-[12px] font-medium text-slate-700 dark:text-white">
             {row.approvedBy || <span className="text-slate-300">—</span>}
           </span>
         ),
@@ -352,7 +352,7 @@ const SalesReturn = () => {
         onCreateClick={() => setShowCreate(true)}
       />
 
-      <div className="min-h-screen bg-slate-50 p-6 space-y-6">
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
         <PageFilters
           fromDate={fromDate}
           setFromDate={setFromDate}

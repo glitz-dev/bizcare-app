@@ -285,6 +285,398 @@ export interface SaveRetailInvoicePayload {
     InvoiceTaxTypeID: number;
 }
 
+// ─── Selected retail invoice (edit) ───────────────────────────────────────────
+// GET RetailInvoiceOnlymat/GetSelectedRetailInvoiceOnlymat?InvoiceID=
+
+export interface SelectedRetailInvoiceDetail {
+    SalesTID: number;
+    SalesMID: number;
+    SalesM: null;
+    ItemID: number;
+    ItemDescription: string | null;
+    BatchID: number | null;
+    ItemBatchM: null;
+    Quantity: number;
+    SalesRate: number;
+    UnitMultiplier: number;
+    DiscountPercentage: number | null;
+    DiscountAmount: number | null;
+    TaxID: number | null;
+    TaxPercentage: number;
+    TaxAmount: number;
+    Amount: number;
+    GrossAmount: number;
+    TotalAmount: number;
+    SalesUnitID: number;
+    ItemUnitM: null;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    SalesTGuid: string;
+    ServiceTaxPercentage: number | null;
+    ServiceTaxID: number | null;
+    ServiceTax: null;
+    SGSTPer: number | null;
+    CGSTPer: number | null;
+    IGSTPer: number | null;
+    UTGSTPer: number | null;
+    CESSPer: number | null;
+    VATPer: number | null;
+    SGSTAmt: number | null;
+    CGSTAmt: number | null;
+    IGSTAmt: number | null;
+    UTGSTAmt: number | null;
+    CESSAmt: number | null;
+    VATAmt: number | null;
+    SoldQuantity: number;
+    Remarks: string | null;
+    InvoicedQty: number | null;
+    SpecID: number | null;
+    SalesOrderTID: number | null;
+    SalesOrderT: null;
+    SalesOrderID: number | null;
+    DeliveryNoteMID: number | null;
+    DeliveryNoteTID: number | null;
+    TaxCategoryID: number | null;
+    BatchNo: string | null;
+    StoreID: number | null;
+    StockID: number | null;
+    PurchaseRate: number | null;
+    NetPRate: number | null;
+    Free: boolean | null;
+    TaxOnMRP: boolean | null;
+    BarCode: string | null;
+    StockLedgerID: number | null;
+    PromotionId: number | null;
+    PromotionSlno: number | null;
+    PromotionQty: number | null;
+    PromotionPrice: number | null;
+    PromoStatus: string | null;
+    DiscountOfferId: number | null;
+    BOMMasterID: number | null;
+    OrderDetailID: number | null;
+    CostCentreID: number | null;
+    ReturnedQty: number | null;
+    Returned: boolean | null;
+    LstSalesOutDetails: any[] | null;
+    SalesOrderMID: number | null;
+    ItemCode: string | null;
+    ItemName: string | null;
+    SizeName: string | null;
+    DesignName: string | null;
+    Spec: string | null;
+    CurrencyExchRate: number | null;
+    GrossAmt: number | null;
+    SalesOrderNo: string | null;
+    ItemUnitName: string | null;
+}
+
+export interface SelectedRetailInvoice {
+    AmazonOrderID: string | null;
+    Approve: boolean | null;
+    ApprovedBy: number | null;
+    ApprovedDate: string | null;
+    Attention: string | null;
+    BalanceAmount: number | null;
+    BankID: number | null;
+    BaseCurrencyNetAmount: number | null;
+    BillStatus: string | null;
+    BillingAddress: string | null;
+    BillingGSTNo: string | null;
+    BillingPhNo: string | null;
+    BillwiseDiscountAmt: number | null;
+    BillwiseDiscountPer: number | null;
+    BranchID: number;
+    Cancelled: boolean | null;
+    CardID: number | null;
+    CardTransID: number | null;
+    CardTypeID: number | null;
+    CashierID: number | null;
+    CollectedCardAmount: number | null;
+    CollectedCashAmount: number | null;
+    CompanyID: number;
+    CounterCashID: number | null;
+    CreditAmt: number;
+    Currency: string | null;
+    CurrencyCode: string | null;
+    CurrencyID: number;
+    CurrencyM: null;
+    CustomerID: number;
+    CustomerName: string | null;
+    DebitAmt: number;
+    DirectPurchase: boolean;
+    DisApprovedBy: number | null;
+    DisApprovedDate: string | null;
+    DiscTransID: number | null;
+    DocumentID: number;
+    DocumentName: string | null;
+    EntryDate: string;
+    FinYearID: number;
+    GSTType: string | null;
+    GSTTypeID: number;
+    GiftVocherTransID: number | null;
+    GiftVoucherAmount: number | null;
+    GrossAmount: number;
+    InvoiceTaxType: string | null;
+    InvoiceTaxTypeID: number;
+    IsGST: boolean;
+    IsPos: boolean | null;
+    ItemPromotionDiscount: number | null;
+    LoyaltyRedeemAmount: number | null;
+    LoyaltyRedeemTransID: number | null;
+    LstSalesAdditionalDetails: any[] | null;
+    LstSalesDetails: SelectedRetailInvoiceDetail[];
+    MachineID: number | null;
+    ManualyChangedDocNo: boolean | null;
+    ModifiedDate: string | null;
+    ModifiedUserID: number | null;
+    NetAmount: number;
+    OtherAdditionalAmount: number;
+    OtherDeductionAmount: number;
+    PaidAmount: number | null;
+    PaymentTypeID: number;
+    PaymentTypeName: string | null;
+    Prefix: string | null;
+    ProductdeliveryType: string | null;
+    RefNo: string | null;
+    Registered: boolean;
+    Remarks: string | null;
+    RenumberedBy: number | null;
+    RenumberedOn: string | null;
+    Returned: boolean | null;
+    RoundOffAmount: number | null;
+    RoundoffTransId: number | null;
+    SaleOrderID: number | null;
+    SalesAcHeadID: number | null;
+    SalesDate: string;
+    SalesGuid: string;
+    SalesID: number;
+    SalesNo: string;
+    SalesOrderM: null;
+    SalesRefDate: string | null;
+    SalesReturnSettledAmount: number | null;
+    Settled: boolean;
+    SettledAmount: number;
+    ShiftID: number | null;
+    ShipPromotionDiscount: number | null;
+    ShippingAddress: string | null;
+    ShippingGSTNo: string | null;
+    ShippingPhNo: string | null;
+    ShippingPrice: number | null;
+    ShippingTax: number | null;
+    StartingNo: number | null;
+    StateID: number;
+    StateName: string | null;
+    Status: boolean;
+    StoreID: number;
+    StoreName: string | null;
+    Suffix: string | null;
+    TotalBaseCurrencyCESSAmt: number | null;
+    TotalBaseCurrencyCGSTAmt: number | null;
+    TotalBaseCurrencyIGSTAmt: number | null;
+    TotalBaseCurrencySGSTAmt: number | null;
+    TotalBaseCurrencyUTGSTAmt: number | null;
+    TotalCESSAmt: number;
+    TotalCGSTAmt: number;
+    TotalCSTAmount: number | null;
+    TotalDiscount: number;
+    TotalDiscountPer: number | null;
+    TotalIGSTAmt: number;
+    TotalQuantity: number;
+    TotalSGSTAmt: number;
+    TotalServiceTaxAmount: number | null;
+    TotalTax: number;
+    TotalUTGSTAmt: number;
+    TotalVATAmount: number;
+    TransID: number | null;
+    UserID: number;
+    Verified: boolean;
+    VerifiedDate: string | null;
+    VerifiedUserID: number | null;
+    WebCustomerName: string | null;
+    emailid: string | null;
+    ExRate: number; // returned by GET only — NOT part of the update payload
+}
+
+// POST RetailInvoiceOnlymat/UpdateChanges — payload keys & value types are fixed (146 keys).
+// Do not add / remove keys here; build it with buildUpdateRetailInvoicePayload().
+export interface UpdateRetailInvoicePayload {
+    AmazonOrderID: string | null;
+    Approve: boolean | null;
+    ApprovedBy: number | null;
+    ApprovedDate: string | null;
+    Attention: string | null;
+    BalanceAmount: number | null;
+    BankID: number | null;
+    BaseCurrencyNetAmount: number | null;
+    BillStatus: string | null;
+    BillingAddress: string | null;
+    BillingGSTNo: string | null;
+    BillingPhNo: string | null;
+    BillwiseDiscountAmt: number | null;
+    BillwiseDiscountPer: number | null;
+    BranchID: number;
+    Cancelled: boolean | null;
+    CardID: number | null;
+    CardTransID: number | null;
+    CardTypeID: number | null;
+    CashierID: number | null;
+    ChequeDate: string | null;
+    CollectedCardAmount: number | null;
+    CollectedCashAmount: number | null;
+    CompanyID: number;
+    CounterCashID: number | null;
+    CreditAmt: number;
+    Currency: string | null;
+    CurrencyCode: string | null;
+    CurrencyID: number;
+    CurrencyM: null;
+    CustRefDate: string | null;
+    CustRefDateStr: string | null;
+    CustomerID: number;
+    CustomerName: string | null;
+    DebitAmt: number;
+    DeliveryWeek: string | null;
+    DeliveryWeekStr: string | null;
+    DirectPurchase: boolean;
+    DisApprovedBy: number | null;
+    DisApprovedDate: string | null;
+    DiscTransID: number | null;
+    DocumentID: number;
+    DocumentName: string | null;
+    EntryDate: string;
+    FinYearID: number;
+    GSTType: string | null;
+    GSTTypeID: number;
+    GiftVocherTransID: number | null;
+    GiftVoucherAmount: number | null;
+    GrossAmount: number;
+    InvoiceTaxType: string | null;
+    InvoiceTaxTypeID: number;
+    IsGST: boolean;
+    IsLocalOrder: boolean;
+    IsPos: boolean | null;
+    ItemPromotionDiscount: number | null;
+    LoyaltyRedeemAmount: number | null;
+    LoyaltyRedeemTransID: number | null;
+    LstSalesAdditionalDetails: any[] | null;
+    LstSalesDetails: SelectedRetailInvoiceDetail[];
+    LstretAdditionalDetails: any[] | null;
+    MachineID: number | null;
+    ManualyChangedDocNo: boolean | null;
+    ModifiedDate: string | null;
+    ModifiedUserID: number | null;
+    NetAmount: number;
+    OtherAdditionalAmount: number;
+    OtherDeductionAmount: number;
+    PaidAmount: number | null;
+    PaymentTypeID: number;
+    PaymentTypeName: string | null;
+    Prefix: string | null;
+    ProbableAdvDate: string | null;
+    ProbableAdvDateStr: string | null;
+    ProdCompletionDate: string | null;
+    ProdCompletionDateStr: string | null;
+    ProductdeliveryType: string | null;
+    ProjectedArrivalDate: string | null;
+    ProjectedArrivalDateStr: string | null;
+    RefNo: string | null;
+    Registered: boolean;
+    Remarks: string | null;
+    RenumberedBy: number | null;
+    RenumberedOn: string | null;
+    RetInvDateStr: string;
+    RetInvRefDateStr: string | null;
+    Returned: boolean | null;
+    ReviewDate: string | null;
+    ReviewedOn: string | null;
+    RoundOffAmount: number | null;
+    RoundoffTransId: number | null;
+    SaleOrderID: number | null;
+    SalesAcHeadID: number | null;
+    SalesDate: string;
+    SalesGuid: string;
+    SalesID: number;
+    SalesNo: string;
+    SalesOrderM: null;
+    SalesRefDate: string | null;
+    SalesReturnSettledAmount: number | null;
+    Settled: boolean;
+    SettledAmount: number;
+    ShiftID: number | null;
+    ShipPromotionDiscount: number | null;
+    ShipmentDate: string | null;
+    ShipmentDateStr: string | null;
+    ShippingAddress: string | null;
+    ShippingGSTNo: string | null;
+    ShippingPhNo: string | null;
+    ShippingPrice: number | null;
+    ShippingTax: number | null;
+    StartingNo: number | null;
+    StateID: number;
+    StateName: string | null;
+    Status: boolean;
+    StoreID: number;
+    StoreName: string | null;
+    Suffix: string | null;
+    TaxAmountHead: string;
+    TaxInvoice: boolean;
+    TaxMasterID: number;
+    TaxPercHead: string;
+    TotalBaseCurrencyCESSAmt: number | null;
+    TotalBaseCurrencyCGSTAmt: number | null;
+    TotalBaseCurrencyIGSTAmt: number | null;
+    TotalBaseCurrencySGSTAmt: number | null;
+    TotalBaseCurrencyUTGSTAmt: number | null;
+    TotalCESSAmt: number;
+    TotalCGSTAmt: number;
+    TotalCSTAmount: number | null;
+    TotalDiscount: number;
+    TotalDiscountPer: number | null;
+    TotalIGSTAmt: number;
+    TotalQuantity: number;
+    TotalSGSTAmt: number;
+    TotalServiceTaxAmount: number | null;
+    TotalTax: number;
+    TotalUTGSTAmt: number;
+    TotalVATAmount: number;
+    TransID: number | null;
+    UserID: number;
+    Verified: boolean;
+    VerifiedDate: string | null;
+    VerifiedUserID: number | null;
+    WebCustomerName: string | null;
+    emailid: string | null;
+}
+
+export interface UpdateRetailInvoiceResponse {
+    Success: boolean;
+    Message: string;
+    MessageId: string | null; // invoice no, e.g. "R-SI-93"
+    Data: null;
+    Id: number;               // SalesID
+    Info: string | null;
+    Approve: string | null;
+}
+
+
+// GET/DELETE RetailInvoiceOnlymat/DeleteRetailInvoiceOnlymat?id=
+// Response: { Server: { Success, Message: "Success", Data: <deleted SalesID>, Id: 0, ... } }
+export interface DeleteRetailInvoiceResponse {
+    Success: boolean;
+    Message: string;
+    MessageId: string | null;
+    Data: number | null; // deleted SalesID
+    Id: number;
+    Info: string | null;
+    Approve: string | null;
+}
+
 export interface SaveRetailInvoiceResponse {
     Success: boolean;
     Message: string;
@@ -380,6 +772,18 @@ export interface RetailInvoiceState {
     saveRetailInvoiceError: string | null;
     saveRetailInvoiceResponse: SaveRetailInvoiceResponse | null;
 
+    selectedRetailInvoice: SelectedRetailInvoice | null;
+    selectedRetailInvoiceLoading: boolean;
+    selectedRetailInvoiceError: string | null;
+
+    updateRetailInvoiceLoading: boolean;
+    updateRetailInvoiceError: string | null;
+    updateRetailInvoiceResponse: UpdateRetailInvoiceResponse | null;
+
+    deleteRetailInvoiceLoading: boolean;
+    deleteRetailInvoiceError: string | null;
+    deleteRetailInvoiceResponse: DeleteRetailInvoiceResponse | null;
+
     currencies: Currency[];
     currenciesLoading: boolean;
     currenciesError: string | null;
@@ -452,6 +856,18 @@ const initialState: RetailInvoiceState = {
     saveRetailInvoiceLoading: false,
     saveRetailInvoiceError: null,
     saveRetailInvoiceResponse: null,
+
+    selectedRetailInvoice: null,
+    selectedRetailInvoiceLoading: false,
+    selectedRetailInvoiceError: null,
+
+    updateRetailInvoiceLoading: false,
+    updateRetailInvoiceError: null,
+    updateRetailInvoiceResponse: null,
+
+    deleteRetailInvoiceLoading: false,
+    deleteRetailInvoiceError: null,
+    deleteRetailInvoiceResponse: null,
 
     currencies: [],
     currenciesLoading: false,
@@ -1216,6 +1632,145 @@ export const saveRetailInvoice = createAsyncThunk<
     }
 );
 
+export const fetchSelectedRetailInvoice = createAsyncThunk<
+    SelectedRetailInvoice,
+    { invoiceId: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "retailInvoice/fetchSelectedRetailInvoice",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/GetSelectedRetailInvoiceOnlymat"
+            );
+            url.searchParams.set("InvoiceID", String(params.invoiceId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Server envelope: { Server: { Success, Message, Data: SelectedRetailInvoice, ... } }
+            const json = await response.json();
+
+            if (!json?.Server?.Success) {
+                return rejectWithValue(json?.Server?.Message || "Failed to fetch retail invoice");
+            }
+
+            return json.Server.Data as SelectedRetailInvoice;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const updateRetailInvoice = createAsyncThunk<
+    UpdateRetailInvoiceResponse,
+    { payload: UpdateRetailInvoicePayload; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "retailInvoice/updateRetailInvoice",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const response = await fetch(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/UpdateChanges",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: token,
+                        "x-company-id": String(companyId),
+                        "x-finyear-id": String(finYearId),
+                    },
+                    // Sent exactly as built — no keys added or removed
+                    body: JSON.stringify(params.payload),
+                }
+            );
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Response: { Server: { Success, Message: "Success", MessageId: <SalesNo>, Data: null, Id: <SalesID> } }
+            const json = await response.json();
+            const data: UpdateRetailInvoiceResponse = json?.Server ?? json;
+
+            if (!data?.Success) {
+                return rejectWithValue(data?.Message || "Failed to update retail invoice");
+            }
+
+            return data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const deleteRetailInvoice = createAsyncThunk<
+    DeleteRetailInvoiceResponse,
+    { invoiceId: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "retailInvoice/deleteRetailInvoice",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/RetailInvoiceOnlymat/DeleteRetailInvoiceOnlymat"
+            );
+            url.searchParams.set("id", String(params.invoiceId));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json = await response.json();
+            const data: DeleteRetailInvoiceResponse = json?.Server ?? json;
+
+            if (!data?.Success) {
+                return rejectWithValue(data?.Message || "Failed to delete retail invoice");
+            }
+
+            return data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 export const fetchRetailInvoices = createAsyncThunk<
     { data: RetailInvoiceListItem[]; totalCount: number },
     FetchRetailInvoicesParams | void,
@@ -1269,6 +1824,169 @@ export const fetchRetailInvoices = createAsyncThunk<
         }
     }
 );
+
+// ─── Update payload builder ───────────────────────────────────────────────────
+// Maps the GET response → the exact 146-key UpdateChanges payload (explicit key by key,
+// never a spread, so no extra key such as ExRate can leak in). Keys that GET does not
+// return get the defaults seen in the legacy app. Pass the edited form values as `overrides`.
+
+const toDDMMYYYY = (iso: string | null | undefined): string => {
+    const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
+};
+
+export const buildUpdateRetailInvoicePayload = (
+    s: SelectedRetailInvoice,
+    overrides: Partial<UpdateRetailInvoicePayload> = {}
+): UpdateRetailInvoicePayload => ({
+    AmazonOrderID: s.AmazonOrderID,
+    Approve: s.Approve,
+    ApprovedBy: s.ApprovedBy,
+    ApprovedDate: s.ApprovedDate,
+    Attention: s.Attention,
+    BalanceAmount: s.BalanceAmount,
+    BankID: s.BankID,
+    BaseCurrencyNetAmount: s.BaseCurrencyNetAmount,
+    BillStatus: s.BillStatus,
+    BillingAddress: s.BillingAddress,
+    BillingGSTNo: s.BillingGSTNo,
+    BillingPhNo: s.BillingPhNo,
+    BillwiseDiscountAmt: s.BillwiseDiscountAmt,
+    BillwiseDiscountPer: s.BillwiseDiscountPer,
+    BranchID: s.BranchID,
+    Cancelled: s.Cancelled,
+    CardID: s.CardID,
+    CardTransID: s.CardTransID,
+    CardTypeID: s.CardTypeID,
+    CashierID: s.CashierID,
+    ChequeDate: null,
+    CollectedCardAmount: s.CollectedCardAmount,
+    CollectedCashAmount: s.CollectedCashAmount,
+    CompanyID: s.CompanyID,
+    CounterCashID: s.CounterCashID,
+    CreditAmt: s.CreditAmt,
+    Currency: s.Currency,
+    CurrencyCode: s.CurrencyCode,
+    CurrencyID: s.CurrencyID,
+    CurrencyM: s.CurrencyM,
+    CustRefDate: null,
+    CustRefDateStr: null,
+    CustomerID: s.CustomerID,
+    CustomerName: s.CustomerName,
+    DebitAmt: s.DebitAmt,
+    DeliveryWeek: null,
+    DeliveryWeekStr: null,
+    DirectPurchase: s.DirectPurchase,
+    DisApprovedBy: s.DisApprovedBy,
+    DisApprovedDate: s.DisApprovedDate,
+    DiscTransID: s.DiscTransID,
+    DocumentID: s.DocumentID,
+    DocumentName: s.DocumentName,
+    EntryDate: s.EntryDate,
+    FinYearID: s.FinYearID,
+    GSTType: s.GSTType,
+    GSTTypeID: s.GSTTypeID,
+    GiftVocherTransID: s.GiftVocherTransID,
+    GiftVoucherAmount: s.GiftVoucherAmount,
+    GrossAmount: s.GrossAmount,
+    InvoiceTaxType: s.InvoiceTaxType,
+    InvoiceTaxTypeID: s.InvoiceTaxTypeID,
+    IsGST: s.IsGST,
+    IsLocalOrder: false,
+    IsPos: s.IsPos,
+    ItemPromotionDiscount: s.ItemPromotionDiscount,
+    LoyaltyRedeemAmount: s.LoyaltyRedeemAmount,
+    LoyaltyRedeemTransID: s.LoyaltyRedeemTransID,
+    LstSalesAdditionalDetails: s.LstSalesAdditionalDetails,
+    LstSalesDetails: s.LstSalesDetails,
+    LstretAdditionalDetails: null,
+    MachineID: s.MachineID,
+    ManualyChangedDocNo: s.ManualyChangedDocNo,
+    ModifiedDate: s.ModifiedDate,
+    ModifiedUserID: s.ModifiedUserID,
+    NetAmount: s.NetAmount,
+    OtherAdditionalAmount: s.OtherAdditionalAmount,
+    OtherDeductionAmount: s.OtherDeductionAmount,
+    PaidAmount: s.PaidAmount,
+    PaymentTypeID: s.PaymentTypeID,
+    PaymentTypeName: s.PaymentTypeName,
+    Prefix: s.Prefix,
+    ProbableAdvDate: null,
+    ProbableAdvDateStr: null,
+    ProdCompletionDate: null,
+    ProdCompletionDateStr: null,
+    ProductdeliveryType: s.ProductdeliveryType,
+    ProjectedArrivalDate: null,
+    ProjectedArrivalDateStr: null,
+    RefNo: s.RefNo,
+    Registered: s.Registered,
+    Remarks: s.Remarks,
+    RenumberedBy: s.RenumberedBy,
+    RenumberedOn: s.RenumberedOn,
+    RetInvDateStr: toDDMMYYYY(s.SalesDate),
+    RetInvRefDateStr: null,
+    Returned: s.Returned,
+    ReviewDate: null,
+    ReviewedOn: null,
+    RoundOffAmount: s.RoundOffAmount,
+    RoundoffTransId: s.RoundoffTransId,
+    SaleOrderID: s.SaleOrderID,
+    SalesAcHeadID: s.SalesAcHeadID,
+    SalesDate: s.SalesDate,
+    SalesGuid: s.SalesGuid,
+    SalesID: s.SalesID,
+    SalesNo: s.SalesNo,
+    SalesOrderM: s.SalesOrderM,
+    SalesRefDate: s.SalesRefDate,
+    SalesReturnSettledAmount: s.SalesReturnSettledAmount,
+    Settled: s.Settled,
+    SettledAmount: s.SettledAmount,
+    ShiftID: s.ShiftID,
+    ShipPromotionDiscount: s.ShipPromotionDiscount,
+    ShipmentDate: null,
+    ShipmentDateStr: null,
+    ShippingAddress: s.ShippingAddress,
+    ShippingGSTNo: s.ShippingGSTNo,
+    ShippingPhNo: s.ShippingPhNo,
+    ShippingPrice: s.ShippingPrice,
+    ShippingTax: s.ShippingTax,
+    StartingNo: s.StartingNo,
+    StateID: s.StateID,
+    StateName: s.StateName,
+    Status: s.Status,
+    StoreID: s.StoreID,
+    StoreName: s.StoreName,
+    Suffix: s.Suffix,
+    TaxAmountHead: s.IsGST ? "GST Amt" : "Tax Amt",
+    TaxInvoice: s.IsGST,
+    TaxMasterID: 0,
+    TaxPercHead: s.IsGST ? "GST %" : "Tax %",
+    TotalBaseCurrencyCESSAmt: s.TotalBaseCurrencyCESSAmt,
+    TotalBaseCurrencyCGSTAmt: s.TotalBaseCurrencyCGSTAmt,
+    TotalBaseCurrencyIGSTAmt: s.TotalBaseCurrencyIGSTAmt,
+    TotalBaseCurrencySGSTAmt: s.TotalBaseCurrencySGSTAmt,
+    TotalBaseCurrencyUTGSTAmt: s.TotalBaseCurrencyUTGSTAmt,
+    TotalCESSAmt: s.TotalCESSAmt,
+    TotalCGSTAmt: s.TotalCGSTAmt,
+    TotalCSTAmount: s.TotalCSTAmount,
+    TotalDiscount: s.TotalDiscount,
+    TotalDiscountPer: s.TotalDiscountPer,
+    TotalIGSTAmt: s.TotalIGSTAmt,
+    TotalQuantity: s.TotalQuantity,
+    TotalSGSTAmt: s.TotalSGSTAmt,
+    TotalServiceTaxAmount: s.TotalServiceTaxAmount,
+    TotalTax: s.TotalTax,
+    TotalUTGSTAmt: s.TotalUTGSTAmt,
+    TotalVATAmount: s.TotalVATAmount,
+    TransID: s.TransID,
+    UserID: s.UserID,
+    Verified: s.Verified,
+    VerifiedDate: s.VerifiedDate,
+    VerifiedUserID: s.VerifiedUserID,
+    WebCustomerName: s.WebCustomerName,
+    emailid: s.emailid,
+    ...overrides,
+});
 
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
@@ -1351,6 +2069,21 @@ const retailInvoiceSlice = createSlice({
             state.retailInvoiceListLoading = false;
             state.retailInvoiceListError = null;
             state.retailInvoiceListTotalCount = 0;
+        },
+        clearSelectedRetailInvoice(state) {
+            state.selectedRetailInvoice = null;
+            state.selectedRetailInvoiceLoading = false;
+            state.selectedRetailInvoiceError = null;
+        },
+        clearUpdateRetailInvoice(state) {
+            state.updateRetailInvoiceLoading = false;
+            state.updateRetailInvoiceError = null;
+            state.updateRetailInvoiceResponse = null;
+        },
+        clearDeleteRetailInvoice(state) {
+            state.deleteRetailInvoiceLoading = false;
+            state.deleteRetailInvoiceError = null;
+            state.deleteRetailInvoiceResponse = null;
         },
         clearCurrencies(state) {
             state.currencies = [];
@@ -1591,6 +2324,50 @@ const retailInvoiceSlice = createSlice({
                 state.retailInvoiceListError = action.payload ?? "Unknown error";
             })
 
+            // Selected Retail Invoice (edit)
+            .addCase(fetchSelectedRetailInvoice.pending, (state) => {
+                state.selectedRetailInvoiceLoading = true;
+                state.selectedRetailInvoiceError = null;
+            })
+            .addCase(fetchSelectedRetailInvoice.fulfilled, (state, action) => {
+                state.selectedRetailInvoiceLoading = false;
+                state.selectedRetailInvoice = action.payload;
+            })
+            .addCase(fetchSelectedRetailInvoice.rejected, (state, action) => {
+                state.selectedRetailInvoiceLoading = false;
+                state.selectedRetailInvoiceError = action.payload ?? "Unknown error";
+            })
+
+            // Update Retail Invoice
+            .addCase(updateRetailInvoice.pending, (state) => {
+                state.updateRetailInvoiceLoading = true;
+                state.updateRetailInvoiceError = null;
+                state.updateRetailInvoiceResponse = null;
+            })
+            .addCase(updateRetailInvoice.fulfilled, (state, action) => {
+                state.updateRetailInvoiceLoading = false;
+                state.updateRetailInvoiceResponse = action.payload;
+            })
+            .addCase(updateRetailInvoice.rejected, (state, action) => {
+                state.updateRetailInvoiceLoading = false;
+                state.updateRetailInvoiceError = action.payload ?? "Unknown error";
+            })
+
+            // Delete Retail Invoice
+            .addCase(deleteRetailInvoice.pending, (state) => {
+                state.deleteRetailInvoiceLoading = true;
+                state.deleteRetailInvoiceError = null;
+                state.deleteRetailInvoiceResponse = null;
+            })
+            .addCase(deleteRetailInvoice.fulfilled, (state, action) => {
+                state.deleteRetailInvoiceLoading = false;
+                state.deleteRetailInvoiceResponse = action.payload;
+            })
+            .addCase(deleteRetailInvoice.rejected, (state, action) => {
+                state.deleteRetailInvoiceLoading = false;
+                state.deleteRetailInvoiceError = action.payload ?? "Unknown error";
+            })
+
             // Currencies
             .addCase(fetchCurrencies.pending, (state) => {
                 state.currenciesLoading = true;
@@ -1638,6 +2415,9 @@ export const {
     clearProductDetails,
     clearProductionItemDetails,
     clearSaveRetailInvoice,
+    clearSelectedRetailInvoice,
+    clearUpdateRetailInvoice,
+    clearDeleteRetailInvoice,
     clearRetailInvoiceList,
     clearCurrencies,
     clearCurrencyExRate,

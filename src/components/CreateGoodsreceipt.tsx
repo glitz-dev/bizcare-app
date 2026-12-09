@@ -4,8 +4,6 @@ import type { AppDispatch, RootState } from "@/store";
 import {
     fetchDocumentStartWith,
     fetchSupplierJobWorkers,
-    fetchUserFormWiseStore,
-    fetchCompanyStore,
     fetchPurchaseOrdersForInPass,
     fetchInPassAgainstDoc,
     fetchUserTableColumn,
@@ -15,12 +13,26 @@ import {
     clearSelectedPurchaseOrderForInPass,
     checkSupplyInvoiceExist,
     saveGoodsReceipt,
+    updateGoodsReceipt,
+    disapproveGoodsReceipt,
+    fetchSelectedInPass,
+    clearSelectedInPass,
+    fetchInPassStockTrans,
+    clearInPassStockTrans,
     type ItemDetailItem,
     type SaveGoodsReceiptPayload,
+    type UpdateGoodsReceiptPayload,
     type SaveInPassDetailLine,
 } from "../store/features/inventory/procurement/goodsreceiptSlice"; 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+    Dialog,
+    DialogContent,
+    DialogHeader,
+    DialogTitle,
+    DialogDescription,
+} from "@/components/ui/dialog";
 import {
     Command,
     CommandEmpty,
@@ -64,8 +76,12 @@ import {
     PlusCircle,
     AlertTriangle,
     Columns3,
+    RefreshCw,
+    Boxes,
+    Ban,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface LineItem {
@@ -84,9 +100,16 @@ interface LineItem {
     rate: string;
     amount: string;
     remarks: string;
+    wgt: string;
+    damaged: string; // "true" when ticked, "" otherwise
     // Holds values for any table column returned by fetchUserTableColumn that
     // doesn't map to one of the known fields above, keyed by TableColumnID.
     extra: Record<string, string>;
+    // Edit mode only: identifiers carried over from the saved receipt line so
+    // UpdateChanges updates the existing row instead of inserting a new one.
+    inPassTID?: number;
+    unitId?: number;
+    billUnitId?: number;
 }
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
@@ -107,6 +130,8 @@ function newLineItem(id: number): LineItem {
         rate: "",
         amount: "",
         remarks: "",
+        wgt: "",
+        damaged: "",
         extra: {},
     };
 }
@@ -131,7 +156,9 @@ type ItemColumnField =
     | "rejectedQty"
     | "rate"
     | "amount"
-    | "remarks";
+    | "remarks"
+    | "wgt"
+    | "damaged";
 
 interface ItemColumnDef {
     field: ItemColumnField;
@@ -154,6 +181,8 @@ const ITEM_COLUMN_DEFS: ItemColumnDef[] = [
     { field: "rate", label: "Rate", icon: DollarSign, width: "7%", aliases: ["rate", "purchaserate"] },
     { field: "amount", label: "Amount", icon: DollarSign, width: "8%", aliases: ["amount", "totalamount"] },
     { field: "remarks", label: "Remarks", icon: MessageSquare, width: "9%", aliases: ["remarks", "remark"] },
+    { field: "wgt", label: "Wgt(Kg)", icon: BarChart3, width: "7%", aliases: ["wgt", "wgtkg", "weight", "weightkg"] },
+    { field: "damaged", label: "Damaged", icon: AlertTriangle, width: "6%", aliases: ["damaged", "isdamaged"] },
 ];
 
 const normalizeColumnName = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -222,10 +251,10 @@ function SearchableCombobox({
                     type="button"
                     disabled={disabled}
                     className={cn(
-                        "flex items-center justify-between w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white",
+                        "flex items-center justify-between w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900",
                         "focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all",
                         "disabled:opacity-50 disabled:cursor-not-allowed",
-                        "hover:border-slate-300",
+                        "hover:border-slate-300 dark:hover:border-slate-500",
                         triggerClassName
                     )}
                 >
@@ -236,12 +265,12 @@ function SearchableCombobox({
                 </button>
             </PopoverTrigger>
             <PopoverContent
-                className={cn("p-0 w-[220px]", className)}
+                className={cn("p-0 w-[220px] dark:bg-slate-900 dark:border-slate-700", className)}
                 align="start"
                 sideOffset={4}
             >
-                <Command>
-                    <CommandInput placeholder={searchPlaceholder} className="h-8 text-xs" />
+                <Command className="dark:bg-slate-900">
+                    <CommandInput placeholder={searchPlaceholder} className="h-8 text-xs dark:text-slate-200" />
                     <CommandList>
                         <CommandEmpty className="py-4 text-center text-xs text-slate-400">
                             {emptyText}
@@ -255,13 +284,13 @@ function SearchableCombobox({
                                         onValueChange(opt.value === value ? "" : opt.value);
                                         setOpen(false);
                                     }}
-                                    className="text-xs cursor-pointer"
+                                    className="text-xs cursor-pointer dark:text-slate-200"
                                 >
                                     <Check
                                         size={11}
                                         className={cn(
                                             "mr-2 shrink-0",
-                                            value === opt.value ? "opacity-100 text-[#004687]" : "opacity-0"
+                                            value === opt.value ? "opacity-100 text-[#004687] dark:text-blue-400" : "opacity-0"
                                         )}
                                     />
                                     {opt.label}
@@ -278,8 +307,8 @@ function SearchableCombobox({
 // ─── Reusable Field Wrapper ───────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
     return (
-        <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-            <Icon size={12} className="text-[#004687]" />
+        <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+            <Icon size={12} className="text-[#004687] dark:text-blue-400" />
             {label}
         </label>
     );
@@ -288,12 +317,12 @@ function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: str
 // ─── Section Card ─────────────────────────────────────────────────────────────
 function SectionCard({ title, icon: Icon, children }: { title: string; icon: React.ElementType; children: React.ReactNode }) {
     return (
-        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-            <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                    <Icon size={12} className="text-[#004687]" />
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
+                <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+                    <Icon size={13} className="text-white" />
                 </div>
-                <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">{title}</span>
+                <span className="text-[13px] font-semibold text-white uppercase tracking-wide">{title}</span>
             </div>
             <div className="p-4">{children}</div>
         </div>
@@ -308,14 +337,14 @@ function ClearableInput({ value, onChange, placeholder, className, ...rest }: Om
                 value={value as string}
                 onChange={(e) => onChange(e.target.value)}
                 placeholder={placeholder}
-                className={cn("w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 transition-all pr-7", className)}
+                className={cn("w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all pr-7", className)}
                 {...rest}
             />
             {value && (
                 <button
                     type="button"
                     onClick={() => onChange("")}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 hover:text-slate-500 transition-colors"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500 hover:text-slate-500 dark:hover:text-slate-300 dark:hover:text-slate-400 transition-colors"
                 >
                     <X size={11} />
                 </button>
@@ -341,7 +370,7 @@ function ComboboxWithClear({
                 <button
                     type="button"
                     onClick={onClear}
-                    className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-300 hover:text-red-400 z-10 transition-colors"
+                    className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-300 dark:text-slate-500 hover:text-red-400 z-10 transition-colors"
                 >
                     <X size={11} />
                 </button>
@@ -452,7 +481,7 @@ function renderLineItemCell(
                     onChange={(e) => updateLine(line.id, "remainQty", e.target.value)}
                     placeholder="Remain. Qty"
                     type="number"
-                    className={cn(inputCls, "text-center font-medium text-slate-500")}
+                    className={cn(inputCls, "text-center font-medium text-slate-500 dark:text-slate-400")}
                 />
             );
         case "billQty":
@@ -462,7 +491,7 @@ function renderLineItemCell(
                     onChange={(e) => updateLine(line.id, "billQty", e.target.value)}
                     placeholder="Bill Qty"
                     type="number"
-                    className={cn(inputCls, "text-center font-medium text-[#004687]")}
+                    className={cn(inputCls, "text-center font-medium text-[#004687] dark:text-blue-400")}
                 />
             );
         case "excessQty":
@@ -472,7 +501,7 @@ function renderLineItemCell(
                     onChange={(e) => updateLine(line.id, "excessQty", e.target.value)}
                     placeholder="0"
                     type="number"
-                    className={cn(inputCls, "text-center font-medium text-amber-600")}
+                    className={cn(inputCls, "text-center font-medium text-amber-600 dark:text-amber-400")}
                 />
             );
         case "rejectedQty":
@@ -482,7 +511,7 @@ function renderLineItemCell(
                     onChange={(e) => updateLine(line.id, "rejectedQty", e.target.value)}
                     placeholder="0"
                     type="number"
-                    className={cn(inputCls, "text-center font-medium text-rose-600")}
+                    className={cn(inputCls, "text-center font-medium text-rose-600 dark:text-rose-400")}
                 />
             );
         case "rate":
@@ -504,6 +533,27 @@ function renderLineItemCell(
                     type="number"
                     className={cn(inputCls, "text-right font-semibold")}
                 />
+            );
+        case "wgt":
+            return (
+                <input
+                    value={line.wgt}
+                    onChange={(e) => updateLine(line.id, "wgt", e.target.value)}
+                    placeholder="Wgt"
+                    type="number"
+                    className={cn(inputCls, "text-center")}
+                />
+            );
+        case "damaged":
+            return (
+                <div className="flex justify-center">
+                    <input
+                        type="checkbox"
+                        checked={line.damaged === "true"}
+                        onChange={(e) => updateLine(line.id, "damaged", e.target.checked ? "true" : "")}
+                        className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                    />
+                </div>
             );
         case "remarks":
             return (
@@ -548,17 +598,17 @@ const LineItemRow = memo(
         onBillUnitFieldOpen: (itemId: string) => void;
     }) => {
         const cellCls = "px-2 py-2";
-        const inputCls = "h-7 text-[11px] border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#6F8FAF]/60 w-full px-2 transition";
+        const inputCls = "h-7 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 w-full px-2 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500";
 
         return (
             <tr className={cn(
-                "border-b border-slate-100 transition-colors group",
-                idx % 2 === 0 ? "bg-white" : "bg-slate-50/50",
-                "hover:bg-blue-50/30"
+                "border-b border-slate-100 dark:border-slate-700 transition-colors group",
+                idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/40 dark:bg-slate-800/50",
+                "hover:bg-blue-50/30 dark:hover:bg-blue-900/30"
             )}>
                 {/* SI# */}
                 <td className="px-2 py-2 text-center">
-                    <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[#004687]/10 text-[10px] font-bold text-[#004687]">
+                    <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-400/15 text-[10px] font-bold text-[#004687] dark:text-blue-400">
                         {idx + 1}
                     </span>
                 </td>
@@ -569,7 +619,7 @@ const LineItemRow = memo(
                         type="checkbox"
                         checked={line.selected}
                         onChange={() => toggleSelected(line.id)}
-                        className="w-3.5 h-3.5 rounded border-slate-300 text-[#004687] focus:ring-[#004687]/30 cursor-pointer"
+                        className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-[#004687] dark:text-blue-400 focus:ring-[#004687]/30 cursor-pointer"
                     />
                 </td>
 
@@ -578,7 +628,7 @@ const LineItemRow = memo(
                     <button
                         type="button"
                         onClick={() => removeLine(line.id)}
-                        className="w-6 h-6 inline-flex items-center justify-center rounded-lg text-slate-300 hover:text-red-500 hover:bg-red-50 transition-all"
+                        className="w-6 h-6 inline-flex items-center justify-center rounded-md text-slate-300 dark:text-slate-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all cursor-pointer"
                     >
                         <Trash2 size={12} />
                     </button>
@@ -599,11 +649,27 @@ LineItemRow.displayName = "LineItemRow";
 // ─── Component Props ──────────────────────────────────────────────────────────
 interface CreateGoodsReceiptProps {
     onClose?: () => void;
+    /** When set, the form loads this goods receipt (InPassID) and runs in edit mode. */
+    editId?: number;
+    /** Edit mode only: called when the Stock button is clicked. */
+    onStock?: (inPassId: number) => void;
 }
 
 // ─── Main Component ───────────────────────────────────────────────────────────
-export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
+export function CreateGoodsreceipt({ onClose, editId, onStock }: CreateGoodsReceiptProps) {
     const dispatch = useDispatch<AppDispatch>();
+    const isEdit = editId != null && editId > 0;
+    const selectedInPass = useSelector((state: RootState) => state.goodsReceipt.selectedInPass);
+    const selectedInPassLoading = useSelector((state: RootState) => state.goodsReceipt.selectedInPassLoading);
+    const selectedInPassError = useSelector((state: RootState) => state.goodsReceipt.selectedInPassError);
+    const stockTransList = useSelector((state: RootState) => state.goodsReceipt.inPassStockTransList);
+    const stockTransLoading = useSelector((state: RootState) => state.goodsReceipt.inPassStockTransLoading);
+    const stockTransError = useSelector((state: RootState) => state.goodsReceipt.inPassStockTransError);
+    const [stockOpen, setStockOpen] = useState(false);
+    const [disapproveOpen, setDisapproveOpen] = useState(false);
+    const [disapproveRemark, setDisapproveRemark] = useState("");
+    const [disapproveError, setDisapproveError] = useState<string | null>(null);
+    const [isDisapproving, setIsDisapproving] = useState(false);
 
     // NOTE: assumes the root reducer key for this slice is "goodsReceipt" (the slice's `name`).
     // Adjust the state path below if your store mounts it under a different key.
@@ -612,12 +678,6 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     );
     const supplierJobWorkerList = useSelector(
         (state: RootState) => state.goodsReceipt.supplierJobWorkerList
-    );
-    const userFormWiseStoreList = useSelector(
-        (state: RootState) => state.goodsReceipt.userFormWiseStoreList
-    );
-    const companyStoreList = useSelector(
-        (state: RootState) => state.goodsReceipt.companyStoreList
     );
     const purchaseOrdersForInPassList = useSelector(
         (state: RootState) => state.goodsReceipt.purchaseOrdersForInPassList
@@ -666,8 +726,66 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     useEffect(() => {
         setLines([newLineItem(1)]);
         dispatch(clearSelectedPurchaseOrderForInPass());
+        dispatch(clearSelectedInPass());
+        // Edit mode: load the saved receipt; the prefill effect below fills the form once it arrives.
+        if (isEdit) dispatch(fetchSelectedInPass({ inPassId: editId as number }));
+        return () => {
+            dispatch(clearSelectedInPass());
+            dispatch(clearInPassStockTrans());
+        };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, []);
+
+    // ── Edit mode: surface a load failure in the footer ──
+    useEffect(() => {
+        if (isEdit && selectedInPassError) setSubmitError(selectedInPassError);
+    }, [isEdit, selectedInPassError]);
+
+    // ── Edit mode: prefill header + lines from the saved goods receipt ──
+    useEffect(() => {
+        if (!isEdit || !selectedInPass || selectedInPass.InPassID !== editId) return;
+        const m = selectedInPass;
+        setDocumentType(m.DocumentName);
+        setGrnNo(m.InPassNo);
+        setGrnDate((m.InPassDate ?? "").slice(0, 10) || getToday());
+        setSupplierJobworker(String(m.SupplierID));
+        setReceivedAt(m.StoreName ?? "");
+        setThrough(m.Through ?? "");
+        setPurchaseOrder(m.SelectedDocNo ?? "");
+        setBillNo(m.BillNo ?? "");
+        setTime((m.InPassTime ?? "").slice(0, 5)); // "00:09:00" → "00:09"
+        setBillNeeded(m.BillNeeded);
+        setRemarks(m.Remarks ?? "");
+
+        const details = m.LstInPassDetails ?? [];
+        setLines(
+            details.length > 0
+                ? details.map((d) => ({
+                      id: d.POTID,
+                      selected: false,
+                      itemId: String(d.ItemID),
+                      item: d.ItemName,
+                      specification: "",
+                      billUnit: d.BillUnit ?? d.UnitName ?? "",
+                      orderedQty: String(d.OrderedQty),
+                      landedQty: String(d.LandedQty),
+                      remainQty: String(d.RemainingQty),
+                      billQty: String(d.BillQty),
+                      excessQty: d.ExcessQty != null ? String(d.ExcessQty) : "",
+                      rejectedQty: d.RejectedQty != null ? String(d.RejectedQty) : "",
+                      rate: String(d.Rate),
+                      amount: String(d.Amount),
+                      remarks: d.Remarks ?? "",
+                      wgt: "",
+                      damaged: d.Damaged ? "true" : "",
+                      extra: {},
+                      inPassTID: d.InPassTID,
+                      unitId: d.UnitID,
+                      billUnitId: d.BillUnitID,
+                  }))
+                : [newLineItem(1)]
+        );
+    }, [isEdit, editId, selectedInPass]);
 
     // ── Fetch lookups on mount ──
     useEffect(() => {
@@ -680,12 +798,14 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     }, [dispatch]);
 
     // ── Prefill Document + Goods Receipt No. once document types load ──
+    // (Skipped in edit mode — the receipt keeps its own document and number.)
     useEffect(() => {
+        if (isEdit) return;
         if (documentStartWithList.length === 0) return;
         const doc = documentStartWithList.find((d) => d.SetDefault) ?? documentStartWithList[0];
         setDocumentType(doc.DocumentName);
         setGrnNo(`${doc.Prefix}-${doc.StartingNo}`);
-    }, [documentStartWithList]);
+    }, [documentStartWithList, isEdit]);
 
     // NOTE: Purchase Order intentionally has no auto-prefill — it stays on the
     // "Select Order" placeholder until the user picks one.
@@ -703,6 +823,9 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     // ── Fetch full PO details (and prefill the receipt items grid) once a Purchase Order is picked ──
     const handlePurchaseOrderSelect = (value: string) => {
         setPurchaseOrder(value);
+        // Received At comes from the selected PO — drop the previous PO's store until the new one loads.
+        setReceivedAt("");
+        dispatch(clearSelectedPurchaseOrderForInPass());
         const po = purchaseOrdersForInPassList.find((p) => p.SelectedDocNo === value);
         if (po) {
             dispatch(fetchSelectedPurchaseOrderForInPass({ purchaseOrderID: po.ID }));
@@ -712,6 +835,8 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     useEffect(() => {
         const master = selectedPurchaseOrderForInPassList[0];
         if (!master) return; // nothing fetched yet
+
+        if (!isEdit) setReceivedAt(master.StoreName ?? "");
 
         const details = master.LstInPassDetails ?? [];
 
@@ -733,24 +858,13 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                       rate: String(d.Rate),
                       amount: String(d.Amount),
                       remarks: d.Remarks ?? "",
+                      wgt: "",
+                      damaged: d.Damaged ? "true" : "",
                       extra: {},
                   }))
                 : [newLineItem(1)] // PO has no detail lines — reset the grid to a single blank row
         );
-    }, [selectedPurchaseOrderForInPassList]);
-
-    // ── Prefill Received At once the user's form-wise store loads ──
-    useEffect(() => {
-        if (userFormWiseStoreList.length === 0) return;
-        if (receivedAt) return; // don't clobber a value the user already picked
-        setReceivedAt(userFormWiseStoreList[0].StoreName);
-    }, [userFormWiseStoreList, receivedAt]);
-
-    // ── Fetch stores when the "Received At" combobox is opened ──
-    const handleReceivedAtOpen = () => {
-        dispatch(fetchUserFormWiseStore());
-        dispatch(fetchCompanyStore());
-    };
+    }, [selectedPurchaseOrderForInPassList, isEdit]);
 
     // ── Item table columns: `allColumns` is every field the API knows about
     // (regardless of its Show flag) — the full universe offered in the
@@ -760,7 +874,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
         if (userTableColumnList.length === 0) {
             return ITEM_COLUMN_DEFS.map((d) => ({ key: d.field, label: d.label, icon: d.icon, width: d.width, field: d.field }));
         }
-        return userTableColumnList.map((c) => {
+        const apiColumns: VisibleColumn[] = userTableColumnList.map((c) => {
             const def = ITEM_COLUMN_BY_ALIAS.get(normalizeColumnName(c.ColumnName));
             return {
                 key: String(c.TableColumnID),
@@ -770,12 +884,20 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 field: def?.field ?? null,
             };
         });
+        // Every receipt field must be offered even if the API list omits it.
+        const missing = ITEM_COLUMN_DEFS.filter(
+            (d) => !apiColumns.some((c) => c.field === d.field)
+        ).map((d) => ({ key: `added-${d.field}`, label: d.label, icon: d.icon, width: d.width, field: d.field }));
+        return [...apiColumns, ...missing];
     }, [userTableColumnList]);
 
     const DEFAULT_VISIBLE_FIELD_COUNT = 15;
-    const [selectedFieldKeys, setSelectedFieldKeys] = useState<string[]>(() =>
-        allColumns.slice(0, DEFAULT_VISIBLE_FIELD_COUNT).map((c) => c.key)
-    );
+    // All receipt fields wherever they sit in the list, plus any other column among the first N.
+    const getDefaultFieldKeys = () =>
+        allColumns
+            .filter((c, i) => c.field !== null || i < DEFAULT_VISIBLE_FIELD_COUNT)
+            .map((c) => c.key);
+    const [selectedFieldKeys, setSelectedFieldKeys] = useState<string[]>(getDefaultFieldKeys);
     const [fieldsPopoverOpen, setFieldsPopoverOpen] = useState(false);
 
     // `allColumns` at mount may only be the pre-API fallback list (fewer/different
@@ -787,7 +909,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
         setSelectedFieldKeys((prev) => {
             const stillValid = prev.filter((k) => allColumns.some((c) => c.key === k));
             if (stillValid.length > 0) return stillValid;
-            return allColumns.slice(0, DEFAULT_VISIBLE_FIELD_COUNT).map((c) => c.key);
+            return getDefaultFieldKeys();
         });
     }, [allColumns]);
 
@@ -830,10 +952,6 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     const supplierJobworkerOptions: ComboboxOption[] = supplierJobWorkerList.map((s) => ({
         value: String(s.SupplierID),
         label: s.SupplierName,
-    }));
-    const receivedAtOptions: ComboboxOption[] = companyStoreList.map((s) => ({
-        value: s.StoreName,
-        label: s.StoreName,
     }));
     const purchaseOrderOptions: ComboboxOption[] = purchaseOrdersForInPassList.map((p) => {
         // firstDescr comes from the API as "Date:15-11-2024" — strip the label, keep the value.
@@ -892,8 +1010,58 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     };
 
     // ── Submit: verify the bill isn't already used for this supplier, then save ──
+    // ── Stock button: load this receipt's stock transactions and show them in a popup ──
+    const handleStock = () => {
+        if (!editId) return;
+        setStockOpen(true);
+        dispatch(fetchInPassStockTrans({ inPassId: editId }));
+        onStock?.(editId);
+    };
+
+    // ── Disapprove (edit mode): ask for a remark, then disapprove this InPass ──
+    const openDisapprove = () => {
+        setDisapproveRemark("");
+        setDisapproveError(null);
+        setDisapproveOpen(true);
+    };
+
+    const handleDisapprove = async () => {
+        if (!isEdit || !selectedInPass || selectedInPass.InPassID !== editId) return;
+        const remark = disapproveRemark.trim();
+        if (!remark) {
+            setDisapproveError("Please enter a disapproval remark.");
+            return;
+        }
+
+        setDisapproveError(null);
+        setIsDisapproving(true);
+        try {
+            await dispatch(
+                disapproveGoodsReceipt({
+                    payload: {
+                        InPassID: selectedInPass.InPassID,
+                        InPassNo: selectedInPass.InPassNo,
+                        DisapproveRemark: remark,
+                        LstInPassDetails: [],
+                    },
+                }),
+            ).unwrap();
+            setDisapproveOpen(false);
+            onClose?.();
+        } catch (err) {
+            setDisapproveError(typeof err === "string" ? err : "Failed to disapprove the goods receipt.");
+        } finally {
+            setIsDisapproving(false);
+        }
+    };
+
     const handleSubmit = async () => {
         setSubmitError(null);
+
+        if (isEdit && !selectedInPass) {
+            setSubmitError("Goods receipt details haven't finished loading yet. Please wait a moment and try again.");
+            return;
+        }
 
         if (!supplierJobworker) {
             setSubmitError("Please select a Supplier/Jobworker before submitting.");
@@ -912,7 +1080,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 checkSupplyInvoiceExist({
                     str: billNo,
                     supplierID: Number(supplierJobworker),
-                    inpassID: 0, // 0 = new/unsaved goods receipt
+                    inpassID: isEdit ? (editId as number) : 0, // 0 = new/unsaved; edit passes its own id so it isn't flagged as its own duplicate
                 })
             ).unwrap();
 
@@ -926,7 +1094,8 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
             }
 
             // 2. Build the save payload from current header + line state.
-            const master = selectedPurchaseOrderForInPassList[0];
+            // Edit mode builds from the saved receipt; create mode from the selected purchase order.
+            const master = isEdit ? selectedInPass : selectedPurchaseOrderForInPassList[0];
             if (!master) {
                 setSubmitError("Purchase order details haven't finished loading yet. Please wait a moment and try again.");
                 setIsSubmitting(false);
@@ -934,9 +1103,13 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
             }
 
             const supplier = supplierJobWorkerList.find((s) => String(s.SupplierID) === supplierJobworker);
-            const store =
-                companyStoreList.find((s) => s.StoreName === receivedAt) ??
-                userFormWiseStoreList.find((s) => s.StoreName === receivedAt);
+            // Received At is read-only, so the store ID comes from the same record as its name.
+            const storeId = master.StoreID;
+            if (!storeId) {
+                setSubmitError("No Received At store found for this purchase order.");
+                setIsSubmitting(false);
+                return;
+            }
             const doc = documentStartWithList.find((d) => d.DocumentName === documentType);
             if (!doc) {
                 setSubmitError("Document type details haven't finished loading yet. Please wait a moment and try again.");
@@ -970,8 +1143,13 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
             const now = new Date();
             const nowTime = now.toTimeString().slice(0, 8); // "HH:MM:SS"
 
-            const lstInPassDetails: SaveInPassDetailLine[] = validLines.map((l) => ({
-                InPassTID: 0, // 0 = new line
+            // Edit mode: existing lines keep the values they were saved with, as the legacy screen does.
+            const savedLines = new Map((selectedInPass?.LstInPassDetails ?? []).map((d) => [d.InPassTID, d]));
+
+            const lstInPassDetails: SaveInPassDetailLine[] = validLines.map((l) => {
+                const orig = isEdit && l.inPassTID ? savedLines.get(l.inPassTID) : undefined;
+                return {
+                InPassTID: l.inPassTID ?? 0, // 0 = new line
                 InPassMID: master?.InPassID ?? 0,
                 InPassM: null,
                 POTID: l.id,
@@ -986,16 +1164,16 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 ItemM: null,
                 // NOTE: the Bill Unit combobox stores the unit name, not an ID —
                 // wire in the real UnitID here if/when the API exposes one per unit.
-                UnitID: 0,
+                UnitID: l.unitId ?? 0,
                 ItemUnit: null,
                 BatchID: 0,
                 ItemBatchM: null,
-                CompanyID: 1,
-                BranchID: null,
-                FinYearID: null,
-                Status: true,
-                UserID: 0,
-                EntryDate: now.toISOString(),
+                CompanyID: orig?.CompanyID ?? 1,
+                BranchID: orig?.BranchID ?? null,
+                FinYearID: orig?.FinYearID ?? null,
+                Status: orig ? orig.Status : true,
+                UserID: orig?.UserID ?? 0,
+                EntryDate: orig?.EntryDate ?? now.toISOString(),
                 ModifiedUserID: null,
                 ModifiedDate: null,
                 POID: master?.POID ?? 0,
@@ -1006,9 +1184,9 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 SpecID: null,
                 OutPassQty: null,
                 BillQty: Number(l.billQty) || 0,
-                BillUnitID: 0,
+                BillUnitID: l.billUnitId ?? 0,
                 BillUnit: l.billUnit,
-                Damaged: false,
+                Damaged: l.damaged === "true",
                 StockRate: null,
                 LstInpassOutDetails: null,
                 ItemName: l.item,
@@ -1020,12 +1198,13 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 ExactStockCheck: false,
                 RemainingQty: l.remainQty,
                 PrevLandedQty: 0,
-                InpassQty: Number(l.landedQty) || 0,
-                ShowRate: true,
+                InpassQty: isEdit ? (orig?.InpassQty ?? 0) : Number(l.landedQty) || 0,
+                ShowRate: orig ? orig.ShowRate : true,
                 InsufficientStock: false,
-                PhyStkDate: now.toISOString(),
-                Area: "",
-            }));
+                PhyStkDate: orig?.PhyStkDate ?? now.toISOString(),
+                Area: isEdit ? "0.00" : "",
+                };
+            });
 
             const payload: SaveGoodsReceiptPayload = {
                 AgainstDocumentName: inPassDoc?.DocumentName ?? documentType,
@@ -1061,17 +1240,50 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                 ProfNo: master?.ProfNo ?? "",
                 SecurityInwardDate: null,
                 SelectedDocNo: purchaseOrder,
-                StoreID: store?.StoreID ?? 0,
+                StoreID: storeId,
                 StoreName: receivedAt,
                 SupplierID: Number(supplierJobworker),
                 SupplierName: supplier?.SupplierName ?? "",
                 SupplierStoreID: supplier?.SupplierStoreID ?? 0,
             };
 
-            // 3. Save.
-            // eslint-disable-next-line no-console
-            console.debug("[GoodsReceipt] SaveChanges payload:", payload);
-            await dispatch(saveGoodsReceipt({ payload })).unwrap();
+            // 3. Save (create) or update (edit).
+            if (isEdit && selectedInPass) {
+                // UpdateChanges takes ISO date-times: receipt date at the current time, and date + entered time.
+                const inPassDateIso = new Date(`${grnDate}T${nowTime}`).toISOString();
+                const inPassTimeIso = new Date(`${grnDate}T${time || nowTime}`).toISOString();
+                const { LstInPassDetails: _savedLines, ...savedMaster } = selectedInPass;
+                const updatePayload: UpdateGoodsReceiptPayload = {
+                    ...savedMaster, // carries approval / QC / audit fields through unchanged
+                    ...payload,
+                    InPassID: editId as number,
+                    // The create payload sends CurrencyID 0 / no currency; an update must keep the receipt's own
+                    // (a 0 here violates the currency foreign key).
+                    CurrencyID: selectedInPass.CurrencyID,
+                    Currency: doc.Currency ?? "",
+                    ExRate: selectedInPass.ExRate,
+                    InPassDateStr: grnDate.split("-").reverse().join("-"), // YYYY-MM-DD → DD-MM-YYYY, as the legacy payload
+                    InPassDate: inPassDateIso,
+                    InPassDateTimeStr: inPassDateIso,
+                    InPassTimeStr: inPassTimeIso,
+                    LstInPassBOMTDetails: (selectedInPass.LstInPassBOMTDetails ?? null) as unknown[], // null when there are none
+                    LstInPass: undefined,
+                    InPassDocument: undefined,
+                    PartyCode: selectedInPass.PartyCode,
+                    ProfNo: selectedInPass.ProfNo,
+                    OtherAdditionalAmount: selectedInPass.OtherAdditionalAmount,
+                    OtherDeductionAmount: selectedInPass.OtherDeductionAmount,
+                    Remarks: remarks || null,
+                    Through: through || null,
+                };
+                // eslint-disable-next-line no-console
+                console.debug("[GoodsReceipt] UpdateChanges payload:", updatePayload);
+                await dispatch(updateGoodsReceipt({ payload: updatePayload })).unwrap();
+            } else {
+                // eslint-disable-next-line no-console
+                console.debug("[GoodsReceipt] SaveChanges payload:", payload);
+                await dispatch(saveGoodsReceipt({ payload })).unwrap();
+            }
 
             handleClear();
             onClose?.();
@@ -1085,25 +1297,18 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
     return (
         <>
             {/* ── Page Header ── */}
-            <div className="p-4 flex items-center justify-between" style={{ background: "#004687" }}>
-                <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/20">
-                        <PackageCheck size={18} color="white" strokeWidth={2.2} />
-                    </div>
-                    <h1 className="text-base font-bold text-white tracking-wide">Goods Receipt</h1>
-                </div>
-                <button
-                    type="button"
-                    className="flex items-center gap-1.5 text-white/70 hover:text-white text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
-                >
-                    Goods Receipt Detail
-                </button>
-            </div>
-            <div className="px-2 py-3">
-                <div className="bg-white rounded-2xl border border-slate-200 shadow-md overflow-hidden">
+            <PageHeader
+                title="Goods Receipt"
+                subtitle="Goods Receipt Management"
+                icon={<PackageCheck size={16} className="text-white" />}
+                createButtonLabel="Goods Receipt Detail"
+                onCreateClick={() => onClose?.()}
+            />
+            <div>
+                <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
 
                     {/* ── Page Container Content ── */}
-                    <div className="p-5 bg-slate-50/30 space-y-4">
+                    <div className="p-5 bg-slate-50/30 dark:bg-slate-950 space-y-4">
 
                         {/* ── Section 1: Goods Receipt Details ── */}
                         <SectionCard title="Goods Receipt Details" icon={Receipt}>
@@ -1125,7 +1330,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                     <input
                                         value={grnNo}
                                         onChange={(e) => setGrnNo(e.target.value)}
-                                        className="w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all font-mono font-semibold text-[#004687]"
+                                        className="w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all font-mono font-semibold text-[#004687] dark:text-blue-400"
                                     />
                                 </div>
                                 <div>
@@ -1134,7 +1339,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                         type="date"
                                         value={grnDate}
                                         onChange={(e) => setGrnDate(e.target.value)}
-                                        className="w-full h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
+                                        className="dark:[color-scheme:dark] w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
                                     />
                                 </div>
                                 <div>
@@ -1152,16 +1357,12 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
 
                                 <div>
                                     <FieldLabel icon={Store} label="Received At" />
-                                    <ComboboxWithClear value={receivedAt} onClear={() => setReceivedAt("")}>
-                                        <SearchableCombobox
-                                            options={receivedAtOptions}
-                                            value={receivedAt}
-                                            onValueChange={setReceivedAt}
-                                            placeholder="Select Store"
-                                            searchPlaceholder="Search stores…"
-                                            onOpen={handleReceivedAtOpen}
-                                        />
-                                    </ComboboxWithClear>
+                                    <input
+                                        value={receivedAt}
+                                        readOnly
+                                        placeholder="Select a Purchase Order"
+                                        className="w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 cursor-default focus:outline-none"
+                                    />
                                 </div>
                                 <div>
                                     <FieldLabel icon={ArrowLeftRight} label="Through" />
@@ -1169,11 +1370,12 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                 </div>
                                 <div>
                                     <FieldLabel icon={ShoppingCart} label="Purchase Order" />
-                                    <ComboboxWithClear value={purchaseOrder} onClear={() => setPurchaseOrder("")}>
+                                    <ComboboxWithClear value={purchaseOrder} onClear={() => { if (!isEdit) { setPurchaseOrder(""); setReceivedAt(""); dispatch(clearSelectedPurchaseOrderForInPass()); } }}>
                                         <SearchableCombobox
                                             options={purchaseOrderOptions}
                                             value={purchaseOrder}
                                             onValueChange={handlePurchaseOrderSelect}
+                                            disabled={isEdit}
                                             placeholder="Select Order"
                                             searchPlaceholder="Search orders…"
                                             className="w-[320px]"
@@ -1196,14 +1398,14 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                             type="time"
                                             value={time}
                                             onChange={(e) => setTime(e.target.value)}
-                                            className="flex-1 h-9 px-3 text-[13px] text-slate-700 border border-slate-200 rounded-lg bg-white focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
+                                            className="flex-1 h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
                                         />
-                                        <label className="flex items-center gap-1.5 text-[13px] text-slate-600 whitespace-nowrap cursor-pointer select-none">
+                                        <label className="flex items-center gap-1.5 text-[13px] text-slate-600 dark:text-slate-300 whitespace-nowrap cursor-pointer select-none">
                                             <input
                                                 type="checkbox"
                                                 checked={billNeeded}
                                                 onChange={(e) => setBillNeeded(e.target.checked)}
-                                                className="w-4 h-4 rounded border-slate-300 text-[#004687] focus:ring-[#004687]/30 cursor-pointer"
+                                                className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 text-[#004687] dark:text-blue-400 focus:ring-[#004687]/30 cursor-pointer"
                                             />
                                             Bill Needed
                                         </label>
@@ -1213,44 +1415,44 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                         </SectionCard>
 
                         {/* ── Section 2: Line Items Table ── */}
-                        <div className="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                            <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                            <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
                                 <div className="flex items-center gap-2">
-                                    <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                                        <Package size={11} className="text-[#004687]" />
+                                    <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+                                        <Package size={13} className="text-white" />
                                     </div>
-                                    <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">Receipt Items</span>
-                                    <span className="ml-1 px-1.5 py-0.5 rounded-full bg-[#004687]/10 text-[#004687] text-[10px] font-bold">{lines.length}</span>
+                                    <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Receipt Items</span>
+                                    <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/25 text-white text-[10px] font-bold">{lines.length}</span>
                                 </div>
                                 <div className="flex items-center gap-2">
                                     <Popover open={fieldsPopoverOpen} onOpenChange={setFieldsPopoverOpen}>
                                         <PopoverTrigger asChild>
                                             <button
                                                 type="button"
-                                                className="flex items-center gap-1 text-[10px] font-semibold text-slate-500 hover:text-[#004687] hover:bg-[#004687]/5 px-2 py-1 rounded-lg transition-all"
+                                                className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer"
                                                 title="Choose which columns are shown"
                                             >
                                                 <Columns3 size={10} /> Select Fields
-                                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-[#004687]/10 text-[#004687] text-[9px] font-bold">
+                                                <span className="ml-0.5 px-1.5 py-0.5 rounded-full bg-white/25 text-white text-[9px] font-bold">
                                                     {selectedFieldKeys.length}/{allColumns.length}
                                                 </span>
                                             </button>
                                         </PopoverTrigger>
-                                        <PopoverContent align="end" className="w-64 p-0">
-                                            <Command>
-                                                <CommandInput placeholder="Search fields..." className="text-xs h-8" />
-                                                <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100">
+                                        <PopoverContent align="end" className="w-64 p-0 dark:bg-slate-900 dark:border-slate-700">
+                                            <Command className="dark:bg-slate-900">
+                                                <CommandInput placeholder="Search fields..." className="text-xs h-8 dark:text-slate-200" />
+                                                <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-100 dark:border-slate-700">
                                                     <button
                                                         type="button"
                                                         onClick={() => setSelectedFieldKeys(allColumns.map((c) => c.key))}
-                                                        className="text-[10px] font-semibold text-[#004687] hover:underline"
+                                                        className="text-[10px] font-semibold text-[#004687] dark:text-blue-400 hover:underline"
                                                     >
                                                         Select All
                                                     </button>
                                                     <button
                                                         type="button"
-                                                        onClick={() => setSelectedFieldKeys(allColumns.slice(0, DEFAULT_VISIBLE_FIELD_COUNT).map((c) => c.key))}
-                                                        className="text-[10px] font-semibold text-slate-400 hover:text-slate-600 hover:underline"
+                                                        onClick={() => setSelectedFieldKeys(getDefaultFieldKeys())}
+                                                        className="text-[10px] font-semibold text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 dark:hover:text-slate-300 hover:underline"
                                                     >
                                                         Reset to default
                                                     </button>
@@ -1265,13 +1467,13 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                                                     key={col.key}
                                                                     value={col.label}
                                                                     onSelect={() => toggleFieldKey(col.key)}
-                                                                    className="flex items-center gap-2 text-[11px] cursor-pointer"
+                                                                    className="flex items-center gap-2 text-[11px] cursor-pointer dark:text-slate-200"
                                                                 >
                                                                     <input
                                                                         type="checkbox"
                                                                         checked={checked}
                                                                         readOnly
-                                                                        className="w-3.5 h-3.5 rounded border-slate-300 text-[#004687] focus:ring-[#004687]/30 pointer-events-none"
+                                                                        className="w-3.5 h-3.5 rounded border-slate-300 dark:border-slate-600 text-[#004687] dark:text-blue-400 focus:ring-[#004687]/30 pointer-events-none"
                                                                     />
                                                                     <col.icon size={11} className="opacity-60 shrink-0" />
                                                                     <span className="truncate">{col.label}</span>
@@ -1286,7 +1488,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                     <button
                                         type="button"
                                         onClick={() => setLines([newLineItem(1)])}
-                                        className="flex items-center gap-1 text-[10px] font-semibold text-slate-400 hover:text-red-500 hover:bg-red-50 px-2 py-1 rounded-lg transition-all"
+                                        className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer"
                                         title="Clear all rows"
                                     >
                                         <Trash2 size={10} /> Clear All
@@ -1305,7 +1507,7 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                         ))}
                                     </colgroup>
                                     <thead>
-                                        <tr style={{ background: "linear-gradient(135deg, #004687 0%, #6F8FAF 100%)" }}>
+                                        <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
                                             {[
                                                 { key: "si", label: "#", icon: null, center: true },
                                                 { key: "chk", label: "", icon: null, center: true },
@@ -1317,11 +1519,10 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                                     center: false,
                                                 })),
                                             ].map((h) => (
-                                                <th key={h.key} style={{
+                                                <th key={h.key} className="text-[#004687]/70 dark:text-blue-300/80" style={{
                                                     padding: "8px 10px",
                                                     fontSize: 9.5,
                                                     fontWeight: 700,
-                                                    color: "rgba(255,255,255,0.9)",
                                                     textTransform: "uppercase",
                                                     letterSpacing: "0.03em",
                                                     textAlign: h.center ? "center" : "left",
@@ -1363,9 +1564,9 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                             <button
                                 type="button"
                                 onClick={addLine}
-                                className="w-full py-2.5 text-[11px] font-bold text-[#004687] hover:bg-[#004687]/5 border-t border-slate-100 flex items-center justify-center gap-2 transition-colors cursor-pointer group"
+                                className="w-full py-2.5 text-[11px] font-bold text-[#004687] dark:text-blue-400 hover:bg-[#004687]/5 dark:hover:bg-blue-400/10 border-t border-slate-100 dark:border-slate-700 flex items-center justify-center gap-2 transition-colors cursor-pointer group"
                             >
-                                <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 group-hover:border-[#004687] flex items-center justify-center transition-colors">
+                                <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 dark:border-blue-400/40 group-hover:border-[#004687] dark:group-hover:border-blue-400 flex items-center justify-center transition-colors">
                                     <Plus size={10} />
                                 </span>
                                 Add Line Item
@@ -1373,49 +1574,49 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                         </div>
 
                         {/* ── Section 3: Remarks & Summary Stats ── */}
-                        <div className="grid grid-cols-3 gap-4">
-                            <div className="col-span-2 rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden">
-                                <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 to-white border-b border-slate-100">
-                                    <div className="w-5 h-5 rounded-md bg-[#004687]/10 flex items-center justify-center">
-                                        <MessageSquare size={11} className="text-[#004687]" />
+                        <div className="grid grid-cols-2 gap-4">
+                            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                                <div className="flex items-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-50 dark:from-slate-800 to-white dark:to-slate-900 border-b border-slate-100 dark:border-slate-700">
+                                    <div className="w-6 h-6 rounded-md bg-[#004687]/10 dark:bg-blue-900/30 flex items-center justify-center">
+                                        <MessageSquare size={13} className="text-[#004687] dark:text-blue-400" />
                                     </div>
-                                    <span className="text-[13px] font-semibold text-slate-600 uppercase tracking-wide">Remarks</span>
+                                    <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">Remarks</span>
                                 </div>
                                 <div className="p-4">
                                     <Textarea
                                         value={remarks}
                                         onChange={(e) => setRemarks(e.target.value)}
                                         placeholder="Enter Remarks, If Any"
-                                        className="text-[13px] text-slate-700 border border-slate-200 rounded-lg resize-none h-[72px] focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:border-sky-400 bg-white placeholder:text-slate-300 transition-all"
+                                        className="text-[13px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-lg resize-none h-[72px] focus-visible:ring-2 focus-visible:ring-sky-500/30 focus-visible:border-sky-400 bg-white dark:bg-slate-900 placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-all"
                                     />
                                 </div>
                             </div>
 
                             <div className="flex flex-col gap-3">
-                                <div className="rounded-xl border border-[#004687]/20 bg-gradient-to-br from-[#004687]/5 to-[#6F8FAF]/5 shadow-sm p-4 flex-1 flex flex-col justify-between">
-                                    <div className="flex justify-between items-center border-b border-slate-200/60 pb-2">
-                                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                                <div className="rounded-xl border border-[#004687]/20 dark:border-blue-800/30 bg-gradient-to-br from-[#004687]/5 to-sky-50/40 dark:from-blue-900/20 dark:to-blue-900/10 shadow-sm p-4 flex-1 flex flex-col justify-between">
+                                    <div className="flex justify-between items-center border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
+                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
                                             <Check size={11} className="text-[#6F8FAF]" /> Bill Qty
                                         </span>
-                                        <span className="text-sm font-bold text-slate-700">
+                                        <span className="text-sm font-bold text-slate-700 dark:text-slate-200">
                                             {netBillQty > 0 ? netBillQty.toLocaleString() : "—"}
                                         </span>
                                     </div>
 
-                                    <div className="flex justify-between items-center border-b border-slate-200/60 py-2">
-                                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                            <AlertTriangle size={11} className="text-rose-500" /> Rej. Qty
+                                    <div className="flex justify-between items-center border-b border-slate-200/60 dark:border-slate-700/60 py-2">
+                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                                            <AlertTriangle size={11} className="text-rose-500 dark:text-rose-400" /> Rej. Qty
                                         </span>
-                                        <span className="text-sm font-bold text-rose-600">
+                                        <span className="text-sm font-bold text-rose-600 dark:text-rose-400">
                                             {netRejectedQty > 0 ? netRejectedQty.toLocaleString() : "—"}
                                         </span>
                                     </div>
 
                                     <div className="flex justify-between items-center pt-2">
-                                        <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
-                                            <DollarSign size={11} className="text-[#004687]" /> Net Amount
+                                        <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                                            <DollarSign size={11} className="text-[#004687] dark:text-blue-400" /> Net Amount
                                         </span>
-                                        <span className="text-lg font-extrabold text-[#004687]">
+                                        <span className="text-lg font-extrabold text-[#004687] dark:text-blue-400">
                                             {totalAmount > 0 ? totalAmount.toLocaleString(undefined, { minimumFractionDigits: 2 }) : "—"}
                                         </span>
                                     </div>
@@ -1425,9 +1626,9 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                     </div>
 
                     {/* ── Footer ── */}
-                    <div className="bg-white border-t border-slate-200 px-6 py-3.5 flex items-center justify-between">
+                    <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-700 px-6 py-3.5 flex items-center justify-between">
                         {submitError ? (
-                            <p className="text-[10px] text-rose-500 font-medium flex items-center gap-1">
+                            <p className="text-[10px] text-rose-500 dark:text-rose-400 font-medium flex items-center gap-1">
                                 <AlertTriangle size={10} /> {submitError}
                             </p>
                         ) : (
@@ -1440,31 +1641,161 @@ export function CreateGoodsreceipt({ onClose }: CreateGoodsReceiptProps) {
                                 variant="outline"
                                 size="sm"
                                 onClick={onClose}
-                                className="h-9 px-5 text-[13px] font-medium border-slate-200 text-slate-600 hover:bg-slate-100 rounded-lg"
+                                className="h-9 px-5 text-[13px] font-medium border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 dark:bg-transparent rounded-lg"
                             >
                                 Cancel
                             </Button>
+                            {!isEdit && (
                             <Button
+                                variant="outline"
                                 size="sm"
                                 onClick={handleClear}
-                                className="h-9 px-6 text-[13px] font-semibold text-white rounded-lg shadow-none gap-1.5 transition-colors cursor-pointer"
-                                style={{ background: "#f59e0b" }}
+                                className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 dark:bg-transparent rounded-lg gap-1.5 transition-colors cursor-pointer"
                             >
-                                Clear
+                                <RefreshCw size={13} /> Clear
                             </Button>
+                            )}
+                            {isEdit && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleStock}
+                                    className="h-9 px-5 text-[13px] font-medium border border-[#004687]/30 dark:border-blue-800/50 text-[#004687] dark:text-blue-400 hover:bg-[#004687]/5 dark:hover:bg-blue-400/10 dark:bg-transparent rounded-lg gap-1.5 transition-colors cursor-pointer"
+                                >
+                                    <Boxes size={13} /> Stock
+                                </Button>
+                            )}
+                            {isEdit && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={openDisapprove}
+                                    disabled={isSubmitting || selectedInPassLoading || !selectedInPass}
+                                    className="h-9 px-5 text-[13px] font-medium border border-rose-200 dark:border-rose-900/50 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-900/20 hover:border-rose-300 dark:hover:border-rose-800 dark:bg-transparent rounded-lg gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                >
+                                    <Ban size={13} /> Disapprove
+                                </Button>
+                            )}
                             <Button
                                 size="sm"
                                 onClick={handleSubmit}
-                                disabled={isSubmitting}
-                                className="h-9 px-6 text-[13px] font-semibold bg-[#004687] hover:bg-[#003a70] text-white rounded-lg shadow-none gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                                disabled={isSubmitting || (isEdit && selectedInPassLoading)}
+                                className="h-9 px-6 text-[13px] font-semibold bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white rounded-lg shadow-none gap-1.5 transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
                             >
-                                <Save size={12} />
-                                {isSubmitting ? "Submitting…" : "Submit"}
+                                <Save size={13} />
+                                {isSubmitting ? (isEdit ? "Updating…" : "Submitting…") : isEdit ? "Update" : "Submit"}
                             </Button>
                         </div>
                     </div>
                 </div>
             </div>
+
+            {/* ── Disapprove popup (edit mode) ── */}
+            <Dialog open={disapproveOpen} onOpenChange={(open) => { if (!isDisapproving) setDisapproveOpen(open); }}>
+                <DialogContent className="w-full sm:max-w-md p-0 gap-0 overflow-hidden dark:bg-slate-900 dark:border-slate-700">
+                    <DialogHeader className="px-6 py-4 bg-[#004687] dark:bg-[#0b2a4a] text-left space-y-0">
+                        <DialogTitle className="text-white text-[15px] font-semibold tracking-wide uppercase">
+                            Disapprove {selectedInPass?.InPassNo}
+                        </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Enter a remark and confirm disapproval of this goods receipt
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="p-5 space-y-3">
+                        <Textarea
+                            value={disapproveRemark}
+                            onChange={(e) => setDisapproveRemark(e.target.value)}
+                            placeholder="Disapproval remark"
+                            disabled={isDisapproving}
+                            className="min-h-[90px] text-[13px]"
+                        />
+                        {disapproveError && (
+                            <p className="text-[11px] text-rose-500 font-medium flex items-center gap-1">
+                                <AlertTriangle size={11} /> {disapproveError}
+                            </p>
+                        )}
+                        <div className="flex justify-end gap-2">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setDisapproveOpen(false)}
+                                disabled={isDisapproving}
+                                className="h-9 px-5 text-[13px] rounded-lg cursor-pointer"
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                size="sm"
+                                onClick={handleDisapprove}
+                                disabled={isDisapproving || !disapproveRemark.trim()}
+                                className="h-9 px-5 text-[13px] font-semibold bg-rose-600 hover:bg-rose-700 text-white rounded-lg shadow-none gap-1.5 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+                            >
+                                <Ban size={13} />
+                                {isDisapproving ? "Disapproving…" : "Disapprove"}
+                            </Button>
+                        </div>
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            {/* ── Stock Transactions popup (edit mode) ── */}
+            <Dialog open={stockOpen} onOpenChange={setStockOpen}>
+                <DialogContent className="w-full sm:max-w-5xl p-0 gap-0 overflow-hidden dark:bg-slate-900 dark:border-slate-700">
+                    <DialogHeader className="px-6 py-4 bg-[#004687] dark:bg-[#0b2a4a] text-left space-y-0">
+                        <DialogTitle className="text-white text-[15px] font-semibold tracking-wide uppercase">
+                            Stock Transactions
+                        </DialogTitle>
+                        <DialogDescription className="sr-only">
+                            Stock transactions posted by this goods receipt
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    <div className="p-5 max-h-[60vh] overflow-auto">
+                        {stockTransLoading ? (
+                            <p className="py-8 text-center text-[13px] text-slate-400">Loading stock transactions…</p>
+                        ) : stockTransError ? (
+                            <p className="py-8 text-center text-[13px] text-rose-500">{stockTransError}</p>
+                        ) : stockTransList.length === 0 ? (
+                            <p className="py-8 text-center text-[13px] text-slate-400">No stock transactions found.</p>
+                        ) : (
+                            <table className="w-full border-collapse text-[12px]">
+                                <thead>
+                                    <tr className="bg-[#004687] dark:bg-[#0b2a4a] text-white">
+                                        <th className="px-3 py-2 text-left font-semibold">Item</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Size</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Design</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Spec</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Store</th>
+                                        <th className="px-3 py-2 text-right font-semibold">Qty.</th>
+                                        <th className="px-3 py-2 text-left font-semibold">In/Out</th>
+                                        <th className="px-3 py-2 text-left font-semibold">Stock Type</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {stockTransList.map((t, i) => (
+                                        <tr
+                                            key={`${t.ItemID}-${t.StoreID}-${t.StockTypeID}-${i}`}
+                                            className="border-b border-slate-100 dark:border-slate-700 odd:bg-white even:bg-slate-50/60 dark:odd:bg-slate-900 dark:even:bg-slate-800/50 text-slate-700 dark:text-slate-200"
+                                        >
+                                            <td className="px-3 py-2">{t.ItemName}</td>
+                                            <td className="px-3 py-2">{t.SizeName ?? ""}</td>
+                                            <td className="px-3 py-2">{t.DesignCode ?? ""}</td>
+                                            <td className="px-3 py-2">{t.Spec ?? ""}</td>
+                                            <td className="px-3 py-2">{t.StoreName}</td>
+                                            <td className="px-3 py-2 text-right font-semibold">
+                                                {t.ItemQuantity.toLocaleString(undefined, { minimumFractionDigits: 2 })}
+                                            </td>
+                                            <td className="px-3 py-2">{t.StockStatus}</td>
+                                            <td className="px-3 py-2">{t.StockType}</td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
         </>
     );
 }

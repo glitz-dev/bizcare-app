@@ -157,6 +157,100 @@ export interface SaveContraVoucherPayload {
     Settled: boolean;
     IsJournalOrContra: boolean;
     LstAccJournalT: ContraJournalLineItem[];
+    // Optional extras (cheque details; edit-only fields)
+    ChequeNo?: string | null;
+    NeftRefNo?: string | null;
+    Branch?: string | null;
+    Narration?: string | null;
+    VoucherID?: number;               // present only when editing an existing voucher
+    Approve?: string | null;
+    // Edit-mode extras (sent by SaveChanges when VoucherID is present)
+    ChequeDateStr?: string | null;    // "10-11-2026"
+    OldChequeNo?: string | null;
+    Remarks?: string | null;
+    CrAmount?: number;
+    DrAmount?: number;
+    FinYearID?: number;
+}
+
+// ── GetSelectedVoucher (edit) ─────────────────────────────────────────────────
+
+// The API returns one flat row per journal line with the voucher header repeated on every row.
+// Row.VoucherID is the LINE id; VoucherMasterID is the voucher id.
+export type SelectedContraVoucherItem = Partial<ContraJournalLineItem> & { [key: string]: any };
+
+export interface SelectedContraVoucher {
+    VoucherID: number;                // = VoucherMasterID
+    VoucherNo: string;
+    VoucherDate: string;              // "2026-06-24T00:00:00"
+    VoucherAmount: number;
+    DocumentID: number;
+    DocumentName: string;
+    CurrencyID: number;
+    Currency: string;
+    ExchRate: number;
+    BankID: number | null;
+    BankName: string | null;
+    BankReceiptTypeID: number | null;
+    ChequeNo: string | null;
+    ChequeDate: string | null;
+    NeftRefNo: string | null;
+    Branch: string | null;
+    Remarks: string | null;
+    Approve: string | null;
+    CrAmount: number;                 // base-currency totals (amount x ExchRate)
+    DrAmount: number;
+    FinYearID: number;
+    LstAccJournalT: SelectedContraVoucherItem[];
+    [key: string]: any;
+}
+
+// ── ApproveJournal ────────────────────────────────────────────────────────────
+
+export interface ApproveContraVoucherPayload {
+    VoucherID: number;
+    VoucherNo: string;
+    VoucherDateStr: string;           // "24-06-2026"
+    ChequeDateStr: string | null;     // "24-06-2026"
+    Approve: string | null;
+    BankID: number | null;
+    BankName: string | null;
+    BankPaymentType: ContraBankPaymentType;
+    Branch: string | null;
+    ChequeNo: string | null;
+    NeftRefNo: string | null;
+    OldChequeNo: string | null;
+    CrAmount: number;
+    DrAmount: number;
+    Currency: string;
+    CurrencyID: number;
+    ExchRate: number;
+    DocumentID: number;
+    DocumentName: string;
+    FinYearID: number;
+    Narration: string | null;
+    TypeName: ContraTypeName;
+}
+
+export interface ApproveContraVoucherParams {
+    payload: ApproveContraVoucherPayload;
+    companyId?: number;
+    finYearId?: number;
+}
+
+// ── ChequeNumberDuplication ───────────────────────────────────────────────────
+
+export interface CheckChequeDuplicationParams {
+    bankId: number;
+    chequeNo: string;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface FetchSelectedContraVoucherParams {
+    voucherId: number;
+    companyId?: number;
+    finYearId?: number;
 }
 
 export interface SaveContraVoucherResponse {
@@ -167,6 +261,12 @@ export interface SaveContraVoucherResponse {
 
 export interface SaveContraVoucherParams {
     payload: SaveContraVoucherPayload;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface DeleteContraVoucherParams {
+    voucherId: number;
     companyId?: number;
     finYearId?: number;
 }
@@ -267,9 +367,25 @@ export interface ContraEntryState {
     contraListLoading: boolean;
     contraListError: string | null;
 
+    selectedContraVoucher: SelectedContraVoucher | null;
+    selectedContraVoucherLoading: boolean;
+    selectedContraVoucherError: string | null;
+
+    chequeDuplicateLoading: boolean;
+    chequeDuplicateError: string | null;
+    isChequeDuplicate: boolean | null; // null = not checked yet
+
+    approveLoading: boolean;
+    approveError: string | null;
+    approvedVoucherId: number | null;
+
     saveLoading: boolean;
     saveError: string | null;
     savedVoucherNo: string | null;    // MessageId from response e.g. "CV-3"
+
+    deleteLoading: boolean;
+    deleteError: string | null;
+    deletedVoucherId: number | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -308,9 +424,24 @@ const initialState: ContraEntryState = {
     contraListLoading: false,
     contraListError: null,
 
+    selectedContraVoucher: null,
+    selectedContraVoucherLoading: false,
+    selectedContraVoucherError: null,
+
+    chequeDuplicateLoading: false,
+    chequeDuplicateError: null,
+    isChequeDuplicate: null,
+
+    approveLoading: false,
+    approveError: null,
+    approvedVoucherId: null,
+
     saveLoading: false,
     saveError: null,
     savedVoucherNo: null,
+    deleteLoading: false,
+    deleteError: null,
+    deletedVoucherId: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -320,6 +451,71 @@ const getCleanToken = (state: RootState): string | null => {
     if (!token) return null;
     token = token.replace(/^Bearer\s+/i, "").trim();
     return token;
+};
+
+// "2026-11-09T00:00:00" -> "09-11-2026"
+const toDdMmYyyy = (iso: string | null | undefined): string | null => {
+    if (!iso) return null;
+    const [y, m, d] = iso.slice(0, 10).split("-");
+    return y && m && d ? `${d}-${m}-${y}` : null;
+};
+
+/**
+ * Builds the SaveChanges payload for editing, starting from the voucher returned by
+ * GetSelectedVoucher. Pass whatever the user changed in `overrides`
+ * (e.g. Narration/Remarks, ChequeNo, BankPaymentType, LstAccJournalT).
+ */
+export const buildSaveContraPayloadFromSelected = (
+    voucher: SelectedContraVoucher,
+    bankPaymentType: ContraBankPaymentType,
+    overrides: Partial<SaveContraVoucherPayload> = {}
+): SaveContraVoucherPayload => {
+    const amount = Number(voucher.VoucherAmount ?? 0).toFixed(2);
+    const voucherDate = new Date(voucher.VoucherDate);
+    const chequeDate = voucher.ChequeDate ? new Date(voucher.ChequeDate) : null;
+
+    return {
+        VoucherID: voucher.VoucherID,
+        VoucherNo: voucher.VoucherNo,
+        VoucherDateStr: toDdMmYyyy(voucher.VoucherDate) ?? "",
+        VoucherDate: voucherDate.toISOString(),
+        ChequeDateStr: toDdMmYyyy(voucher.ChequeDate),
+        ChequeDate: chequeDate ? chequeDate.toISOString() : null,
+        DocumentID: voucher.DocumentID,
+        DocumentName: voucher.DocumentName,
+        CurrencyID: voucher.CurrencyID,
+        Currency: voucher.Currency,
+        ExchRate: voucher.ExchRate,
+        BankID: voucher.BankID ?? 0,
+        BankName: voucher.BankName ?? "",
+        BankPaymentType: bankPaymentType,
+        BankReceiptTypeID: bankPaymentType.Id,
+        ChequeNo: voucher.ChequeNo,
+        OldChequeNo: voucher.ChequeNo,
+        NeftRefNo: voucher.NeftRefNo,
+        Branch: voucher.Branch,
+        Approve: voucher.Approve,
+        Remarks: voucher.Remarks,
+        Narration: voucher.Remarks,
+        Type: voucher.Type ?? "Normal",
+        TypeName: { id: 1, name: voucher.Type ?? "Normal" },
+        VoucherAmount: amount,
+        SettledAmount: amount,
+        Settled: true,
+        IsJournalOrContra: voucher.IsJournalOrContra ?? false,
+        CrAmount: voucher.CrAmount,
+        DrAmount: voucher.DrAmount,
+        FinYearID: voucher.FinYearID,
+        LstAccJournalT: voucher.LstAccJournalT.map((l) => ({
+            ...l,
+            HeadID: l.HeadID as number,
+            HeadName: l.HeadName ?? "",
+            CurrentBal: l.CurrentBal ?? "",
+            DebitAmount: l.DebitAmount ?? 0,
+            CreditAmount: l.CreditAmount ?? 0,
+        })),
+        ...overrides,
+    };
 };
 
 // ─── Thunks ───────────────────────────────────────────────────────────────────
@@ -702,6 +898,213 @@ export const saveContraVoucher = createAsyncThunk<
     }
 );
 
+// ─── Delete Contra Voucher ────────────────────────────────────────────────────
+// POST ContraVoucher/DeleteContraVoucher?VoucherID=<id> — the API returns an empty body on success.
+
+export const deleteContraVoucher = createAsyncThunk<
+    number,                                  // the deleted VoucherID
+    DeleteContraVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "contraEntry/deleteContraVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/ContraVoucher/DeleteContraVoucher");
+            url.searchParams.set("VoucherID", String(params.voucherId));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Success normally has no body. If the server does send the usual envelope,
+            // honour an explicit Success: false.
+            const text = await response.text();
+            if (text.trim()) {
+                try {
+                    const json: ApiResponseWrapper<unknown> = JSON.parse(text);
+                    if (json.Server && json.Server.Success === false) {
+                        return rejectWithValue(json.Server.Message || "Failed to delete contra voucher.");
+                    }
+                } catch {
+                    // non-JSON body on a 2xx — treat as success
+                }
+            }
+
+            return params.voucherId;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// ─── Get Selected Voucher (for edit / view) ───────────────────────────────────
+
+export const fetchSelectedContraVoucher = createAsyncThunk<
+    SelectedContraVoucher,
+    FetchSelectedContraVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "contraEntry/fetchSelectedContraVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/ContraVoucher/GetSelectedVoucher");
+            url.searchParams.set("VoucherID", String(params.voucherId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<any[]> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(json.Server?.Message || "Failed to fetch contra voucher.");
+            }
+
+            const rows: any[] = Array.isArray(json.Server.Data) ? json.Server.Data : [];
+            if (rows.length === 0) return rejectWithValue("Contra voucher not found.");
+
+            // One flat row per journal line; header fields repeat, so take them from row 0.
+            const head = rows[0];
+            const lines: SelectedContraVoucherItem[] = rows.map((r) => ({
+                ...r, // keep original row so line ids/extra columns can be sent back on update
+                HeadID: r.HeadID,
+                HeadName: r.HeadName ?? "",
+                DebitAmount: r.DebitAmount ?? 0,
+                CreditAmount: r.CreditAmount ?? 0,
+                Narration: r.TransNarration ?? "",
+            }));
+
+            const voucher: SelectedContraVoucher = {
+                ...head,
+                VoucherID: head.VoucherMasterID ?? head.VoucherID, // voucher id, not the line id
+                LstAccJournalT: lines,
+            };
+            return voucher;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// ─── Cheque Number Duplication Check ──────────────────────────────────────────
+
+export const checkChequeDuplication = createAsyncThunk<
+    { isDuplicate: boolean; count: number },
+    CheckChequeDuplicationParams,
+    { state: RootState; rejectValue: string }
+>(
+    "contraEntry/checkChequeDuplication",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Voucher/ChequeNumberDuplication");
+            url.searchParams.set("bankId", String(params.bankId));
+            url.searchParams.set("chequeNo", params.chequeNo);
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<number> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(json.Server?.Message || "Failed to check cheque number.");
+            }
+
+            // Data = 0 -> cheque number is free; any positive value -> already used for this bank.
+            const count = Number(json.Server.Data) || 0;
+            return { isDuplicate: count > 0, count };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// ─── Approve Contra Voucher ───────────────────────────────────────────────────
+
+export const approveContraVoucher = createAsyncThunk<
+    number,
+    ApproveContraVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "contraEntry/approveContraVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const response = await fetch(
+                "https://erp.glitzit.com/service/api/ContraVoucher/approveJournal",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: token,
+                        "x-company-id": String(companyId),
+                        "x-finyear-id": String(finYearId),
+                    },
+                    body: JSON.stringify(params.payload),
+                }
+            );
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<number> = await response.json();
+
+            if (json.Server?.Success) {
+                return json.Server.Data; // approved VoucherID
+            }
+            return rejectWithValue(json.Server?.Message || "Failed to approve contra voucher.");
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const contraEntrySlice = createSlice({
@@ -744,10 +1147,30 @@ const contraEntrySlice = createSlice({
             state.contraList = [];
             state.contraListError = null;
         },
+        clearSelectedContraVoucher(state) {
+            state.selectedContraVoucher = null;
+            state.selectedContraVoucherLoading = false;
+            state.selectedContraVoucherError = null;
+        },
+        clearChequeDuplicate(state) {
+            state.chequeDuplicateLoading = false;
+            state.chequeDuplicateError = null;
+            state.isChequeDuplicate = null;
+        },
+        clearApproveState(state) {
+            state.approveLoading = false;
+            state.approveError = null;
+            state.approvedVoucherId = null;
+        },
         clearSaveState(state) {
             state.saveLoading = false;
             state.saveError = null;
             state.savedVoucherNo = null;
+        },
+        clearDeleteState(state) {
+            state.deleteLoading = false;
+            state.deleteError = null;
+            state.deletedVoucherId = null;
         },
         resetContraEntry() {
             return initialState;
@@ -871,6 +1294,50 @@ const contraEntrySlice = createSlice({
                 state.contraListError = action.payload ?? "Unknown error";
             })
 
+            // Selected Contra Voucher (edit / view)
+            .addCase(fetchSelectedContraVoucher.pending, (state) => {
+                state.selectedContraVoucherLoading = true;
+                state.selectedContraVoucherError = null;
+            })
+            .addCase(fetchSelectedContraVoucher.fulfilled, (state, action) => {
+                state.selectedContraVoucherLoading = false;
+                state.selectedContraVoucher = action.payload;
+            })
+            .addCase(fetchSelectedContraVoucher.rejected, (state, action) => {
+                state.selectedContraVoucherLoading = false;
+                state.selectedContraVoucherError = action.payload ?? "Unknown error";
+            })
+
+            // Cheque Number Duplication
+            .addCase(checkChequeDuplication.pending, (state) => {
+                state.chequeDuplicateLoading = true;
+                state.chequeDuplicateError = null;
+                state.isChequeDuplicate = null;
+            })
+            .addCase(checkChequeDuplication.fulfilled, (state, action) => {
+                state.chequeDuplicateLoading = false;
+                state.isChequeDuplicate = action.payload.isDuplicate;
+            })
+            .addCase(checkChequeDuplication.rejected, (state, action) => {
+                state.chequeDuplicateLoading = false;
+                state.chequeDuplicateError = action.payload ?? "Unknown error";
+            })
+
+            // Approve Contra Voucher
+            .addCase(approveContraVoucher.pending, (state) => {
+                state.approveLoading = true;
+                state.approveError = null;
+                state.approvedVoucherId = null;
+            })
+            .addCase(approveContraVoucher.fulfilled, (state, action) => {
+                state.approveLoading = false;
+                state.approvedVoucherId = action.payload;
+            })
+            .addCase(approveContraVoucher.rejected, (state, action) => {
+                state.approveLoading = false;
+                state.approveError = action.payload ?? "Unknown error";
+            })
+
             // Save Contra Voucher
             .addCase(saveContraVoucher.pending, (state) => {
                 state.saveLoading = true;
@@ -884,6 +1351,23 @@ const contraEntrySlice = createSlice({
             .addCase(saveContraVoucher.rejected, (state, action) => {
                 state.saveLoading = false;
                 state.saveError = action.payload ?? "Unknown error";
+            })
+
+            // Delete Contra Voucher
+            .addCase(deleteContraVoucher.pending, (state) => {
+                state.deleteLoading = true;
+                state.deleteError = null;
+                state.deletedVoucherId = null;
+            })
+            .addCase(deleteContraVoucher.fulfilled, (state, action) => {
+                state.deleteLoading = false;
+                state.deletedVoucherId = action.payload;
+                // drop the row from the list right away; no refetch needed
+                state.contraList = state.contraList.filter((v) => v.VoucherID !== action.payload);
+            })
+            .addCase(deleteContraVoucher.rejected, (state, action) => {
+                state.deleteLoading = false;
+                state.deleteError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -900,7 +1384,11 @@ export const {
     clearAcHeadList,
     clearAccountBalance,
     clearContraList,
+    clearSelectedContraVoucher,
+    clearChequeDuplicate,
+    clearApproveState,
     clearSaveState,
+    clearDeleteState,
     resetContraEntry,
 } = contraEntrySlice.actions;
 

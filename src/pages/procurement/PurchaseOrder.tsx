@@ -13,12 +13,24 @@ import {
     fetchItems,
     fetchSelectedPO,
     clearSelectedPO,
+    deletePurchaseOrder,
     type SelectedPO,
 } from "@/store/features/inventory/procurement/purchaseOrderSlice";
 
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export default function PurchaseOrder() {
     // ─── View State ───────────────────────────────────────────────────────
@@ -31,8 +43,11 @@ export default function PurchaseOrder() {
     const [localRows, setLocalRows] = useState<any[]>([]);
     const [editingPO, setEditingPO] = useState<SelectedPO | null>(null);
 
+    // ─── Delete State ─────────────────────────────────────────────────────
+    const [deleteTarget, setDeleteTarget] = useState<any | null>(null);
+
     const dispatch = useDispatch<AppDispatch>();
-    const { selectedPO, selectedPOLoading } = useSelector(
+    const { selectedPO, selectedPOLoading, deletePurchaseOrderLoading } = useSelector(
         (state: RootState) => state.purchaseOrder
     );
 
@@ -51,6 +66,46 @@ export default function PurchaseOrder() {
         dispatch(fetchSelectedPO({ orderID: row.OrderID }));
     }, [dispatch]);
 
+    // ─── Delete Handlers ──────────────────────────────────────────────────
+    const handleDeleteClick = useCallback((row: any) => {
+        if (!row.OrderID) {
+            console.warn("No OrderID on row", row);
+            return;
+        }
+        setDeleteTarget(row);
+    }, []);
+
+    const handleConfirmDelete = async () => {
+        if (!deleteTarget) return;
+        try {
+            await dispatch(
+                deletePurchaseOrder({ orderID: deleteTarget.OrderID })
+            ).unwrap();
+            // the slice already removes the row from purchaseOrders; do the same for locally added rows
+            setLocalRows((prev) => prev.filter((r) => r.OrderID !== deleteTarget.OrderID));
+            toast.success(`Purchase order ${deleteTarget.orderNo} deleted`, {
+                style: {
+                    background: "#16a34a", // green-600
+                    color: "#ffffff",
+                    border: "1px solid #15803d", // green-700
+                },
+            });
+        } catch (message) {
+            // message comes straight from the API, e.g. "Approved Bill. Cant Delete..."
+            toast.error(
+                typeof message === "string" ? message : "Failed to delete purchase order",
+                {
+                    style: {
+                        background: "#dc2626", // red-600
+                        color: "#ffffff",
+                        border: "1px solid #b91c1c", // red-700
+                    },
+                }
+            );
+        } finally {
+            setDeleteTarget(null);
+        }
+    };
 
     const handleFormClose = () => {
         setShowCreateForm(false);
@@ -121,9 +176,19 @@ export default function PurchaseOrder() {
             {
                 key: "actions",
                 name: "Actions",
-                width: 90,
+                width: 120,
                 renderCell: ({ row }) => (
-                    <ActionsCell row={row} onView={handleView} onEdit={handleEdit} />
+                    <div className="flex items-center gap-1">
+                        <ActionsCell row={row} onView={handleView} onEdit={handleEdit} />
+                        <button
+                            type="button"
+                            title="Delete"
+                            onClick={() => handleDeleteClick(row)}
+                            className="p-1.5 rounded-md text-red-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors cursor-pointer"
+                        >
+                            <Trash2 size={15} />
+                        </button>
+                    </div>
                 ),
             },
             { key: "orderNo", name: "Order No.", renderHeaderCell: (props: any) => <FilterHeader {...props} />, width: 110 },
@@ -148,7 +213,7 @@ export default function PurchaseOrder() {
             { key: "prepared", name: "Prepared", renderHeaderCell: (props: any) => <FilterHeader {...props} />, width: 100 },
             { key: "approved2", name: "Approved", renderHeaderCell: (props: any) => <FilterHeader {...props} />, width: 100 },
         ],
-        [handleEdit, handleView]
+        [handleEdit, handleView, handleDeleteClick]
     );
 
     // ─── Load Items for dropdown (once) ─────────────────────────────────────
@@ -205,7 +270,7 @@ export default function PurchaseOrder() {
                 onCreateClick={handleCreateNew}
             />
 
-            <div className="min-h-screen bg-slate-50 p-6 space-y-6">
+            <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#161b22]">
                 <PageFilters
                     fromDate={fromDate}
                     setFromDate={setFromDate}
@@ -229,6 +294,39 @@ export default function PurchaseOrder() {
                     headerRowHeight={58}
                 />
             </div>
+
+            {/* ─── Delete confirmation ─── */}
+            <AlertDialog
+                open={!!deleteTarget}
+                onOpenChange={(open) => {
+                    if (!open && !deletePurchaseOrderLoading) setDeleteTarget(null);
+                }}
+            >
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle>Delete purchase order?</AlertDialogTitle>
+                        <AlertDialogDescription>
+                            Purchase order <b>{deleteTarget?.orderNo}</b> will be permanently
+                            deleted. This action cannot be undone.
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel disabled={deletePurchaseOrderLoading}>
+                            Cancel
+                        </AlertDialogCancel>
+                        <AlertDialogAction
+                            disabled={deletePurchaseOrderLoading}
+                            onClick={(e) => {
+                                e.preventDefault(); // keep the dialog open until the API responds
+                                handleConfirmDelete();
+                            }}
+                            className="bg-red-600 hover:bg-red-700 text-white cursor-pointer disabled:opacity-50 disabled:pointer-events-none"
+                        >
+                            {deletePurchaseOrderLoading ? "Deleting…" : "Delete"}
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
         </>
     );
 }

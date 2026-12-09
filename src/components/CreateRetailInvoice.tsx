@@ -1,9 +1,9 @@
 "use client";
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { AppDispatch, RootState } from "@/store";
-import { fetchDocumentMasters, fetchInvoiceTaxTypes, fetchAllInvoiceTaxTypes, fetchPaymentTypes, fetchDefaultStores, fetchGSTTypes, fetchCustomers, fetchStores, fetchDefaultStates, fetchStateStartWith, fetchProductDetails, fetchProductionItemDetails, saveRetailInvoice, clearSaveRetailInvoice, fetchCurrencies, clearCurrencies, fetchCurrencyExRate, clearCurrencyExRate } from "../store/features/inventory/sales/retailInvoiceSlice";
-import type { SaveRetailInvoicePayload, RetailInvoiceSalesDetail, RetailInvoiceListItem } from "../store/features/inventory/sales/retailInvoiceSlice";
+import { fetchDocumentMasters, fetchInvoiceTaxTypes, fetchAllInvoiceTaxTypes, fetchPaymentTypes, fetchDefaultStores, fetchGSTTypes, fetchCustomers, fetchStores, fetchDefaultStates, fetchStateStartWith, fetchProductDetails, fetchProductionItemDetails, saveRetailInvoice, clearSaveRetailInvoice, fetchCurrencies, clearCurrencies, fetchCurrencyExRate, clearCurrencyExRate, fetchSelectedRetailInvoice, updateRetailInvoice, clearSelectedRetailInvoice, clearUpdateRetailInvoice, buildUpdateRetailInvoicePayload } from "../store/features/inventory/sales/retailInvoiceSlice";
+import type { SaveRetailInvoicePayload, RetailInvoiceSalesDetail, RetailInvoiceListItem, SelectedRetailInvoice, SelectedRetailInvoiceDetail } from "../store/features/inventory/sales/retailInvoiceSlice";
 import { toast } from "sonner";
 import {
   FileText,
@@ -13,13 +13,10 @@ import {
   Users,
   CreditCard,
   MapPin,
-  ArrowLeft,
   Plus,
   Trash2,
   Settings2,
   Package,
-  StickyNote,
-  DollarSign,
   Percent,
   Check,
   X,
@@ -27,19 +24,15 @@ import {
   Loader2,
   RefreshCw,
   ChevronsUpDown,
-  ShoppingCart,
   Globe,
   BadgeDollarSign,
   Tag,
   ReceiptText,
+  Info,
+  MessageSquare,
 } from "lucide-react";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import { PageHeader } from "@/common/PageHeader";
 import {
   Popover,
   PopoverContent,
@@ -54,10 +47,19 @@ import {
   CommandList,
 } from "@/components/ui/command";
 
-// ─── Brand tokens ──────────────────────────────────────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#e8f0f9";
-const BRAND_MID = "#ccdff2";
+// ─── Shared style tokens (mirrors CreateSalesInvoice) ──────────────────────────
+const fieldInputCls = "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const textareaCls = "w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 placeholder:text-slate-300 resize-none transition-all";
+const comboTriggerCls = "flex items-center gap-2 h-9 px-3 text-[13px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls = "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls = "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm h-full";
+const sectionHeaderCls = "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
+const cellInputCls = "h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500 dark:[color-scheme:dark]";
+const thCls = "py-2.5 px-3 font-semibold text-[#004687]/70 dark:text-blue-300/80 text-[11px] tracking-wide whitespace-nowrap text-left";
+const headerBtnCls = "h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer";
+const amberBtnCls = "border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800";
 
 // ─── Types ─────────────────────────────────────────────────────────────────────
 type InvoiceLineItem = {
@@ -81,6 +83,11 @@ type InvoiceLineItem = {
   igstAmt: string;
   utgstAmt: string;
   cessAmt: string;
+  // Used by the update flow only (not rendered)
+  itemName?: string;
+  itemCode?: string;
+  salesUnitId?: number;
+  unitMultiplier?: number;
 };
 
 function makeEmptyRow(id: number): InvoiceLineItem {
@@ -116,33 +123,70 @@ function getTodayFormatted(): string {
   return `${dd}-${mm}-${yyyy}`;
 }
 
+// "2026-11-03T00:00:00" → "03-11-2026"
+function isoToDDMMYYYY(iso: string | null | undefined): string {
+  const m = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : getTodayFormatted();
+}
+
+const numStr = (v: number | null | undefined): string => (v == null ? "" : String(v));
+
+// "" / NaN → null, otherwise the number (keeps a genuine 0)
+const toNullableNum = (v: string): number | null => {
+  const n = parseFloat(v);
+  return isNaN(n) ? null : n;
+};
+
+// Full detail row for an item added while editing (no original row to spread from)
+function makeNewSalesDetail(s: SelectedRetailInvoice): SelectedRetailInvoiceDetail {
+  return {
+    SalesTID: 0, SalesMID: s.SalesID, SalesM: null, ItemID: 0, ItemDescription: null,
+    BatchID: null, ItemBatchM: null, Quantity: 0, SalesRate: 0, UnitMultiplier: 1,
+    DiscountPercentage: null, DiscountAmount: null, TaxID: null, TaxPercentage: 0, TaxAmount: 0,
+    Amount: 0, GrossAmount: 0, TotalAmount: 0, SalesUnitID: 0, ItemUnitM: null,
+    CompanyID: s.CompanyID, BranchID: s.BranchID, FinYearID: s.FinYearID, Status: true,
+    UserID: s.UserID, EntryDate: new Date().toISOString(), ModifiedUserID: null, ModifiedDate: null,
+    SalesTGuid: "00000000-0000-0000-0000-000000000000",
+    ServiceTaxPercentage: null, ServiceTaxID: null, ServiceTax: null,
+    SGSTPer: null, CGSTPer: null, IGSTPer: null, UTGSTPer: null, CESSPer: null, VATPer: null,
+    SGSTAmt: null, CGSTAmt: null, IGSTAmt: null, UTGSTAmt: null, CESSAmt: null, VATAmt: null,
+    SoldQuantity: 0, Remarks: null, InvoicedQty: null, SpecID: null, SalesOrderTID: null,
+    SalesOrderT: null, SalesOrderID: null, DeliveryNoteMID: null, DeliveryNoteTID: null,
+    TaxCategoryID: null, BatchNo: null, StoreID: null, StockID: null, PurchaseRate: null,
+    NetPRate: null, Free: null, TaxOnMRP: null, BarCode: null, StockLedgerID: null,
+    PromotionId: null, PromotionSlno: null, PromotionQty: null, PromotionPrice: null,
+    PromoStatus: null, DiscountOfferId: null, BOMMasterID: null, OrderDetailID: null,
+    CostCentreID: null, ReturnedQty: null, Returned: null, LstSalesOutDetails: null,
+    SalesOrderMID: null, ItemCode: null, ItemName: null, SizeName: null, DesignName: null,
+    Spec: null, CurrencyExchRate: null, GrossAmt: null, SalesOrderNo: null, ItemUnitName: null,
+  };
+}
+
 // ─── Shared sub-components ─────────────────────────────────────────────────────
 function FieldLabel({ icon: Icon, label }: { icon: React.ElementType; label: string }) {
   return (
-    <label
-      className="flex items-center gap-1.5 text-xs font-semibold tracking-wide mb-1.5"
-      style={{ color: BRAND }}
-    >
-      <Icon size={13} strokeWidth={2.2} style={{ color: BRAND }} />
+    <label className={labelCls}>
+      <span className={labelIconCls}><Icon size={11} /></span>
       {label}
     </label>
   );
 }
 
 function InputField({
-  icon,
   placeholder,
   value,
   onChange,
   type = "text",
   readOnly,
+  adornment,
 }: {
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   placeholder: string;
   value?: string;
   onChange?: (v: string) => void;
   type?: string;
   readOnly?: boolean;
+  adornment?: React.ReactNode;
 }) {
   return (
     <div className="relative">
@@ -152,22 +196,13 @@ function InputField({
         readOnly={readOnly}
         onChange={(e) => onChange?.(e.target.value)}
         placeholder={placeholder}
-        className="w-full pl-9 pr-3 py-2.5 text-sm rounded-xl border bg-white transition-all outline-none placeholder:text-gray-300 text-gray-700 font-medium"
-        style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-        onFocus={(e) => {
-          if (!readOnly) {
-            e.currentTarget.style.borderColor = BRAND;
-            e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`;
-          }
-        }}
-        onBlur={(e) => {
-          e.currentTarget.style.borderColor = "#d1dff0";
-          e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)";
-        }}
+        className={cn(fieldInputCls, readOnly && "bg-slate-50 dark:bg-slate-800/60", adornment && "pr-9")}
       />
-      <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-        {icon}
-      </span>
+      {adornment && (
+        <span className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
+          {adornment}
+        </span>
+      )}
     </div>
   );
 }
@@ -179,9 +214,9 @@ function SearchableCombobox({
   placeholder,
   searchPlaceholder,
   emptyText,
-  icon,
   onOpen,
   compact,
+  disabled,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -189,14 +224,16 @@ function SearchableCombobox({
   placeholder: string;
   searchPlaceholder: string;
   emptyText: string;
-  icon: React.ReactNode;
+  icon?: React.ReactNode;
   onOpen?: () => boolean | void;
   compact?: boolean;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = React.useState(false);
   const selectedLabel = options.find((o) => o.value === value)?.label ?? "";
 
   const handleOpenChange = (next: boolean) => {
+    if (disabled) return;
     if (next && onOpen) {
       const allowed = onOpen();
       if (!allowed) return; // blocked — don't open
@@ -211,50 +248,44 @@ function SearchableCombobox({
           type="button"
           role="combobox"
           aria-expanded={open}
+          disabled={disabled}
           className={cn(
-            "relative w-full flex items-center pl-9 pr-8 border bg-white transition-all outline-none text-left font-medium",
-            compact
-              ? "h-7 py-0 text-xs rounded-lg min-w-[160px]"
-              : "py-2.5 text-sm rounded-xl"
+            comboTriggerCls,
+            "w-full",
+            disabled && "opacity-60 cursor-not-allowed bg-slate-50 dark:bg-slate-800/60",
+            open && "ring-2 ring-sky-500/30 border-sky-400",
+            value ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500",
+            compact && "h-7 px-2 text-[12px] rounded-md min-w-[160px] dark:bg-slate-800"
           )}
-          style={{
-            borderColor: open ? BRAND : "#d1dff0",
-            boxShadow: open ? `0 0 0 2px ${BRAND}22` : "0 1px 3px rgba(0,70,135,0.05)",
-            color: value ? "#374151" : "#9ca3af",
-          }}
         >
-          <span className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: "#93b8d8" }}>
-            {icon}
-          </span>
           <span className="flex-1 truncate">{selectedLabel || placeholder}</span>
-          <ChevronsUpDown
-            size={14}
-            className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-            style={{ color: "#93b8d8" }}
-          />
+          <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
         </button>
       </PopoverTrigger>
       <PopoverContent
-        className="p-0 w-[var(--radix-popover-trigger-width)]"
+        className="p-0 w-[var(--radix-popover-trigger-width)] min-w-[200px] dark:bg-slate-900 dark:border-slate-700"
         style={{ zIndex: 50 }}
         align="start"
+        sideOffset={4}
       >
-        <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-9 text-sm" />
+        <Command className="dark:bg-slate-900">
+          <CommandInput
+            placeholder={searchPlaceholder}
+            className="h-9 text-sm dark:text-slate-200 dark:placeholder:text-slate-500"
+          />
           <CommandList>
-            <CommandEmpty className="py-4 text-center text-sm text-gray-400">{emptyText}</CommandEmpty>
+            <CommandEmpty className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem
                   key={opt.value}
                   value={opt.label}
                   onSelect={() => { onChange(opt.value); setOpen(false); }}
-                  className="flex items-center gap-2 text-sm cursor-pointer"
+                  className="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer dark:data-[selected=true]:bg-slate-800"
                 >
                   <Check
-                    size={13}
-                    className={cn("shrink-0 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
-                    style={{ color: BRAND }}
+                    size={14}
+                    className={cn("shrink-0 text-[#004687] dark:text-blue-400 transition-opacity", value === opt.value ? "opacity-100" : "opacity-0")}
                   />
                   {opt.label}
                 </CommandItem>
@@ -267,25 +298,30 @@ function SearchableCombobox({
   );
 }
 
-function AccordionLabel({
-  icon: Icon,
+function SectionHeader({ icon: Icon, title }: { icon: React.ElementType; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">{title}</span>
+    </div>
+  );
+}
+
+function SectionCard({
   title,
+  icon,
+  children,
 }: {
-  icon: React.ElementType;
   title: string;
+  icon: React.ElementType;
+  children: React.ReactNode;
 }) {
   return (
-    <div className="flex items-center gap-2.5 flex-1 min-w-0">
-      <div
-        className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-        style={{ background: BRAND_LIGHT }}
-      >
-        <Icon size={15} strokeWidth={2.2} style={{ color: BRAND }} />
-      </div>
-      <span className="text-sm font-bold tracking-widest uppercase" style={{ color: BRAND }}>
-        {title}
-      </span>
-      <div className="flex-1 h-px mx-2" style={{ background: BRAND_MID }} />
+    <div className={sectionCls}>
+      <SectionHeader icon={icon} title={title} />
+      <div className={sectionBodyCls}>{children}</div>
     </div>
   );
 }
@@ -369,80 +405,66 @@ function InvoiceItemsTable({
       value={row[field]}
       onChange={(e) => onUpdate(row.id, field, e.target.value)}
       placeholder={placeholder}
-      className={`h-7 text-xs border rounded-lg px-2 ${width} outline-none transition-all bg-white`}
-      style={{ borderColor: "#d1dff0" }}
-      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 2px ${BRAND}22`; }}
-      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "none"; }}
+      className={cn(cellInputCls, width)}
     />
   );
 
   return (
-    <div
-      className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-      style={{ borderColor: BRAND_MID }}
-    >
+    <div className={sectionCls}>
       {/* Header */}
-      <div
-        className="px-6 py-3.5 flex items-center justify-between"
-        style={{ background: BRAND, borderBottom: `2px solid ${BRAND}` }}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center bg-white/20">
-            <Package size={14} strokeWidth={2.2} color="white" />
+      <div className="px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+            <Package size={13} className="text-white" />
           </div>
-          <span className="text-sm font-bold text-white tracking-wide">Invoice Items</span>
+          <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Invoice Items</span>
+          <span className="ml-1 px-1.5 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-bold">{items.length}</span>
         </div>
-        <button
-          onClick={openColSettings}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors shrink-0 cursor-pointer hover:opacity-90 active:scale-95"
-          style={{ color: BRAND, background: BRAND_LIGHT }}
-        >
-          <Settings2 size={13} />
-          Column Settings
+        <button type="button" onClick={openColSettings} className={headerBtnCls}>
+          <Settings2 size={13} /> Column Settings
         </button>
       </div>
 
       {/* Column Settings Modal */}
       {colSettingsOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center"
-          style={{ background: "rgba(0,0,0,0.35)" }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40"
           onClick={() => setColSettingsOpen(false)}
         >
           <div
-            className="bg-white rounded-2xl shadow-2xl w-full max-w-md mx-4 flex flex-col overflow-hidden"
-            style={{ border: `1.5px solid ${BRAND_MID}` }}
+            className="bg-white dark:bg-slate-900 rounded-xl shadow-2xl w-full max-w-md mx-4 flex flex-col overflow-hidden border border-slate-200 dark:border-slate-700"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Modal header */}
-            <div className="flex items-center justify-between px-5 py-4" style={{ background: BRAND }}>
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center">
-                  <Settings2 size={14} color="white" strokeWidth={2.2} />
+            <div className="flex items-center justify-between px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff]">
+              <div className="flex items-center gap-2">
+                <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+                  <Settings2 size={13} className="text-white" />
                 </div>
-                <span className="text-sm font-bold tracking-widest uppercase text-white">Column Settings</span>
+                <span className="text-[13px] font-semibold uppercase tracking-wide text-white">Column Settings</span>
               </div>
               <button
+                type="button"
                 onClick={() => setColSettingsOpen(false)}
-                className="w-7 h-7 rounded-lg bg-white/20 flex items-center justify-center hover:bg-white/30 transition-colors"
+                className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
               >
-                <X size={14} color="white" />
+                <X size={13} className="text-white" />
               </button>
             </div>
 
             {/* Select All / Clear All */}
-            <div className="px-5 py-4 flex gap-2 border-b" style={{ borderColor: BRAND_MID }}>
+            <div className="px-5 py-4 flex gap-2 border-b border-slate-100 dark:border-slate-800">
               <button
+                type="button"
                 onClick={() => setDraftVisible(new Set(allCols.map((c) => c.key)))}
-                className="flex-1 py-1.5 rounded-lg text-xs font-semibold transition-colors"
-                style={{ background: BRAND_LIGHT, color: BRAND }}
+                className="flex-1 h-8 rounded-lg text-[12px] font-semibold bg-[#004687]/10 dark:bg-blue-900/30 text-[#004687] dark:text-blue-400 hover:bg-[#004687]/15 dark:hover:bg-blue-900/50 transition-colors cursor-pointer"
               >
                 Select All
               </button>
               <button
+                type="button"
                 onClick={() => setDraftVisible(new Set())}
-                className="flex-1 py-1.5 rounded-lg text-xs font-semibold border transition-colors hover:bg-gray-50"
-                style={{ borderColor: "#d1dff0", color: "#6b7280" }}
+                className="flex-1 h-8 rounded-lg text-[12px] font-semibold border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
               >
                 Clear All
               </button>
@@ -453,16 +475,17 @@ function InvoiceItemsTable({
               {allCols.map((col) => (
                 <label key={col.key} className="flex items-center gap-2.5 cursor-pointer group">
                   <div
-                    className="w-4 h-4 rounded flex items-center justify-center border-2 transition-colors shrink-0"
-                    style={{
-                      borderColor: draftVisible.has(col.key) ? BRAND : "#d1dff0",
-                      background: draftVisible.has(col.key) ? BRAND : "white",
-                    }}
+                    className={cn(
+                      "w-4 h-4 rounded flex items-center justify-center border-2 transition-colors shrink-0",
+                      draftVisible.has(col.key)
+                        ? "bg-[#004687] dark:bg-blue-500 border-[#004687] dark:border-blue-500"
+                        : "bg-white dark:bg-slate-800 border-slate-300 dark:border-slate-600"
+                    )}
                     onClick={() => toggleDraft(col.key)}
                   >
-                    {draftVisible.has(col.key) && <Check size={10} color="white" strokeWidth={3} />}
+                    {draftVisible.has(col.key) && <Check size={10} className="text-white" strokeWidth={3} />}
                   </div>
-                  <span className="text-xs font-medium text-gray-600 group-hover:text-gray-900 transition-colors">
+                  <span className="text-[12px] font-medium text-slate-600 dark:text-slate-300 group-hover:text-slate-900 dark:group-hover:text-white transition-colors">
                     {col.label}
                   </span>
                 </label>
@@ -470,18 +493,18 @@ function InvoiceItemsTable({
             </div>
 
             {/* Footer */}
-            <div className="px-5 py-4 border-t flex justify-end gap-2" style={{ borderColor: BRAND_MID }}>
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setColSettingsOpen(false)}
-                className="px-4 py-2 rounded-xl text-xs font-semibold border transition-all hover:shadow-sm"
-                style={{ borderColor: "#d1dff0", color: "#6b7280" }}
+                className="h-9 px-5 text-[13px] font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors cursor-pointer"
               >
                 Cancel
               </button>
               <button
+                type="button"
                 onClick={applyColSettings}
-                className="px-5 py-2 rounded-xl text-xs font-bold text-white transition-all hover:opacity-90"
-                style={{ background: BRAND }}
+                className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg transition-colors cursor-pointer"
               >
                 Apply
               </button>
@@ -491,93 +514,41 @@ function InvoiceItemsTable({
       )}
 
       {/* Scrollable table */}
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[700px] text-xs">
-          <thead>
-            <tr style={{ background: BRAND_LIGHT }}>
-              <th className="px-3 py-2.5 text-left font-bold w-10" style={{ color: BRAND }}>#</th>
-              <th className="px-3 py-2.5 text-left font-bold w-8" style={{ color: BRAND }}>...</th>
-              {visibleCols.has("item") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Item</th>
-              )}
-              {visibleCols.has("specification") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Specification</th>
-              )}
-              {visibleCols.has("currentStock") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Current Stock</th>
-              )}
-              {visibleCols.has("quantity") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Quantity</th>
-              )}
-              {visibleCols.has("sUnit") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>S.Unit</th>
-              )}
-              {visibleCols.has("sRate") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>S.Rate</th>
-              )}
-              {visibleCols.has("gstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>GST %</th>
-              )}
-              {visibleCols.has("gstAmount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>GST Amt</th>
-              )}
-              {visibleCols.has("amount") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>Amount</th>
-              )}
-              {visibleCols.has("sgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>SGST %</th>
-              )}
-              {visibleCols.has("cgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CGST %</th>
-              )}
-              {visibleCols.has("igstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>IGST %</th>
-              )}
-              {visibleCols.has("utgstPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>UTGST %</th>
-              )}
-              {visibleCols.has("cessPct") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CESS %</th>
-              )}
-              {visibleCols.has("sgstAmt") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>SGST Amt</th>
-              )}
-              {visibleCols.has("cgstAmt") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CGST Amt</th>
-              )}
-              {visibleCols.has("igstAmt") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>IGST Amt</th>
-              )}
-              {visibleCols.has("utgstAmt") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>UTGST Amt</th>
-              )}
-              {visibleCols.has("cessAmt") && (
-                <th className="px-3 py-2.5 text-left font-bold" style={{ color: BRAND }}>CESS Amt</th>
-              )}
-              <th className="px-3 py-2.5 w-10" />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((row, idx) => (
-              <tr
-                key={row.id}
-                className={cn(
-                  "border-b transition-colors hover:bg-blue-50/30",
-                  idx % 2 === 0 ? "bg-white" : "bg-slate-50/40"
-                )}
-                style={{ borderColor: BRAND_MID }}
-              >
-                <td className="px-3 py-1.5 text-gray-400 font-medium">{idx + 1}</td>
-                <td className="px-2 py-1.5">
-                  <div
-                    className="w-5 h-5 rounded flex items-center justify-center cursor-pointer"
-                    style={{ background: BRAND_LIGHT }}
-                  >
-                    <Package size={10} style={{ color: BRAND }} />
+      <div className="px-5 py-4">
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+          <table className="w-full min-w-[700px] text-[12px] text-left border-collapse">
+            <thead>
+              <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
+                <th className={cn(thCls, "w-10 text-center")}>#</th>
+                <th className={cn(thCls, "w-8")}>...</th>
+                {allCols.filter((c) => visibleCols.has(c.key)).map((c) => (
+                  <th key={c.key} className={thCls}>{c.label}</th>
+                ))}
+                <th className="px-3 py-2.5 w-10" />
+              </tr>
+            </thead>
+            <tbody>
+              {items.map((row, idx) => (
+                <tr
+                  key={row.id}
+                  className={cn(
+                    "border-t border-slate-100 dark:border-slate-800 transition-colors",
+                    idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/40 dark:bg-slate-800/50",
+                    "hover:bg-sky-50/30 dark:hover:bg-blue-900/30"
+                  )}
+                >
+                <td className="px-3 py-1 text-center">
+                  <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+                    {idx + 1}
+                  </span>
+                </td>
+                <td className="px-1 py-1">
+                  <div className="w-6 h-6 flex items-center justify-center rounded-md text-slate-400 dark:text-slate-500 mx-auto">
+                    <Settings2 size={11} />
                   </div>
                 </td>
                 {visibleCols.has("item") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     <div className="relative">
                       <SearchableCombobox
                         value={row.item}
@@ -594,8 +565,8 @@ function InvoiceItemsTable({
                         compact
                       />
                       {loadingRowId === row.id && (
-                        <div className="absolute inset-0 flex items-center justify-center rounded-lg bg-white/70 pointer-events-none">
-                          <svg className="animate-spin w-3.5 h-3.5" style={{ color: BRAND }} xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <div className="absolute inset-0 flex items-center justify-center rounded-md bg-white/70 dark:bg-slate-900/70 pointer-events-none">
+                          <svg className="animate-spin w-3.5 h-3.5 text-[#004687] dark:text-blue-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z" />
                           </svg>
@@ -605,99 +576,100 @@ function InvoiceItemsTable({
                   </td>
                 )}
                 {visibleCols.has("specification") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "specification", "Specifiction", "w-24")}
                   </td>
                 )}
                 {visibleCols.has("currentStock") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "currentStock", "Stock", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("quantity") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "quantity", "0", "w-16", true)}
                   </td>
                 )}
                 {visibleCols.has("sUnit") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sUnit", "Unit", "w-16")}
                   </td>
                 )}
                 {visibleCols.has("sRate") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sRate", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("gstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "gstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("gstAmount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "gstAmount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("amount") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "amount", "0.000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("sgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("cgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("igstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "igstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("utgstPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "utgstPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("cessPct") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cessPct", "0", "w-14", true)}
                   </td>
                 )}
                 {visibleCols.has("sgstAmt") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "sgstAmt", "0", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("cgstAmt") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cgstAmt", "0", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("igstAmt") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "igstAmt", "0.0000", "w-20", true)}
                   </td>
                 )}
                 {visibleCols.has("utgstAmt") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "utgstAmt", "UTGST Amt", "w-24")}
                   </td>
                 )}
                 {visibleCols.has("cessAmt") && (
-                  <td className="px-2 py-1.5">
+                  <td className="px-1 py-1">
                     {cellInput(row, "cessAmt", "0.0000", "w-20", true)}
                   </td>
                 )}
-                <td className="px-2 py-1.5">
+                <td className="px-1 py-1">
                   <button
+                    type="button"
                     onClick={() => onRemove(row.id)}
-                    className="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-red-50"
+                    className="w-6 h-6 rounded-md flex items-center justify-center transition-colors hover:bg-red-50 dark:hover:bg-red-900/20 cursor-pointer"
                   >
                     <Trash2 size={12} className="text-red-400 hover:text-red-600 transition-colors" />
                   </button>
@@ -706,18 +678,19 @@ function InvoiceItemsTable({
             ))}
           </tbody>
         </table>
-      </div>
 
-      {/* Add Row */}
-      <div className="px-5 py-3.5 border-t flex items-center" style={{ borderColor: BRAND_MID }}>
+        {/* Add Row */}
         <button
+          type="button"
           onClick={onAdd}
-          className="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-all hover:shadow-sm active:scale-95"
-          style={{ background: BRAND_LIGHT, color: BRAND }}
+          className="w-full py-2.5 text-[11px] font-bold text-[#004687] dark:text-blue-400 hover:bg-[#004687]/5 dark:hover:bg-blue-900/20 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-2 transition-colors cursor-pointer group"
         >
-          <Plus size={13} strokeWidth={2.5} />
+          <span className="w-5 h-5 rounded-full border-2 border-dashed border-[#004687]/40 dark:border-blue-400/40 group-hover:border-[#004687] dark:group-hover:border-blue-400 flex items-center justify-center transition-colors">
+            <Plus size={10} />
+          </span>
           Add Row
         </button>
+        </div>
       </div>
     </div>
   );
@@ -727,18 +700,22 @@ function InvoiceItemsTable({
 interface CreateRetailInvoiceProps {
   onBack?: () => void;
   onSaveSuccess?: (newInvoice: RetailInvoiceListItem) => void;
+  /** When set, the form loads this invoice (SalesID) and submits via UpdateChanges. */
+  invoiceId?: number;
+  onUpdateSuccess?: () => void;
 }
 
-const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSaveSuccess }) => {
+const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSaveSuccess, invoiceId, onUpdateSuccess }) => {
   const dispatch = useDispatch<AppDispatch>();
-  const { documentMasters, documentMastersLoading, invoiceTaxTypes, invoiceTaxTypesLoading, paymentTypes, paymentTypesLoading, defaultStores, gstTypes, gstTypesLoading, customers, customersLoading, stores, storesLoading, defaultStates, states, statesLoading, productDetails, productDetailsLoading, saveRetailInvoiceLoading, currencies, currenciesLoading, currencyExRateLoading } = useSelector(
+  const { documentMasters, documentMastersLoading, invoiceTaxTypes, invoiceTaxTypesLoading, paymentTypes, paymentTypesLoading, defaultStores, gstTypes, gstTypesLoading, customers, customersLoading, stores, storesLoading, defaultStates, states, statesLoading, productDetails, productDetailsLoading, saveRetailInvoiceLoading, currencies, currenciesLoading, currencyExRateLoading, selectedRetailInvoice, selectedRetailInvoiceLoading, selectedRetailInvoiceError, updateRetailInvoiceLoading } = useSelector(
     (state: RootState) => state.retailInvoice
   );
 
   // ── Header fields ──────────────────────────────────────────────────────────
   const [document_, setDocument_] = useState("");
   const [invoiceNo, setInvoiceNo] = useState("");
-  const [invoiceDate] = useState(getTodayFormatted());
+  const isEdit = invoiceId != null;
+  const [invoiceDate, setInvoiceDate] = useState(getTodayFormatted());
   const [invoiceTaxType, setInvoiceTaxType] = useState("");
   const [paymentType, setPaymentType] = useState("");
   const [store, setStore] = useState("");
@@ -747,6 +724,9 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
   const [state_, setState_] = useState("");
   const [currency, setCurrency] = useState("");
   const [exRate, setExRate] = useState("1");
+  const [currencyName, setCurrencyName] = useState("");
+  // Original detail rows from GET, keyed by line-item row id (update flow)
+  const originalDetails = useRef<Map<number, SelectedRetailInvoiceDetail>>(new Map());
   const [remarks, setRemarks] = useState("");
 
   // ── Address fields ─────────────────────────────────────────────────────────
@@ -759,16 +739,29 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
 
   // ── Fetch document masters on mount ───────────────────────────────────────
   useEffect(() => {
+    if (isEdit) {
+      // Edit: drop any stale invoice, load the selected one + the lookups the form needs
+      dispatch(clearSelectedRetailInvoice());
+      dispatch(clearUpdateRetailInvoice());
+      dispatch(fetchSelectedRetailInvoice({ invoiceId: invoiceId! }));
+      dispatch(fetchPaymentTypes());
+      dispatch(fetchGSTTypes());
+      dispatch(fetchCustomers());
+      return () => {
+        dispatch(clearSelectedRetailInvoice());
+      };
+    }
     dispatch(fetchDocumentMasters());
     dispatch(fetchPaymentTypes());
     dispatch(fetchDefaultStores());
     dispatch(fetchGSTTypes());
     dispatch(fetchCustomers());
     dispatch(fetchDefaultStates());
-  }, [dispatch]);
+  }, [dispatch, invoiceId]);
 
   // ── Prefill Document and Invoice No. from first result ────────────────────
   useEffect(() => {
+    if (isEdit) return;
     if (documentMasters.length > 0) {
       const first = documentMasters[0];
       setDocument_(first.DocumentName);
@@ -781,6 +774,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
 
   // ── Prefill Invoice Tax Type from first result ────────────────────────────
   useEffect(() => {
+    if (isEdit) return;
     if (invoiceTaxTypes.length > 0) {
       setInvoiceTaxType(String(invoiceTaxTypes[0].InvoiceTaxTypeID));
     }
@@ -788,6 +782,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
 
   // ── Prefill Store from first result ──────────────────────────────────────
   useEffect(() => {
+    if (isEdit) return;
     if (defaultStores.length > 0) {
       setStore(String(defaultStores[0].StoreID));
     }
@@ -795,6 +790,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
 
   // ── Prefill State from defaultStates ──────────────────────────────────────
   useEffect(() => {
+    if (isEdit) return;
     if (defaultStates.length > 0) {
       setState_(String(defaultStates[0].StateID));
     }
@@ -804,6 +800,74 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
   const [lineItems, setLineItems] = useState<InvoiceLineItem[]>([makeEmptyRow(1)]);
   const [nextId, setNextId] = useState(2);
   const [loadingRowId, setLoadingRowId] = useState<number | null>(null);
+
+  // ── Edit: fill the form from the fetched invoice ──────────────────────────
+  const populateFromInvoice = (s: SelectedRetailInvoice) => {
+    setDocument_(s.DocumentName ?? "");
+    setInvoiceNo(s.SalesNo);
+    setInvoiceDate(isoToDDMMYYYY(s.SalesDate));
+    setInvoiceTaxType(String(s.InvoiceTaxTypeID));
+    setPaymentType(String(s.PaymentTypeID));
+    setStore(String(s.StoreID));
+    setCustomer(String(s.CustomerID));
+    setGstType(String(s.GSTTypeID));
+    setState_(String(s.StateID));
+    setCurrency(String(s.CurrencyID));
+    setCurrencyName(s.Currency ?? "");
+    setExRate(String(s.ExRate ?? 1));
+    setRemarks(s.Remarks ?? "");
+    setShippingGstNo(s.ShippingGSTNo ?? "");
+    setShippingPhoneNo(s.ShippingPhNo ?? "");
+    setShippingAddress(s.ShippingAddress ?? "");
+    setBillingGstNo(s.BillingGSTNo ?? "");
+    setBillingPhoneNo(s.BillingPhNo ?? "");
+    setBillingAddress(s.BillingAddress ?? "");
+    setRegistered(s.Registered);
+    setDirectPurchase(s.DirectPurchase);
+
+    originalDetails.current = new Map();
+    const rows: InvoiceLineItem[] = s.LstSalesDetails.map((d, i) => {
+      const id = i + 1;
+      originalDetails.current.set(id, d);
+      return {
+        id,
+        item: String(d.ItemID),
+        itemName: d.ItemName ?? d.ItemCode ?? `Item ${d.ItemID}`,
+        itemCode: d.ItemCode ?? "",
+        specification: d.ItemDescription ?? d.Spec ?? "",
+        currentStock: "",
+        quantity: numStr(d.Quantity),
+        sUnit: d.ItemUnitName ?? "",
+        sRate: numStr(d.SalesRate),
+        gstPct: numStr(d.TaxPercentage),
+        gstAmount: numStr(d.TaxAmount),
+        amount: numStr(d.Amount),
+        sgstPct: numStr(d.SGSTPer),
+        cgstPct: numStr(d.CGSTPer),
+        igstPct: numStr(d.IGSTPer),
+        utgstPct: numStr(d.UTGSTPer),
+        cessPct: numStr(d.CESSPer),
+        sgstAmt: numStr(d.SGSTAmt),
+        cgstAmt: numStr(d.CGSTAmt),
+        igstAmt: numStr(d.IGSTAmt),
+        utgstAmt: numStr(d.UTGSTAmt),
+        cessAmt: numStr(d.CESSAmt),
+      };
+    });
+    setLineItems(rows.length > 0 ? rows : [makeEmptyRow(1)]);
+    setNextId(rows.length > 0 ? rows.length + 1 : 2);
+  };
+
+  useEffect(() => {
+    if (!isEdit || !selectedRetailInvoice || selectedRetailInvoice.SalesID !== invoiceId) return;
+    populateFromInvoice(selectedRetailInvoice);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRetailInvoice]);
+
+  useEffect(() => {
+    if (isEdit && selectedRetailInvoiceError) toast.error(selectedRetailInvoiceError);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedRetailInvoiceError]);
 
   const handleAddRow = () => {
     setLineItems((prev) => [...prev, makeEmptyRow(nextId)]);
@@ -830,6 +894,14 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
     // Find the selected product to get its ItemCode
     const selectedProduct = productDetails.find((p) => String(p.ItemID) === itemId);
     if (!selectedProduct) return;
+
+    // Keep item identity on the row (used by the update payload)
+    handleBulkUpdateRow(rowId, {
+      itemName: selectedProduct.ItemName,
+      itemCode: selectedProduct.ItemCode ?? "",
+      salesUnitId: selectedProduct.SalesUnitID,
+      unitMultiplier: selectedProduct.UnitMultiplier,
+    });
 
     // Find the selected customer to get CustomerCode
     const selectedCustomer = customers.find((c) => String(c.CustomerID) === customer);
@@ -873,43 +945,86 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
   const [directPurchase, setDirectPurchase] = useState(false);
 
   // ── Static options (replace with real Redux data) ─────────────────────────
-  const documentOptions = documentMasters.map((d) => ({
-    label: d.DocumentName,
-    value: d.DocumentName,
-  }));
-  const taxTypeOptions = invoiceTaxTypes.map((t) => ({
-    label: t.InvoiceTaxType,
-    value: String(t.InvoiceTaxTypeID),
-  }));
-  const paymentTypeOptions = paymentTypes.map((p) => ({
-    label: p.PaymentTypeName,
-    value: String(p.PaymentTypeID),
-  }));
-  const storeOptions = (stores.length > 0 ? stores : defaultStores).map((s) => ({
-    label: s.StoreName,
-    value: String(s.StoreID),
-  }));
-  const customerOptions = customers.map((c) => ({
-    label: c.CustomerName,
-    value: String(c.CustomerID),
-  }));
-  const gstTypeOptions = gstTypes.map((g) => ({
-    label: g.GSTType,
-    value: String(g.GSTTypeID),
-  }));
-  const stateOptions = (states.length > 0 ? states : defaultStates).map((s) => ({
-    label: s.StateName,
-    value: String(s.StateID),
-  }));
-  const currencyOptions = currencies.map((c) => ({
-    label: `${c.Currency}${c.CurrencyCode ? ` (${c.CurrencyCode})` : ""}`,
-    value: String(c.CurrencyID),
-  }));
+  // Edit: lookup lists load lazily, so make sure the invoice's saved value still has a label
+  const loaded = isEdit ? selectedRetailInvoice : null;
+  const withSelected = (
+    opts: { label: string; value: string }[],
+    value: string,
+    origId: string | number | null | undefined,
+    origLabel: string | null | undefined
+  ) =>
+    loaded && value && origLabel && String(origId) === value && !opts.some((o) => o.value === value)
+      ? [...opts, { label: origLabel, value }]
+      : opts;
+
+  const documentOptions = withSelected(
+    documentMasters.map((d) => ({
+      label: d.DocumentName,
+      value: d.DocumentName,
+    })),
+    document_, document_, document_
+  );
+  const taxTypeOptions = withSelected(
+    invoiceTaxTypes.map((t) => ({
+      label: t.InvoiceTaxType,
+      value: String(t.InvoiceTaxTypeID),
+    })),
+    invoiceTaxType, loaded?.InvoiceTaxTypeID, loaded?.InvoiceTaxType
+  );
+  const paymentTypeOptions = withSelected(
+    paymentTypes.map((p) => ({
+      label: p.PaymentTypeName,
+      value: String(p.PaymentTypeID),
+    })),
+    paymentType, loaded?.PaymentTypeID, loaded?.PaymentTypeName
+  );
+  const storeOptions = withSelected(
+    (stores.length > 0 ? stores : defaultStores).map((s) => ({
+      label: s.StoreName,
+      value: String(s.StoreID),
+    })),
+    store, loaded?.StoreID, loaded?.StoreName
+  );
+  const customerOptions = withSelected(
+    customers.map((c) => ({
+      label: c.CustomerName,
+      value: String(c.CustomerID),
+    })),
+    customer, loaded?.CustomerID, loaded?.CustomerName
+  );
+  const gstTypeOptions = withSelected(
+    gstTypes.map((g) => ({
+      label: g.GSTType,
+      value: String(g.GSTTypeID),
+    })),
+    gstType, loaded?.GSTTypeID, loaded?.GSTType
+  );
+  const stateOptions = withSelected(
+    (states.length > 0 ? states : defaultStates).map((s) => ({
+      label: s.StateName,
+      value: String(s.StateID),
+    })),
+    state_, loaded?.StateID, loaded?.StateName
+  );
+  const currencyOptions = withSelected(
+    currencies.map((c) => ({
+      label: `${c.Currency}${c.CurrencyCode ? ` (${c.CurrencyCode})` : ""}`,
+      value: String(c.CurrencyID),
+    })),
+    currency, currency, currencyName
+  );
 
   const productOptions = productDetails.map((p) => ({
     label: p.ItemName,
     value: String(p.ItemID),
   }));
+  if (isEdit) {
+    lineItems.forEach((r) => {
+      if (r.item && r.itemName && !productOptions.some((o) => o.value === r.item)) {
+        productOptions.push({ label: r.itemName, value: r.item });
+      }
+    });
+  }
 
   // Returns true if the dropdown is allowed to open; false if blocked (no customer)
   const handleItemOpen = (): boolean => {
@@ -928,6 +1043,11 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
   };
 
   const handleClear = () => {
+    // Edit: reset back to the saved invoice rather than to an empty form
+    if (isEdit && selectedRetailInvoice) {
+      populateFromInvoice(selectedRetailInvoice);
+      return;
+    }
     const first = documentMasters[0];
     setDocument_(first ? first.DocumentName : "");
     setInvoiceNo(first ? `${first.Prefix}-${first.StartingNo}` : "");
@@ -952,6 +1072,120 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
     setDirectPurchase(false);
   };
 
+  // ── Update (edit mode) ─────────────────────────────────────────────────────
+  const handleUpdateSubmit = async () => {
+    const s = selectedRetailInvoice;
+    if (!s) return;
+
+    const rows = lineItems.filter((row) => row.item);
+    if (rows.length === 0) {
+      toast.error("Please add at least one item.");
+      return;
+    }
+
+    const selectedCustomer = customers.find((c) => String(c.CustomerID) === customer);
+    const selectedStore = (stores.length > 0 ? stores : defaultStores).find((x) => String(x.StoreID) === store);
+    const selectedPayType = paymentTypes.find((p) => String(p.PaymentTypeID) === paymentType);
+    const selectedGstType = gstTypes.find((g) => String(g.GSTTypeID) === gstType);
+    const selectedState = (states.length > 0 ? states : defaultStates).find((x) => String(x.StateID) === state_);
+    const selectedTaxType = invoiceTaxTypes.find((t) => String(t.InvoiceTaxTypeID) === invoiceTaxType);
+
+    // Each row: start from the original GET row (or a blank one for a new item) and
+    // overwrite only what the grid edits. Gross/Total shift by the edit so whatever
+    // convention the server uses for them is preserved.
+    const details: SelectedRetailInvoiceDetail[] = rows.map((row) => {
+      const base = originalDetails.current.get(row.id) ?? makeNewSalesDetail(s);
+      const amt = parseFloat(row.amount) || 0;
+      const tax = parseFloat(row.gstAmount) || 0;
+      return {
+        ...base,
+        ItemID: Number(row.item),
+        ItemCode: row.itemCode ?? base.ItemCode,
+        ItemName: row.itemName ?? base.ItemName,
+        SalesUnitID: row.salesUnitId ?? base.SalesUnitID,
+        UnitMultiplier: row.unitMultiplier ?? base.UnitMultiplier,
+        ItemDescription: row.specification || null,
+        ItemUnitName: row.sUnit || base.ItemUnitName,
+        Quantity: parseFloat(row.quantity) || 0,
+        SalesRate: parseFloat(row.sRate) || 0,
+        TaxPercentage: parseFloat(row.gstPct) || 0,
+        TaxAmount: tax,
+        Amount: amt,
+        GrossAmount: base.GrossAmount + (amt - base.Amount),
+        TotalAmount: base.TotalAmount + (amt + tax - base.Amount - base.TaxAmount),
+        SGSTPer: toNullableNum(row.sgstPct),
+        CGSTPer: toNullableNum(row.cgstPct),
+        IGSTPer: toNullableNum(row.igstPct),
+        UTGSTPer: toNullableNum(row.utgstPct),
+        CESSPer: toNullableNum(row.cessPct),
+        SGSTAmt: toNullableNum(row.sgstAmt),
+        CGSTAmt: toNullableNum(row.cgstAmt),
+        IGSTAmt: toNullableNum(row.igstAmt),
+        UTGSTAmt: toNullableNum(row.utgstAmt),
+        CESSAmt: toNullableNum(row.cessAmt),
+      };
+    });
+
+    const round4 = (v: number) => Number(v.toFixed(4));
+    const sum = (f: (d: SelectedRetailInvoiceDetail) => number) => details.reduce((a, d) => a + f(d), 0);
+    const gross = sum((d) => d.Amount);
+    const tax = sum((d) => d.TaxAmount);
+    const origGross = s.LstSalesDetails.reduce((a, d) => a + d.Amount, 0);
+    const origTax = s.LstSalesDetails.reduce((a, d) => a + d.TaxAmount, 0);
+
+    const payload = buildUpdateRetailInvoicePayload(s, {
+      CustomerID: Number(customer),
+      CustomerName: selectedCustomer?.CustomerName ?? s.CustomerName,
+      InvoiceTaxTypeID: Number(invoiceTaxType),
+      InvoiceTaxType: selectedTaxType?.InvoiceTaxType ?? s.InvoiceTaxType,
+      PaymentTypeID: Number(paymentType),
+      PaymentTypeName: selectedPayType?.PaymentTypeName ?? s.PaymentTypeName,
+      StoreID: Number(store),
+      StoreName: selectedStore?.StoreName ?? s.StoreName,
+      GSTTypeID: Number(gstType),
+      GSTType: selectedGstType?.GSTType ?? s.GSTType,
+      StateID: Number(state_),
+      StateName: selectedState?.StateName ?? s.StateName,
+      CurrencyID: Number(currency),
+      Currency: currencyName || s.Currency,
+      BillingGSTNo: billingGstNo || null,
+      BillingPhNo: billingPhoneNo || null,
+      BillingAddress: billingAddress || null,
+      ShippingGSTNo: shippingGstNo || null,
+      ShippingPhNo: shippingPhoneNo || null,
+      ShippingAddress: shippingAddress || null,
+      Remarks: remarks || null,
+      Registered: registered,
+      DirectPurchase: directPurchase,
+      LstSalesDetails: details,
+      GrossAmount: round4(s.GrossAmount + (gross - origGross)),
+      NetAmount: round4(s.NetAmount + (gross + tax) - (origGross + origTax)),
+      TotalQuantity: round4(sum((d) => d.Quantity)),
+      TotalTax: round4(tax),
+      TotalSGSTAmt: round4(sum((d) => d.SGSTAmt ?? 0)),
+      TotalCGSTAmt: round4(sum((d) => d.CGSTAmt ?? 0)),
+      TotalIGSTAmt: round4(sum((d) => d.IGSTAmt ?? 0)),
+      TotalUTGSTAmt: round4(sum((d) => d.UTGSTAmt ?? 0)),
+      TotalCESSAmt: round4(sum((d) => d.CESSAmt ?? 0)),
+    });
+
+    try {
+      const result = await dispatch(updateRetailInvoice({ payload })).unwrap();
+      dispatch(clearUpdateRetailInvoice());
+      toast.success(`Invoice ${result.MessageId ?? invoiceNo} updated successfully!`, {
+        style: {
+          background: "#097969",
+          color: "white",
+          border: "1px solid #d97706",
+        },
+      });
+      onUpdateSuccess?.();
+      onBack?.();
+    } catch (err: unknown) {
+      toast.error(typeof err === "string" ? err : err instanceof Error ? err.message : "Failed to update invoice. Please try again.");
+    }
+  };
+
   // ── Submit ─────────────────────────────────────────────────────────────────
   const handleSubmit = async () => {
     // ── Basic validation ───────────────────────────────────────────────────
@@ -965,6 +1199,10 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
     }
     if (!paymentType) {
       toast.error("Please select a payment type.");
+      return;
+    }
+    if (isEdit) {
+      await handleUpdateSubmit();
       return;
     }
 
@@ -1134,56 +1372,49 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
     return total.toFixed(2);
   }, [lineItems]);
 
-  return (
-    <div className="min-h-screen" style={{ background: "#f0f5fb", fontFamily: "'DM Sans', sans-serif" }}>
-
-      {/* ═══════════════ PAGE HEADER ═══════════════ */}
-      <div className="sticky top-0 z-30 shadow-sm" style={{ background: BRAND }}>
-        <div className="max-w-screen-xl mx-auto px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            {onBack && (
-              <button
-                onClick={onBack}
-                className="w-8 h-8 rounded-xl flex items-center justify-center bg-white/20 hover:bg-white/30 transition-colors"
-              >
-                <ArrowLeft size={16} color="white" strokeWidth={2.5} />
-              </button>
-            )}
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-white/20">
-              <ShoppingCart size={18} color="white" strokeWidth={2.2} />
-            </div>
-            <div>
-              <h1 className="text-base font-bold text-white tracking-wide">Retail Invoice</h1>
-              <p className="text-xs text-white/60 font-medium">Create new retail sales invoice</p>
-            </div>
-          </div>
-          <button
-            className="flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold border-2 border-white/30 text-white hover:bg-white/10 transition-all"
-          >
-            <ReceiptText size={14} strokeWidth={2.2} />
-            Retail Invoice Details
-          </button>
+  // Edit: wait for the selected invoice before showing the form
+  if (isEdit && (selectedRetailInvoiceLoading || !selectedRetailInvoice || selectedRetailInvoice.SalesID !== invoiceId)) {
+    return (
+      <div>
+        <PageHeader
+          title="Retail Invoice"
+          subtitle="Edit Retail Invoice"
+          icon={<ReceiptText size={16} className="text-white" />}
+          createButtonLabel="Retail Invoice List"
+          onCreateClick={() => onBack?.()}
+        />
+        <div className="flex items-center justify-center gap-2 py-24 text-[13px] text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+          {selectedRetailInvoiceError ? (
+            selectedRetailInvoiceError
+          ) : (
+            <>
+              <Loader2 size={16} className="animate-spin" /> Loading invoice…
+            </>
+          )}
         </div>
       </div>
+    );
+  }
 
-      {/* ── Page body ── */}
-      <div className="max-w-screen-xl mx-auto px-4 sm:px-6 py-8 space-y-4">
+  return (
+    <div>
+      {/* ── Page Header ── */}
+      <PageHeader
+        title="Retail Invoice"
+        subtitle={isEdit ? "Edit Retail Invoice" : "Create Retail Invoice"}
+        icon={<ReceiptText size={16} className="text-white" />}
+        createButtonLabel="Retail Invoice List"
+        onCreateClick={() => onBack?.()}
+      />
+
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
 
         {/* ═══════════════ ACCORDION SECTIONS ═══════════════ */}
-        <Accordion type="multiple" defaultValue={["general", "address"]} className="space-y-4">
-
-          {/* ── GENERAL ── */}
-          <AccordionItem
-            value="general"
-            className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-blue-50/30 transition-colors [&>svg]:text-[#004687]">
-              <AccordionLabel icon={FileText} title="General" />
-            </AccordionTrigger>
-            <AccordionContent className="px-6 pb-6 pt-2 h-full">
+        <SectionCard title="Invoice Information" icon={FileText}>
               {/* Row 1 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <FieldLabel icon={FileText} label="Document" />
                   <SearchableCombobox
@@ -1198,6 +1429,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                     emptyText="No document found."
                     icon={<FileText size={14} />}
                     options={documentOptions}
+                    disabled={isEdit}
                   />
                 </div>
                 <div>
@@ -1267,8 +1499,8 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
               </div>
 
               {/* Row 2 */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-5 mt-5">
-                <div className="xl:col-span-2">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-4">
+                <div className="md:col-span-2">
                   <FieldLabel icon={Users} label="Customer" />
                   <SearchableCombobox
                     value={customer}
@@ -1316,6 +1548,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                     value={currency}
                     onChange={async (val) => {
                       setCurrency(val);
+                      setCurrencyName(currencies.find((c) => String(c.CurrencyID) === val)?.Currency ?? "");
                       dispatch(clearCurrencies());
                       dispatch(clearCurrencyExRate());
                       setExRate("1");
@@ -1348,7 +1581,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                   <FieldLabel icon={Globe} label="Ex. Rate" />
                   <div className="relative">
                     <InputField
-                      icon={currencyExRateLoading ? <Loader2 size={14} className="animate-spin" /> : <Globe size={14} />}
+                      adornment={currencyExRateLoading ? <Loader2 size={14} className="animate-spin" /> : undefined}
                       placeholder="1"
                       value={exRate}
                       onChange={setExRate}
@@ -1358,21 +1591,11 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                   </div>
                 </div>
               </div>
-            </AccordionContent>
-          </AccordionItem>
+        </SectionCard>
 
-          {/* ── ADDRESS ── */}
-          <AccordionItem
-            value="address"
-            className="bg-white rounded-2xl shadow-sm border overflow-hidden"
-            style={{ borderColor: BRAND_MID }}
-          >
-            <AccordionTrigger className="px-6 py-4 hover:no-underline hover:bg-blue-50/30 transition-colors [&>svg]:text-[#004687]">
-              <AccordionLabel icon={MapPin} title="Address" />
-            </AccordionTrigger>
-            <AccordionContent className="px-6 pb-6">
+        <SectionCard title="Shipping & Billing Details" icon={MapPin}>
               {/* Row 1 — GST No. + Phone No. (Shipping left, Billing right) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 <div>
                   <FieldLabel icon={Hash} label="Shipping GST No." />
                   <InputField
@@ -1414,7 +1637,7 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
               </div>
 
               {/* Row 2 — Address textareas */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 mt-5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-4">
                 <div>
                   <FieldLabel icon={MapPin} label="Shipping Address" />
                   <div className="relative">
@@ -1423,12 +1646,8 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                       placeholder="Enter Shipping Address"
                       value={shippingAddress}
                       onChange={(e) => setShippingAddress(e.target.value)}
-                      className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                      style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; }}
-                      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; }}
+                      className={textareaCls}
                     />
-                    <MapPin size={14} className="absolute left-3 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
                   </div>
                 </div>
                 <div>
@@ -1439,19 +1658,12 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
                       placeholder="Enter Billing Address"
                       value={billingAddress}
                       onChange={(e) => setBillingAddress(e.target.value)}
-                      className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                      style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                      onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; }}
-                      onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; }}
+                      className={textareaCls}
                     />
-                    <MapPin size={14} className="absolute left-3 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
                   </div>
                 </div>
               </div>
-            </AccordionContent>
-          </AccordionItem>
-
-        </Accordion>
+        </SectionCard>
 
         {/* ═══════════════ INVOICE ITEMS TABLE ═══════════════ */}
         <InvoiceItemsTable
@@ -1466,121 +1678,101 @@ const CreateRetailInvoice: React.FC<CreateRetailInvoiceProps> = ({ onBack, onSav
           loadingRowId={loadingRowId}
         />
 
-        {/* ═══════════════ FOOTER CARD ═══════════════ */}
-        <div
-          className="bg-white rounded-2xl shadow-sm border p-6"
-          style={{ borderColor: BRAND_MID }}
-        >
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-
-            {/* Left — Remarks + Checkboxes */}
-            <div className="space-y-4">
-              <div>
-                <FieldLabel icon={StickyNote} label="Remarks" />
-                <div className="relative">
-                  <textarea
-                    rows={4}
-                    placeholder="Enter Remarks"
-                    value={remarks}
-                    onChange={(e) => setRemarks(e.target.value)}
-                    className="w-full pl-9 pr-4 pt-3 pb-3 text-sm rounded-xl border bg-white transition-all outline-none resize-none placeholder:text-gray-300 text-gray-700"
-                    style={{ borderColor: "#d1dff0", boxShadow: "0 1px 3px rgba(0,70,135,0.05)" }}
-                    onFocus={(e) => { e.currentTarget.style.borderColor = BRAND; e.currentTarget.style.boxShadow = `0 0 0 3px ${BRAND}22`; }}
-                    onBlur={(e) => { e.currentTarget.style.borderColor = "#d1dff0"; e.currentTarget.style.boxShadow = "0 1px 3px rgba(0,70,135,0.05)"; }}
-                  />
-                  <StickyNote size={14} className="absolute left-3 top-3.5 pointer-events-none" style={{ color: "#93b8d8" }} />
-                </div>
-              </div>
-
-              {/* Checkboxes */}
-              <div className="flex items-center gap-6">
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <div
-                    onClick={() => setRegistered(!registered)}
-                    className={cn(
-                      "w-4 h-4 rounded border-2 flex items-center justify-center transition-all",
-                      registered ? "border-transparent" : "border-gray-300 bg-white"
-                    )}
-                    style={registered ? { background: BRAND, borderColor: BRAND } : {}}
-                  >
-                    {registered && <Check size={10} color="white" strokeWidth={3} />}
-                  </div>
-                  <span className="text-sm font-medium text-gray-600">Registered</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer select-none">
-                  <div
-                    onClick={() => setDirectPurchase(!directPurchase)}
-                    className={cn(
-                      "w-4 h-4 rounded border-2 flex items-center justify-center transition-all",
-                      directPurchase ? "border-transparent" : "border-gray-300 bg-white"
-                    )}
-                    style={directPurchase ? { background: BRAND, borderColor: BRAND } : {}}
-                  >
-                    {directPurchase && <Check size={10} color="white" strokeWidth={3} />}
-                  </div>
-                  <span className="text-sm font-medium text-gray-600">Direct Purchase</span>
-                </label>
-              </div>
+        {/* ── Remarks + Options ── */}
+        <div className={sectionCls}>
+          <SectionHeader icon={MessageSquare} title="Remarks & Options" />
+          <div className={cn(sectionBodyCls, "flex items-start gap-6")}>
+            <div className="flex-1">
+              <textarea
+                rows={3}
+                placeholder="Enter Remarks"
+                value={remarks}
+                onChange={(e) => setRemarks(e.target.value)}
+                className={textareaCls}
+              />
             </div>
-
-            {/* Right — Net Amount */}
-            <div className="flex flex-col justify-end space-y-3">
-              <div className="border-t pt-3" style={{ borderColor: BRAND_MID }} />
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5 text-base font-bold" style={{ color: BRAND }}>
-                  <DollarSign size={15} style={{ color: BRAND }} />
-                  Net Amount
-                </div>
-                <span className="text-gray-300 text-sm">:</span>
-                <span className="text-2xl font-bold text-gray-800 tabular-nums">
-                  {netAmount}
-                </span>
-              </div>
+            <div className="flex items-center gap-6 pt-2 shrink-0">
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={registered}
+                  onChange={(e) => setRegistered(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#004687] dark:accent-blue-500 dark:[color-scheme:dark] cursor-pointer"
+                />
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Registered</span>
+              </label>
+              <label className="flex items-center gap-2 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={directPurchase}
+                  onChange={(e) => setDirectPurchase(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#004687] dark:accent-blue-500 dark:[color-scheme:dark] cursor-pointer"
+                />
+                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Direct Purchase</span>
+              </label>
             </div>
           </div>
         </div>
 
-        {/* ═══════════════ ACTION BUTTONS ═══════════════ */}
-        <div className="flex justify-end gap-3 pb-8">
+        {/* ── Amount Summary ── */}
+        <div className="flex justify-end">
+          <div className="rounded-xl border border-[#004687]/20 dark:border-blue-800/50 bg-gradient-to-br from-[#004687]/5 to-[#6F8FAF]/5 dark:from-slate-900 dark:to-slate-900 shadow-sm px-6 py-4 min-w-[320px]">
+            <div className="flex items-center justify-between gap-8">
+              <p className="text-[13px] font-bold text-[#004687] dark:text-blue-400 uppercase tracking-widest">Net Amount</p>
+              <span className="text-slate-400 dark:text-slate-500 text-[13px]">:</span>
+              <p className="text-[20px] font-bold text-[#004687] dark:text-blue-400 font-mono min-w-[90px] text-right">
+                {netAmount}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* ── Footer ── */}
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+          <Info size={10} /> All required fields must be filled before submission
+        </p>
+        <div className="flex items-center gap-2">
           <button
-            onClick={handleClear}
-            disabled={saveRetailInvoiceLoading}
-            className="flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all hover:shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-            style={{ borderColor: BRAND, color: BRAND, background: "white" }}
-            onMouseEnter={(e) => { if (!saveRetailInvoiceLoading) e.currentTarget.style.background = BRAND_LIGHT; }}
-            onMouseLeave={(e) => { e.currentTarget.style.background = "white"; }}
+            type="button"
+            onClick={() => onBack?.()}
+            className="h-9 px-5 text-[13px] font-medium border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg flex items-center transition-colors cursor-pointer"
           >
-            <RefreshCw size={15} />
+            Cancel
+          </button>
+          <button
+            type="button"
+            onClick={handleClear}
+            disabled={saveRetailInvoiceLoading || updateRetailInvoiceLoading}
+            className={cn("h-9 px-5 text-[13px] font-medium rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed", amberBtnCls)}
+          >
+            <RefreshCw size={13} />
             Clear
           </button>
           <button
+            type="button"
             onClick={handleSubmit}
-            disabled={saveRetailInvoiceLoading}
-            className={cn(
-              "flex items-center gap-2 px-8 py-2.5 rounded-xl text-sm font-bold text-white shadow-lg transition-all hover:shadow-xl hover:opacity-90",
-              saveRetailInvoiceLoading && "opacity-70 cursor-not-allowed"
-            )}
-            style={{ background: BRAND }}
+            disabled={saveRetailInvoiceLoading || updateRetailInvoiceLoading}
+            className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
-            {saveRetailInvoiceLoading ? (
+            {saveRetailInvoiceLoading || updateRetailInvoiceLoading ? (
               <>
-                <Loader2 size={15} className="animate-spin" />
+                <span className="w-3.5 h-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
                 Saving…
               </>
             ) : (
               <>
-                <Save size={15} />
-                Submit
+                <Save size={13} />
+                {isEdit ? "Update" : "Submit"}
               </>
             )}
           </button>
         </div>
-
       </div>
-
+      </div>
     </div>
   );
 };
 
 export default CreateRetailInvoice;
-  

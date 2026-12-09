@@ -286,6 +286,12 @@ export interface CreateNewBankParams {
     finYearId?: number;            // default 2
 }
 
+export interface DeleteBankParams {
+    bankId: number;
+    companyId?: number;            // default 1
+    finYearId?: number;            // default 2
+}
+
 // ─── State ────────────────────────────────────────────────────────────────────
 
 export interface BankState {
@@ -320,6 +326,10 @@ export interface BankState {
     createBankLoading: boolean;
     createBankError: string | null;
     createBankSuccess: boolean;
+
+    deleteBankLoading: boolean;
+    deleteBankError: string | null;
+    deleteBankSuccess: boolean;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -356,6 +366,10 @@ const initialState: BankState = {
     createBankLoading: false,
     createBankError: null,
     createBankSuccess: false,
+
+    deleteBankLoading: false,
+    deleteBankError: null,
+    deleteBankSuccess: false,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -686,6 +700,48 @@ export const createNewBank = createAsyncThunk<
     }
 );
 
+// 6. DeleteBank — POST with BankID in query string, no body. Response is bare `1` on success, `2` if related entries exist.
+export const deleteBank = createAsyncThunk<
+    void,
+    DeleteBankParams,
+    { state: RootState; rejectValue: string }
+>(
+    "bank/deleteBank",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = `https://erp.glitzit.com/service/api/Bank/DeleteBank?BankID=${params.bankId}`;
+
+            const response = await fetch(url, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const text = (await response.text()).trim();
+            if (text === "2") {
+                return rejectWithValue("Deletion is not possible. related entries exist");
+            }
+            if (text !== "1") {
+                return rejectWithValue(text || "Failed to delete bank.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 const bankSlice = createSlice({
     name: "bank",
     initialState,
@@ -721,6 +777,10 @@ const bankSlice = createSlice({
         clearCreateBankStatus(state) {
             state.createBankError = null;
             state.createBankSuccess = false;
+        },
+        clearDeleteBankStatus(state) {
+            state.deleteBankError = null;
+            state.deleteBankSuccess = false;
         },
         resetBank() {
             return initialState;
@@ -840,6 +900,23 @@ const bankSlice = createSlice({
             .addCase(createNewBank.rejected, (state, action) => {
                 state.createBankLoading = false;
                 state.createBankError = action.payload ?? "Unknown error";
+            })
+
+            // DeleteBank
+            .addCase(deleteBank.pending, (state) => {
+                state.deleteBankLoading = true;
+                state.deleteBankError = null;
+                state.deleteBankSuccess = false;
+            })
+            .addCase(deleteBank.fulfilled, (state, action) => {
+                state.deleteBankLoading = false;
+                state.deleteBankSuccess = true;
+                // Remove the deleted bank from the list right away
+                state.bankList = state.bankList.filter((b) => b.BankID !== action.meta.arg.bankId);
+            })
+            .addCase(deleteBank.rejected, (state, action) => {
+                state.deleteBankLoading = false;
+                state.deleteBankError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -855,6 +932,7 @@ export const {
     clearDocumentMLists,
     clearDuplicateCheck,
     clearCreateBankStatus,
+    clearDeleteBankStatus,
     resetBank,
 } = bankSlice.actions;
 

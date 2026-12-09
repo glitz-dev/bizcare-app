@@ -19,15 +19,21 @@ import {
     Receipt,
     MessageSquare,
     ScrollText,
-    CheckSquare,
+    Hash,
+    Building2,
+    ReceiptText,
+    Warehouse,
+    Landmark,
+    ShieldCheck,
+    Percent,
+    Tag,
+    RefreshCw,
+    PackageX,
+    SlidersHorizontal,
+    Eye,
 } from "lucide-react";
+import { PageHeader } from "@/common/PageHeader";
 
-import {
-    Accordion,
-    AccordionContent,
-    AccordionItem,
-    AccordionTrigger,
-} from "@/components/ui/accordion";
 import { DataTable } from "../common/DataTable";
 import type { Column } from "react-data-grid";
 import {
@@ -52,6 +58,9 @@ import {
     fetchItemUnits,
     type ItemUnit,
     SelectedPO,
+    fetchPreviousPurchaseDetails,
+    clearPreviousPurchaseDetails,
+    type PreviousPurchaseDetail,
 } from "@/store/features/inventory/procurement/purchaseOrderSlice";
 import { useDispatch, useSelector } from "react-redux";
 import {
@@ -140,27 +149,31 @@ interface POItem {
     // Column 36
     previousPurchases: string;
     ItemID: number;
-    // ── Indent linkage fields (FIX: stored per-item so multi-indent works) ──
+    // ── Indent linkage fields (stored per-item so multi-indent works) ──
     IndentDetailID: number | null;
     IndentMasterID: number | null;
     IndentNo: string;
     BatchID: number;
 }
 
+// ─── Helper: round to 2 decimals (removes floating-point noise) ──────────────
+
+const r2 = (n: number): number => Math.round(((n || 0) + Number.EPSILON) * 100) / 100;
+
 // ─── Helper: derive computed fields ──────────────────────────────────────────
 
 function computeItem(item: POItem): POItem {
     const baseAmount = (item.Quantity || 0) * (item.netPriceRate || 0);
-    const discountAmount = baseAmount * ((item.discountPercent || 0) / 100);
-    const grossAmount = baseAmount - discountAmount;
-    const taxRate = grossAmount * ((item.taxPercent || 0) / 100);
-    const netAmount = grossAmount + taxRate;
-    const sgstAmount = grossAmount * ((item.sgstPercent || 0) / 100);
-    const cgstAmount = grossAmount * ((item.cgstPercent || 0) / 100);
-    const igstAmount = grossAmount * ((item.igstPercent || 0) / 100);
-    const utgstAmount = grossAmount * ((item.utgstPercent || 0) / 100);
-    const vatAmount = grossAmount * ((item.vat || 0) / 100);
-    const cessAmount = grossAmount * ((item.cessPercent || 0) / 100);
+    const discountAmount = r2(baseAmount * ((item.discountPercent || 0) / 100));
+    const grossAmount = r2(baseAmount - discountAmount);
+    const taxRate = r2(grossAmount * ((item.taxPercent || 0) / 100));
+    const netAmount = r2(grossAmount + taxRate);
+    const sgstAmount = r2(grossAmount * ((item.sgstPercent || 0) / 100));
+    const cgstAmount = r2(grossAmount * ((item.cgstPercent || 0) / 100));
+    const igstAmount = r2(grossAmount * ((item.igstPercent || 0) / 100));
+    const utgstAmount = r2(grossAmount * ((item.utgstPercent || 0) / 100));
+    const vatAmount = r2(grossAmount * ((item.vat || 0) / 100));
+    const cessAmount = r2(grossAmount * ((item.cessPercent || 0) / 100));
 
     return {
         ...item,
@@ -177,11 +190,65 @@ function computeItem(item: POItem): POItem {
     };
 }
 
+// ─── Shared styles ────────────────────────────────────────────────────────────
+
+const fieldCls =
+    "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg " +
+    "focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 " +
+    "placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+
+const textareaCls =
+    "w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg resize-none " +
+    "focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 " +
+    "placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all";
+
+const cellInputCls =
+    "h-7 w-full px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 " +
+    "focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500";
+
+// ─── Section card (gradient header, same look as Purchase Return) ─────────────
+
+function SectionCard({
+    icon,
+    title,
+    action,
+    children,
+}: {
+    icon: React.ReactNode;
+    title: string;
+    action?: React.ReactNode;
+    children: React.ReactNode;
+}) {
+    return (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50">
+                <div className="flex items-center gap-2">
+                    <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+                        {icon}
+                    </div>
+                    <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+                        {title}
+                    </span>
+                </div>
+                {action}
+            </div>
+            {children}
+        </div>
+    );
+}
+
 // ─── Field Components ─────────────────────────────────────────────────────────
 
-function Label({ children }: { children: React.ReactNode }) {
+function Label({
+    children,
+    icon,
+}: {
+    children: React.ReactNode;
+    icon?: React.ReactNode;
+}) {
     return (
-        <label className="block text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
+        <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5">
+            {icon && <span className="text-[#004687] dark:text-blue-400">{icon}</span>}
             {children}
         </label>
     );
@@ -209,10 +276,7 @@ function Input({
             value={value}
             readOnly={readOnly}
             onChange={(e) => onChange?.(e.target.value)}
-            className={`w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg
-        focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400
-        placeholder:text-slate-300 read-only:bg-slate-50 read-only:text-slate-400
-        transition-all ${className}`}
+            className={`${fieldCls} read-only:bg-slate-50 dark:read-only:bg-slate-800/50 read-only:text-slate-400 dark:read-only:text-slate-500 ${className}`}
         />
     );
 }
@@ -233,9 +297,7 @@ function SelectField({
             <select
                 value={value ?? ""}
                 onChange={(e) => onChange?.(e.target.value)}
-                className="w-full h-9 px-3 pr-8 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg
-          focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400
-          appearance-none transition-all"
+                className={`${fieldCls} pr-8 appearance-none`}
             >
                 <option value="" disabled>
                     {placeholder}
@@ -248,7 +310,7 @@ function SelectField({
             </select>
             <ChevronDown
                 size={13}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500 pointer-events-none"
             />
         </div>
     );
@@ -268,9 +330,9 @@ function TextCell({
     minWidth?: string;
 }) {
     return (
-        <td className={`px-1 py-1 ${minWidth}`}>
+        <td className={`px-1 py-1.5 ${minWidth}`}>
             <input
-                className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                className={cellInputCls}
                 placeholder={placeholder}
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
@@ -291,11 +353,11 @@ function NumberCell({
     minWidth?: string;
 }) {
     return (
-        <td className={`px-1 py-1 ${minWidth}`}>
+        <td className={`px-1 py-1.5 ${minWidth}`}>
             <input
                 type="number"
                 readOnly={readOnly}
-                className={`w-full h-7 px-2 border border-slate-200 rounded text-[12px] text-right focus:outline-none focus:ring-1 focus:ring-sky-400 ${readOnly ? "bg-slate-50 text-slate-500 cursor-default" : "bg-white"}`}
+                className={`${cellInputCls} text-right ${readOnly ? "bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 cursor-default" : ""}`}
                 placeholder="0"
                 value={value || ""}
                 onChange={(e) => onChange?.(parseFloat(e.target.value) || 0)}
@@ -307,19 +369,22 @@ function NumberCell({
 function ReadonlyCell({
     value,
     minWidth = "min-w-[80px]",
+    highlight = false,
 }: {
     value: string | number;
     minWidth?: string;
+    highlight?: boolean;
 }) {
     const display =
         typeof value === "number"
             ? value.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
             : value;
     return (
-        <td className={`px-1 py-1 ${minWidth}`}>
-            <div className="w-full h-7 px-2 border border-slate-100 rounded text-[12px] text-right bg-slate-50 text-slate-500 flex items-center justify-end tabular-nums">
-                {display}
-            </div>
+        <td className={`px-2 py-1.5 text-right text-[12px] tabular-nums ${minWidth} ${highlight
+            ? "font-semibold text-[#004687] dark:text-blue-400"
+            : "font-medium text-slate-500 dark:text-slate-400"
+            }`}>
+            {display}
         </td>
     );
 }
@@ -371,10 +436,10 @@ function BillUnitCell({
     );
 
     return (
-        <td className="px-1 py-1 min-w-[90px]">
+        <td className="px-1 py-1.5 min-w-[90px]">
             <input
                 ref={inputRef}
-                className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                className={cellInputCls}
                 placeholder="Bill Unit"
                 value={search}
                 onChange={(e) => {
@@ -386,12 +451,12 @@ function BillUnitCell({
             {open && filtered.length > 0 && createPortal(
                 <div
                     style={dropdownStyle}
-                    className="bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto"
+                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-48 overflow-y-auto"
                 >
                     {filtered.map((u) => (
                         <div
                             key={u.UnitID}
-                            className="px-3 py-1.5 text-[12px] text-slate-700 hover:bg-sky-50 cursor-pointer"
+                            className="px-3 py-1.5 text-[12px] text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-blue-900/30 cursor-pointer"
                             onMouseDown={(e) => {
                                 e.preventDefault();
                                 onChange(u.ItemUnitName);
@@ -452,6 +517,141 @@ const PO_COLUMNS: { label: string; required?: boolean }[] = [
     { label: "" },               // delete action
 ];
 
+// ─── Purchase History Modal ───────────────────────────────────────────────────
+
+interface PurchaseHistoryModalProps {
+    open: boolean;
+    onClose: () => void;
+    itemName: string;
+    rows: PreviousPurchaseDetail[];
+    loading: boolean;
+    error: string | null;
+}
+
+function PurchaseHistoryModal({
+    open,
+    onClose,
+    itemName,
+    rows,
+    loading,
+    error,
+}: PurchaseHistoryModalProps) {
+    if (!open) return null;
+
+    const headers = [
+        { label: "Sl No.", align: "text-center" },
+        { label: "Date", align: "text-left" },
+        { label: "Inv No.", align: "text-left" },
+        { label: "Supplier", align: "text-left" },
+        { label: "Item", align: "text-left" },
+        { label: "Rate", align: "text-right" },
+        { label: "Unit", align: "text-left" },
+        { label: "Qty.", align: "text-right" },
+    ];
+
+    return (
+        <div
+            className="fixed inset-0 z-50 flex items-center justify-center"
+            style={{ backgroundColor: "rgba(0,0,0,0.5)" }}
+            onClick={onClose}
+        >
+            <div
+                className="bg-white dark:bg-slate-900 dark:border dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden flex flex-col"
+                style={{ minWidth: 560, maxWidth: 900, width: "90%", maxHeight: "85vh" }}
+                onClick={(e) => e.stopPropagation()}
+            >
+                {/* Header */}
+                <div className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff]">
+                    <div className="flex items-center gap-3">
+                        <div
+                            className="flex items-center justify-center rounded-lg flex-shrink-0"
+                            style={{ width: 32, height: 32, background: "rgba(255,255,255,0.15)" }}
+                        >
+                            <Eye size={16} color="#fff" />
+                        </div>
+                        <div>
+                            <p className="text-white font-medium text-[13px] tracking-widest uppercase">
+                                Purchase History
+                            </p>
+                            {itemName && (
+                                <p className="text-white/60 text-[11px] mt-0.5">{itemName}</p>
+                            )}
+                        </div>
+                    </div>
+                    <button
+                        onClick={onClose}
+                        className="flex items-center justify-center rounded-lg transition-colors"
+                        style={{ width: 28, height: 28, background: "rgba(255,255,255,0.12)" }}
+                    >
+                        <X size={13} color="#fff" />
+                    </button>
+                </div>
+
+                {/* Body */}
+                <div className="overflow-auto flex-1">
+                    {loading ? (
+                        <div className="flex flex-col items-center justify-center py-14 gap-2.5">
+                            <div className="w-6 h-6 border-2 border-blue-200 border-t-blue-600 rounded-full animate-spin" />
+                            <p className="text-[13px] text-slate-400 font-medium">
+                                Loading purchase history…
+                            </p>
+                        </div>
+                    ) : error ? (
+                        <div className="flex flex-col items-center justify-center py-14 gap-1.5">
+                            <div className="w-9 h-9 rounded-full bg-red-50 dark:bg-red-500/10 flex items-center justify-center mb-1">
+                                <X size={16} color="#E24B4A" />
+                            </div>
+                            <p className="text-[13px] font-medium text-red-500">Something went wrong</p>
+                            <p className="text-[12px] text-slate-400">{error}</p>
+                        </div>
+                    ) : (
+                        <table className="w-full border-collapse text-[12px]">
+                            <thead>
+                                <tr className="bg-[#004687]/5 dark:bg-blue-900/20">
+                                    {headers.map((h) => (
+                                        <th
+                                            key={h.label}
+                                            className={`px-4 py-2.5 ${h.align} font-medium whitespace-nowrap text-[#004687]/70 dark:text-blue-300/80 border-b-[0.5px] border-[#004687]/10 dark:border-blue-800/30`}
+                                            style={{ fontSize: 10, letterSpacing: "0.06em", textTransform: "uppercase" }}
+                                        >
+                                            {h.label}
+                                        </th>
+                                    ))}
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {rows.length === 0 ? (
+                                    <tr>
+                                        <td colSpan={headers.length} className="text-center py-10 text-slate-400 text-[12px]">
+                                            No previous purchases found for this item.
+                                        </td>
+                                    </tr>
+                                ) : (
+                                    rows.map((r, idx) => (
+                                        <tr
+                                            key={`${r.InvoiceNo}-${idx}`}
+                                            className="border-b border-slate-100 dark:border-slate-700 hover:bg-sky-50/50 dark:hover:bg-blue-900/30 transition-colors"
+                                        >
+                                            <td className="px-4 py-2.5 text-center text-slate-400 text-[11px]">{idx + 1}</td>
+                                            <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">{r.InvoiceDate}</td>
+                                            <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">{r.InvoiceNo}</td>
+                                            <td className="px-4 py-2.5 text-slate-800 dark:text-slate-100 font-medium">{r.Supplier}</td>
+                                            <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{r.ItemName}</td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-200">{r.PurchaseRate}</td>
+                                            <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200">{r.Unit}</td>
+                                            <td className="px-4 py-2.5 text-right tabular-nums text-slate-700 dark:text-slate-200">{r.Quantity}</td>
+                                        </tr>
+                                    ))
+                                )}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 interface CreatePurchaseOrderFormProps {
@@ -465,13 +665,6 @@ export default function CreatePurchaseOrderForm({
     onSubmit,
     editData,
 }: CreatePurchaseOrderFormProps) {
-    const [openSections, setOpenSections] = useState<string[]>([
-        "general",
-        "poFromIndent",
-        "po",
-        "forwarding",
-    ]);
-
     const {
         purchaseOrderDocuments,
         invoiceTaxTypes,
@@ -489,6 +682,9 @@ export default function CreatePurchaseOrderForm({
         selectedIndentItemsLoading,
         selectedIndentItemsError,
         itemUnits,
+        previousPurchaseDetails,
+        previousPurchaseDetailsLoading,
+        previousPurchaseDetailsError,
     } = useSelector((state: RootState) => state.purchaseOrder);
 
     const { itemCategories, itemSubCategories } = useSelector(
@@ -587,7 +783,7 @@ export default function CreatePurchaseOrderForm({
     }, [itemCategories, category]);
 
 
-    // Auto-add item to main PO table when fetchSelectedItemForPR returns data
+    // Build POItems from the saved PO when opening in edit mode
     const buildItemsFromEditData = (po: SelectedPO): POItem[] =>
         po.LstPurchaseOrderDetails.map((d, idx) =>
             computeItem({
@@ -599,11 +795,13 @@ export default function CreatePurchaseOrderForm({
                 spec: d.Spec ?? "",
                 IndentQty: d.IndentQty ?? 0,
                 Quantity: d.Quantity ?? 0,
-                billQty: d.BillQty ?? 0,
+                // FIX: fall back to Quantity if BillQty is null/0
+                billQty: d.BillQty || d.Quantity || 0,
                 PurchaseRate: d.PurchaseRate ?? 0,
                 RequiredDate: d.RequiredDate ? d.RequiredDate.split("T")[0] : "",
                 Unit: d.Unit ?? "",
-                BillUnit: d.BillUnit ?? "",
+                // FIX: fall back to purchase unit if BillUnit is null/empty
+                BillUnit: d.BillUnit || d.Unit || "",
                 um: d.Unit ?? "",
                 sales: String(d.SalesRate ?? ""),
                 mrp: d.Mrp ?? 0,
@@ -630,7 +828,8 @@ export default function CreatePurchaseOrderForm({
                 previousPurchases: "",
                 ItemID: d.ItemID ?? 0,
                 IndentDetailID: d.IndentDetailID ?? null,
-                IndentMasterID: d.IndentMasterID ?? null,
+                // FIX: fall back to the header-level IndentID if the detail row has none
+                IndentMasterID: d.IndentMasterID ?? po.IndentID ?? null,
                 IndentNo: "",
                 BatchID: d.BatchID ?? 0,
             })
@@ -663,6 +862,19 @@ export default function CreatePurchaseOrderForm({
         );
     };
 
+    const [historyModalOpen, setHistoryModalOpen] = useState(false);
+    const [historyItemName, setHistoryItemName] = useState("");
+
+    const showPreviousPurchases = (itemID: number, itemName: string) => {
+        setHistoryItemName(itemName);
+        setHistoryModalOpen(true);
+        dispatch(fetchPreviousPurchaseDetails({ itemID }));
+    };
+
+    const closeHistoryModal = () => {
+        setHistoryModalOpen(false);
+        dispatch(clearPreviousPurchaseDetails());
+    };
 
     // ─── Indent Details Modal ─────────────────────────────────────────────────
 
@@ -692,7 +904,7 @@ export default function CreatePurchaseOrderForm({
                 onClick={onClose}
             >
                 <div
-                    className="bg-white rounded-xl shadow-2xl overflow-hidden flex flex-col"
+                    className="bg-white dark:bg-slate-900 dark:border dark:border-slate-700 rounded-xl shadow-2xl overflow-hidden flex flex-col"
                     style={{
                         minWidth: 560,
                         maxWidth: 780,
@@ -703,8 +915,7 @@ export default function CreatePurchaseOrderForm({
                 >
                     {/* Header */}
                     <div
-                        className="flex items-center justify-between px-5 py-3.5"
-                        style={{ background: "#1565C0" }}
+                        className="flex items-center justify-between px-5 py-3.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff]"
                     >
                         <div className="flex items-center gap-3">
                             <div
@@ -753,7 +964,7 @@ export default function CreatePurchaseOrderForm({
                             </div>
                         ) : error ? (
                             <div className="flex flex-col items-center justify-center py-14 gap-1.5">
-                                <div className="w-9 h-9 rounded-full bg-red-50 flex items-center justify-center mb-1">
+                                <div className="w-9 h-9 rounded-full bg-red-50 dark:bg-red-500/10 flex items-center justify-center mb-1">
                                     <X size={16} color="#E24B4A" />
                                 </div>
                                 <p className="text-[13px] font-medium text-red-500">
@@ -764,36 +975,34 @@ export default function CreatePurchaseOrderForm({
                         ) : (
                             <table className="w-full border-collapse text-[12px]">
                                 <thead>
-                                    <tr style={{ background: "#E6F1FB" }}>
+                                    <tr className="bg-[#004687]/5 dark:bg-blue-900/20">
                                         {[
                                             { label: "#", icon: null },
                                             {
                                                 label: "Particulars",
-                                                icon: <FileText size={11} color="#185FA5" />,
+                                                icon: <FileText size={11} className="text-[#004687]/70 dark:text-blue-300/80" />,
                                             },
                                             {
                                                 label: "Specifications",
-                                                icon: <ClipboardList size={11} color="#185FA5" />,
+                                                icon: <ClipboardList size={11} className="text-[#004687]/70 dark:text-blue-300/80" />,
                                             },
                                             {
                                                 label: "Quantity",
-                                                icon: <Plus size={11} color="#185FA5" />,
+                                                icon: <Plus size={11} className="text-[#004687]/70 dark:text-blue-300/80" />,
                                             },
                                             {
                                                 label: "Stock",
-                                                icon: <ShoppingCart size={11} color="#185FA5" />,
+                                                icon: <ShoppingCart size={11} className="text-[#004687]/70 dark:text-blue-300/80" />,
                                             },
                                             { label: "Add", icon: null },
                                         ].map(({ label, icon }, i) => (
                                             <th
                                                 key={i}
-                                                className="px-4 py-2.5 text-left font-medium whitespace-nowrap"
+                                                className="px-4 py-2.5 text-left font-medium whitespace-nowrap text-[#004687]/70 dark:text-blue-300/80 border-b-[0.5px] border-[#004687]/10 dark:border-blue-800/30"
                                                 style={{
                                                     fontSize: 10,
                                                     letterSpacing: "0.06em",
                                                     textTransform: "uppercase",
-                                                    color: "#185FA5",
-                                                    borderBottom: "0.5px solid #B5D4F4",
                                                 }}
                                             >
                                                 <span className="flex items-center gap-1.5">
@@ -818,28 +1027,28 @@ export default function CreatePurchaseOrderForm({
                                         items.map((row, idx) => (
                                             <tr
                                                 key={idx}
-                                                className="border-b border-slate-100 hover:bg-sky-50/50 transition-colors"
+                                                className="border-b border-slate-100 dark:border-slate-700 hover:bg-sky-50/50 dark:hover:bg-blue-900/30 transition-colors"
                                             >
                                                 <td className="px-4 py-2.5 text-slate-400 text-[11px]">
                                                     {idx + 1}
                                                 </td>
-                                                <td className="px-4 py-2.5 text-slate-800 font-medium">
+                                                <td className="px-4 py-2.5 text-slate-800 dark:text-slate-100 font-medium">
                                                     {row.ItemName}
                                                 </td>
                                                 <td className="px-4 py-2.5">
                                                     {row.Spec ? (
-                                                        <span className="inline-block text-[11px] text-slate-500 rounded px-2 py-0.5 bg-slate-50 border border-slate-200">
+                                                        <span className="inline-block text-[11px] text-slate-500 dark:text-slate-400 rounded px-2 py-0.5 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700">
                                                             {row.Spec}
                                                         </span>
                                                     ) : (
-                                                        <span className="text-slate-300 text-[11px]">
+                                                        <span className="text-slate-300 dark:text-slate-600 text-[11px]">
                                                             —
                                                         </span>
                                                     )}
                                                 </td>
                                                 <td className="px-4 py-2.5">
-                                                    <span className="flex items-center gap-1.5 text-slate-700 tabular-nums">
-                                                        <ShoppingCart size={12} color="#185FA5" />
+                                                    <span className="flex items-center gap-1.5 text-slate-700 dark:text-slate-200 tabular-nums">
+                                                        <ShoppingCart size={12} className="text-[#004687]/70 dark:text-blue-300/80" />
                                                         {row.Quantity ?? 0}
                                                     </span>
                                                 </td>
@@ -935,15 +1144,14 @@ export default function CreatePurchaseOrderForm({
                     </div>
 
                     {/* Footer */}
-                    <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 bg-slate-50">
+                    <div className="flex items-center justify-between px-5 py-3 border-t border-slate-100 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50">
                         <p className="flex items-center gap-1.5 text-[11px] text-slate-400">
                             <FileText size={12} />
                             Select items to add to the purchase order
                         </p>
                         <button
                             onClick={onClose}
-                            className="px-4 py-1.5 text-[12px] font-medium text-white rounded-lg transition-all cursor-pointer"
-                            style={{ background: "#1565C0" }}
+                            className="px-4 py-1.5 text-[12px] font-medium text-white rounded-lg transition-all cursor-pointer bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff]"
                         >
                             Close
                         </button>
@@ -968,7 +1176,7 @@ export default function CreatePurchaseOrderForm({
                     </div>
                 ),
                 renderCell: ({ rowIdx }) => (
-                    <div className="flex items-center justify-center text-slate-600 font-medium">
+                    <div className="flex items-center justify-center text-slate-600 dark:text-slate-300 font-medium">
                         {rowIdx + 1}
                     </div>
                 ),
@@ -1042,7 +1250,7 @@ export default function CreatePurchaseOrderForm({
                         <input
                             type="checkbox"
                             checked={checkedIndentIds.has(row.IndentMasterID)}
-                            className="w-4 h-4 rounded border-slate-300 accent-sky-500 cursor-pointer"
+                            className="w-4 h-4 rounded border-slate-300 dark:border-slate-600 accent-sky-500 cursor-pointer"
                             onChange={async () => {
                                 toggleIndentChecked(row.IndentMasterID);
                                 if (!checkedIndentIds.has(row.IndentMasterID)) {
@@ -1058,7 +1266,7 @@ export default function CreatePurchaseOrderForm({
                                     if (fetchSelectedIndentForPR.fulfilled.match(result)) {
                                         const data = result.payload as SelectedIndentForPR[];
                                         if (data && data.length > 0) {
-                                            // FIX: store IndentDetailID, IndentMasterID, IndentNo, BatchID
+                                            // Store IndentDetailID, IndentMasterID, IndentNo, BatchID
                                             // on each POItem so multi-indent payload is built correctly
                                             const newItems: POItem[] = data.map((pr, idx) =>
                                                 computeItem({
@@ -1140,7 +1348,7 @@ export default function CreatePurchaseOrderForm({
                 renderCell: ({ row }) => (
                     <div className="flex items-center justify-center">
                         <button
-                            className="p-1.5 text-sky-600 hover:text-sky-800 hover:bg-sky-50 rounded-md transition-colors cursor-pointer"
+                            className="p-1.5 text-sky-600 dark:text-sky-400 hover:text-sky-800 dark:hover:text-sky-300 hover:bg-sky-50 dark:hover:bg-blue-900/30 rounded-md transition-colors cursor-pointer"
                             title="Select Items"
                             onClick={() => showSelectedIndentDetails(row)}
                         >
@@ -1222,7 +1430,7 @@ export default function CreatePurchaseOrderForm({
             cessAmount: 0,
             previousPurchases: "",
             ItemID: 0,
-            // FIX: empty item has no indent linkage
+            // empty item has no indent linkage
             IndentDetailID: null,
             IndentMasterID: null,
             IndentNo: "",
@@ -1254,9 +1462,17 @@ export default function CreatePurchaseOrderForm({
     // ─── Footer totals ────────────────────────────────────────────────────────
 
     const totalNetQty = items.reduce((s, i) => s + (i.Quantity || 0), 0);
-    const totalGrossAmount = items.reduce((s, i) => s + (i.grossAmount || 0), 0);
-    const totalTaxAmount = items.reduce((s, i) => s + (i.taxRate || 0), 0);
-    const totalNetAmount = items.reduce((s, i) => s + (i.netAmount || 0), 0);
+    const totalGrossAmount = r2(items.reduce((s, i) => s + (i.grossAmount || 0), 0));
+    const totalTaxAmount = r2(items.reduce((s, i) => s + (i.taxRate || 0), 0));
+    const totalNetAmount = r2(items.reduce((s, i) => s + (i.netAmount || 0), 0));
+
+    // Edit mode: show the saved NetAmount until the user changes the items,
+    // then fall back to the live recomputed total.
+    const [initialItems] = useState(items);
+    const displayNetAmount =
+        isEditMode && items === initialItems
+            ? editData?.NetAmount ?? totalNetAmount
+            : totalNetAmount;
 
     const handleClear = () => {
         setSupplier("");
@@ -1285,9 +1501,8 @@ export default function CreatePurchaseOrderForm({
             return;
         }
 
-        // ─── Resolve IDs from Redux data ─────────────────────────────────────
+        // ─── Resolve IDs from Redux data (fall back to editData in edit mode) ─
         const selectedSupplier = suppliers.find((s) => s.SupplierName === supplier);
-        // FIX: fall back to defaultStore if stores[] lookup misses
         const selectedStore =
             stores.find((s) => s.StoreName === store) ||
             defaultStore.find((s) => s.StoreName === store);
@@ -1295,30 +1510,34 @@ export default function CreatePurchaseOrderForm({
         const selectedSubCategory = itemSubCategories.find(
             (sc) => sc.SubCategoryName === subCategory
         );
-        // FIX: use allInvoiceTaxTypes for both lookup and fallback (same array)
-        const selectedTaxType =
-            allInvoiceTaxTypes.find((t) => t.InvoiceTaxType === invoiceTaxType) ??
-            allInvoiceTaxTypes[0];
+
+        // FIX: no silent fallback to allInvoiceTaxTypes[0]. Look up by name;
+        // in edit mode, if the type is unchanged, reuse the order's own ID.
+        const selectedTaxType = allInvoiceTaxTypes.find(
+            (t) => t.InvoiceTaxType === invoiceTaxType
+        );
+        const invoiceTaxTypeID =
+            isEditMode && invoiceTaxType === editData!.InvoiceTaxType
+                ? editData!.InvoiceTaxTypeID
+                : selectedTaxType?.InvoiceTaxTypeID ?? 0;
 
         const document = purchaseOrderDocuments[0];
 
-        // ─── Calculate totals ────────────────────────────────────────────────
+        // ─── Calculate totals (rounded to 2 decimals) ────────────────────────
         const totalQty = items.reduce((sum, i) => sum + (i.Quantity || 0), 0);
-        const grossAmt = items.reduce((sum, i) => sum + (i.grossAmount || 0), 0);
-        const taxAmt = items.reduce((sum, i) => sum + (i.taxRate || 0), 0);
-        const netAmt = items.reduce((sum, i) => sum + (i.netAmount || 0), 0);
+        const grossAmt = r2(items.reduce((sum, i) => sum + (i.grossAmount || 0), 0));
+        const taxAmt = r2(items.reduce((sum, i) => sum + (i.taxRate || 0), 0));
+        const netAmt = r2(items.reduce((sum, i) => sum + (i.netAmount || 0), 0));
 
-        const totalCGST = items.reduce((sum, i) => sum + (i.cgstAmount || 0), 0);
-        const totalSGST = items.reduce((sum, i) => sum + (i.sgstAmount || 0), 0);
-        const totalIGST = items.reduce((sum, i) => sum + (i.igstAmount || 0), 0);
-        const totalUTGST = items.reduce((sum, i) => sum + (i.utgstAmount || 0), 0);
-        const totalVAT = items.reduce((sum, i) => sum + (i.vatAmount || 0), 0);
-        const totalCESS = items.reduce((sum, i) => sum + (i.cessAmount || 0), 0);
-        const totalDiscount = items.reduce((sum, i) => sum + (i.discountAmount || 0), 0);
+        const totalCGST = r2(items.reduce((sum, i) => sum + (i.cgstAmount || 0), 0));
+        const totalSGST = r2(items.reduce((sum, i) => sum + (i.sgstAmount || 0), 0));
+        const totalIGST = r2(items.reduce((sum, i) => sum + (i.igstAmount || 0), 0));
+        const totalUTGST = r2(items.reduce((sum, i) => sum + (i.utgstAmount || 0), 0));
+        const totalVAT = r2(items.reduce((sum, i) => sum + (i.vatAmount || 0), 0));
+        const totalCESS = r2(items.reduce((sum, i) => sum + (i.cessAmount || 0), 0));
+        const totalDiscount = r2(items.reduce((sum, i) => sum + (i.discountAmount || 0), 0));
 
-        // ─── FIX: derive all indent-related fields from items array ──────────
-        // This correctly handles multiple indents by reading IndentNo stored
-        // on each POItem at the time it was added from the indent table.
+        // ─── Derive all indent-related fields from items array ───────────────
         const indentItems = items.filter(
             (i) => i.IndentMasterID !== null && (i.IndentMasterID ?? 0) > 0
         );
@@ -1333,26 +1552,30 @@ export default function CreatePurchaseOrderForm({
         const uniqueIndentMasterIDs = [
             ...new Set(indentItems.map((i) => i.IndentMasterID as number)),
         ];
+
+        // First IndentMasterID used as the header-level IndentID / IndentMasterID.
+        // FIX: fall back to the order's own IndentID in edit mode.
+        const firstIndentMasterID =
+            uniqueIndentMasterIDs[0] ?? editData?.IndentID ?? null;
+
         const inpassDocumentID =
             uniqueIndentMasterIDs.length > 0
                 ? uniqueIndentMasterIDs.join(", ") + ", "
-                : "";
+                : firstIndentMasterID
+                    ? `${firstIndentMasterID}, `
+                    : "";
 
-        // First IndentMasterID used as the header-level IndentID / IndentMasterID
-        const firstIndentMasterID = uniqueIndentMasterIDs[0] ?? null;
-
-        // ─── FIX: OrderDate as ISO string, OrderDateStr as "dd-mm-yyyy" ──────
+        // ─── OrderDate as ISO string, OrderDateStr as "dd-mm-yyyy" ───────────
         const orderDateISO = new Date(orderDate).toISOString();
         const orderDateStr = orderDate.split("-").reverse().join("-"); // "21-04-2026"
 
-        // ─── FIX: ExpectedDate as ISO string, ExpectedDateStr as "dd-mm-yyyy"
+        // ─── ExpectedDate as ISO string, ExpectedDateStr as "dd-mm-yyyy" ─────
         const expectedDateISO = expectedDate ? new Date(expectedDate).toISOString() : "";
         const expectedDateStr = expectedDate
             ? expectedDate.split("-").reverse().join("-")
             : "";
 
         // ─── Build detail rows for API ───────────────────────────────────────
-        // FIX: IndentDetailID, IndentMasterID, BatchID now come from each item
         const LstPurchaseOrderDetails = items.map((item) => ({
             ItemID: item.ItemID || 0,
             ItemCode: item.ItemCode || "",
@@ -1361,45 +1584,45 @@ export default function CreatePurchaseOrderForm({
             Spec: item.spec || "",
             IndentQty: item.IndentQty || 0,
             Quantity: item.Quantity || 0,
-            BillQty: item.billQty || 0,
+            // FIX: never send an empty BillUnit / zero BillQty — fall back to
+            // the purchase unit and quantity so the server can resolve them.
+            BillQty: item.billQty || item.Quantity || 0,
             PurchaseRate: item.PurchaseRate || 0,
             RequiredDate: item.RequiredDate || "",
             Unit: item.Unit || "",
-            BillUnit: item.BillUnit || "",
+            BillUnit: item.BillUnit || item.Unit || "",
             SalesRate: parseFloat(item.sales) || 0,
             Mrp: item.mrp || 0,
             NetPurchaseRate: item.netPriceRate || 0,
             DiscountPercent: item.discountPercent || 0,
-            DiscountAmount: item.discountAmount || 0,
-            GrossAmount: item.grossAmount || 0,
+            DiscountAmount: r2(item.discountAmount),
+            GrossAmount: r2(item.grossAmount),
             TaxPercent: item.taxPercent || 0,
-            TaxAmount: item.taxRate || 0,
-            NetAmount: item.netAmount || 0,
+            TaxAmount: r2(item.taxRate),
+            NetAmount: r2(item.netAmount),
             CGSTPercent: item.cgstPercent || 0,
             SGSTPercent: item.sgstPercent || 0,
             IGSTPercent: item.igstPercent || 0,
             UTGSTPercent: item.utgstPercent || 0,
             VATPercent: item.vat || 0,
             CESSPercent: item.cessPercent || 0,
-            CGSTAmount: item.cgstAmount || 0,
-            SGSTAmount: item.sgstAmount || 0,
-            IGSTAmount: item.igstAmount || 0,
-            UTGSTAmount: item.utgstAmount || 0,
-            VATAmount: item.vatAmount || 0,
-            CESSAmount: item.cessAmount || 0,
+            CGSTAmount: r2(item.cgstAmount),
+            SGSTAmount: r2(item.sgstAmount),
+            IGSTAmount: r2(item.igstAmount),
+            UTGSTAmount: r2(item.utgstAmount),
+            VATAmount: r2(item.vatAmount),
+            CESSAmount: r2(item.cessAmount),
             GstCategoryDesc: item.gstCategory || "",
             IndentDetailID: item.IndentDetailID ?? null,
-            IndentMasterID: item.IndentMasterID ?? null,
+            IndentMasterID: item.IndentMasterID ?? editData?.IndentID ?? null,
             BatchID: item.BatchID ?? 0,
         }));
 
         const payload: any = {
-            // FIX: correct date formats
             OrderDate: orderDateISO,
             OrderDateStr: orderDateStr,
             ExpectedDate: expectedDateISO,
             ExpectedDateStr: expectedDateStr,
-
             TaxPercHead: "0",
             TaxAmountHead: "0",
             SupQtyIndexCE: supplierQualityIndexCE.toString(),
@@ -1408,30 +1631,31 @@ export default function CreatePurchaseOrderForm({
             BillingAddress: billingAddress,
             BillwiseDiscountAmt: "0",
             BillwiseDiscountPer: 0,
-            CategoryID: selectedCategory?.CategoryID ?? null,
+            CategoryID: selectedCategory?.CategoryID ?? editData?.CategoryID ?? null,
             CategoryName: category || null,
             Conditions: conditions,
-            // FIX: currency is supplier-aware (updated on supplier change)
             Currency: currency,
-            CurrencyID: selectedSupplier?.CurrencyID ?? baseCurrency[0]?.CurrencyID ?? 0,
-            DocumentID: document?.DocumentID ?? 0,
-            DocumentName: document?.DocumentName ?? "",
+            CurrencyID:
+                selectedSupplier?.CurrencyID ??
+                editData?.CurrencyID ??
+                baseCurrency[0]?.CurrencyID ??
+                0,
+            DocumentID: document?.DocumentID ?? editData?.DocumentID ?? 0,
+            DocumentName: document?.DocumentName ?? editData?.DocumentName ?? "",
             ExRate: exchangeRate,
             ExchRate: exchangeRate,
             GrossAmount: grossAmt.toFixed(2),
             GrossAmountBase: grossAmt,
-            // FIX: all indent fields derived from items array
             IndentID: firstIndentMasterID,
             IndentMasterID: firstIndentMasterID,
             IndentNo: indentNoStr,
             IndentTID: null,
             InpassDocumentID: inpassDocumentID,
             InvoiceTaxType: invoiceTaxType,
-            // FIX: InvoiceTaxTypeID from allInvoiceTaxTypes only
-            InvoiceTaxTypeID: selectedTaxType?.InvoiceTaxTypeID ?? 0,
-            IsGST: document?.IsGST ?? false,
-            IsLocal: selectedSupplier?.IsLocal ?? false,
-            IsVAT: document?.IsVAT ?? false,
+            InvoiceTaxTypeID: invoiceTaxTypeID,
+            IsGST: document?.IsGST ?? editData?.IsGST ?? false,
+            IsLocal: selectedSupplier?.IsLocal ?? editData?.IsLocal ?? false,
+            IsVAT: document?.IsVAT ?? editData?.IsVAT ?? false,
             LstPurchaseOrderDetails,
             LstporderDetails: [],
             NetAmount: netAmt.toFixed(2),
@@ -1450,16 +1674,15 @@ export default function CreatePurchaseOrderForm({
             Quantity: totalQty.toString(),
             SearchItemID: 0,
             ShippingAddress: shippingAddress,
-            // FIX: fall back to defaultStore if stores[] is empty
-            StoreID: selectedStore?.StoreID ?? 0,
+            StoreID: selectedStore?.StoreID ?? editData?.StoreID ?? 0,
             StoreName: store || "",
-            SubCategoryID: selectedSubCategory?.SubCategoryID ?? null,
+            SubCategoryID: selectedSubCategory?.SubCategoryID ?? editData?.SubCategoryID ?? null,
             SubCategoryName: subCategory || null,
-            SupplierID: selectedSupplier?.SupplierID ?? 0,
+            SupplierID: selectedSupplier?.SupplierID ?? editData?.SupplierID ?? 0,
             SupplierName: supplier || "",
-            TaxMasterID: document?.TaxMasterID ?? 0,
+            TaxMasterID: document?.TaxMasterID ?? editData?.TaxMasterID ?? 0,
             TaxMasterName: "",
-            TaxPayerType: selectedSupplier?.TaxPayerType ?? "",
+            TaxPayerType: selectedSupplier?.TaxPayerType ?? editData?.TaxPayerType ?? "",
             TotalCESSAmt: totalCESS,
             TotalCGSTAmt: totalCGST,
             TotalDiscount: totalDiscount.toFixed(2),
@@ -1474,12 +1697,9 @@ export default function CreatePurchaseOrderForm({
             ValidDate: null,
             ValidDays: 0,
         };
+
         setIsSaving(true);
         try {
-            // Replace:
-            //   const result = await dispatch(savePurchaseOrder(payload)).unwrap();
-            // with:
-
             const result = isEditMode
                 ? await dispatch(updatePurchaseOrder({ ...payload, OrderID: editData!.OrderID })).unwrap()
                 : await dispatch(savePurchaseOrder(payload)).unwrap();
@@ -1515,82 +1735,54 @@ export default function CreatePurchaseOrderForm({
                 toast.error(result.Message || "Failed to save purchase order");
             }
         } catch (err: any) {
-            toast.error(err?.message || "Failed to save purchase order");
+            // rejectWithValue(...).unwrap() throws the message string itself
+            toast.error(typeof err === "string" ? err : err?.message || "Failed to save purchase order");
         } finally {
             setIsSaving(false);
         }
     };
 
-    const triggerCls =
-        "px-5 py-3.5 hover:bg-slate-50 hover:no-underline [&>svg]:text-slate-400 [&>svg]:shrink-0 cursor-pointer";
-
     // ─── Render ───────────────────────────────────────────────────────────────
 
+    const fmtIN = (n: number) =>
+        n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
     return (
-        <div className="min-h-screen bg-slate-50">
+        <div className="font-[system-ui,sans-serif]">
+            <PageHeader
+                title="Purchase Order"
+                subtitle={isEditMode ? "Edit Purchase Order" : "Create New Purchase Order"}
+                icon={<ClipboardList size={16} className="text-white" />}
+                createButtonLabel="Purchase Order List"
+                onCreateClick={onClose}
+            />
 
-            {/* Page Header */}
-            <div className="bg-[#004687] text-white flex items-center justify-between px-6 py-3">
-                <div className="flex items-center gap-2.5">
-                    <ClipboardList size={16} />
-                    <div>
-                        <p className="text-[11px] font-medium opacity-80 uppercase tracking-wider">
-                            Purchase Order
-                        </p>
-                        <h1 className="text-[15px] font-semibold leading-tight">
-                            Create New Purchase Order
-                        </h1>
-                    </div>
-                </div>
-                <button
-                    onClick={onClose}
-                    className="flex items-center gap-1.5 text-[12px] font-medium bg-white/10 hover:bg-white/20 border border-white/30 text-white px-3 py-1.5 rounded-lg transition-all cursor-pointer"
-                >
-                    <X size={13} />
-                    Purchase Order List
-                </button>
-            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+                <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
 
-            {/* Body */}
-            <div className="p-6 max-w-[1400px] mx-auto">
-                <Accordion
-                    type="multiple"
-                    value={openSections}
-                    onValueChange={setOpenSections}
-                    className="space-y-4"
-                >
-
-                    {/* ── GENERAL ── */}
-                    <AccordionItem
-                        value="general"
-                        className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm"
-                    >
-                        <AccordionTrigger className={triggerCls}>
-                            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">
-                                General
-                            </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="border-t border-slate-100 px-5 pt-5 pb-5">
-                            {/* Row 1 */}
-                            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
-                                <div className="md:col-span-2">
-                                    <Label>Document</Label>
+                    {/* ── General Card ── */}
+                    <SectionCard icon={<FileText size={13} className="text-white" />} title="General">
+                        <div className="p-4 pt-4 pb-2">
+                            {/* Row 1: Document | Order No. | Order Date | Invoice Tax Type */}
+                            <div className="grid grid-cols-4 gap-4 mb-4">
+                                <div>
+                                    <Label icon={<FileText size={11} />}>Document</Label>
                                     <Input
                                         placeholder="Select Document"
-                                        value={purchaseOrderDocuments[0]?.DocumentName}
+                                        value={purchaseOrderDocuments[0]?.DocumentName ?? editData?.DocumentName ?? ""}
+                                        readOnly
                                     />
                                 </div>
                                 <div>
-                                    <Label>Order No.</Label>
+                                    <Label icon={<Hash size={11} />}>Order No.</Label>
                                     <Input value={orderNo} readOnly />
                                 </div>
                                 <div>
-                                    <Label>Order Date</Label>
-                                    {/* FIX: display formatted dd-mm-yyyy but store as ISO */}
+                                    <Label icon={<CalendarDays size={11} />}>Order Date</Label>
                                     <Input value={orderDate.split("-").reverse().join("-")} readOnly />
                                 </div>
                                 <div>
-                                    <Label>Invoice Tax Type</Label>
+                                    <Label icon={<ShieldCheck size={11} />}>Invoice Tax Type</Label>
                                     <SelectField
                                         placeholder="Select Invoice Tax Type"
                                         options={allInvoiceTaxTypes.map((t) => t.InvoiceTaxType)}
@@ -1599,10 +1791,11 @@ export default function CreatePurchaseOrderForm({
                                     />
                                 </div>
                             </div>
-                            {/* Row 2 */}
-                            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
+
+                            {/* Row 2: Store | Supplier | Currency | Exchange Rate */}
+                            <div className="grid grid-cols-4 gap-4 mb-4">
                                 <div>
-                                    <Label>Store</Label>
+                                    <Label icon={<Warehouse size={11} />}>Store</Label>
                                     <SelectField
                                         placeholder="Select Store"
                                         options={stores?.map((s) => s.StoreName) || []}
@@ -1610,9 +1803,8 @@ export default function CreatePurchaseOrderForm({
                                         onChange={setStore}
                                     />
                                 </div>
-                                <div className="md:col-span-2">
-                                    <Label>Supplier</Label>
-                                    {/* FIX: update currency when supplier changes */}
+                                <div>
+                                    <Label icon={<Building2 size={11} />}>Supplier</Label>
                                     <SelectField
                                         placeholder="Select Supplier"
                                         options={suppliers?.map((s) => s.SupplierName) || []}
@@ -1627,11 +1819,11 @@ export default function CreatePurchaseOrderForm({
                                     />
                                 </div>
                                 <div>
-                                    <Label>Currency</Label>
+                                    <Label icon={<Landmark size={11} />}>Currency</Label>
                                     <Input placeholder="Currency" value={currency} readOnly />
                                 </div>
                                 <div>
-                                    <Label>Exchange Rate</Label>
+                                    <Label icon={<Percent size={11} />}>Exchange Rate</Label>
                                     <Input
                                         value={exchangeRate.toString()}
                                         type="number"
@@ -1640,10 +1832,11 @@ export default function CreatePurchaseOrderForm({
                                     />
                                 </div>
                             </div>
-                            {/* Row 3 */}
-                            <div className="grid grid-cols-2 md:grid-cols-5 gap-4 items-end">
+
+                            {/* Row 3: Category | Sub Category | Indent No. | Round Off */}
+                            <div className="grid grid-cols-4 gap-4 items-end">
                                 <div>
-                                    <Label>Category</Label>
+                                    <Label icon={<Tag size={11} />}>Category</Label>
                                     <SelectField
                                         placeholder="Select Category"
                                         options={itemCategories.map((c) => c.CategoryName)}
@@ -1652,18 +1845,16 @@ export default function CreatePurchaseOrderForm({
                                     />
                                 </div>
                                 <div>
-                                    <Label>Sub Category</Label>
+                                    <Label icon={<Tag size={11} />}>Sub Category</Label>
                                     <SelectField
                                         placeholder="Select SubCategory"
-                                        options={itemSubCategories.map(
-                                            (sc) => sc.SubCategoryName || ""
-                                        )}
+                                        options={itemSubCategories.map((sc) => sc.SubCategoryName || "")}
                                         value={subCategory}
                                         onChange={setSubCategory}
                                     />
                                 </div>
-                                <div className="md:col-span-2">
-                                    <Label>Indent No.</Label>
+                                <div>
+                                    <Label icon={<ReceiptText size={11} />}>Indent No.</Label>
                                     <SelectField
                                         placeholder="Select Indent No."
                                         options={Object.keys(INDENT_DATA)}
@@ -1671,36 +1862,35 @@ export default function CreatePurchaseOrderForm({
                                         onChange={setIndentNo}
                                     />
                                 </div>
-                                <div className="flex items-center gap-2 pb-1">
-                                    <input
-                                        id="roundoff"
-                                        type="checkbox"
-                                        checked={roundOff}
-                                        onChange={(e) => setRoundOff(e.target.checked)}
-                                        className="w-4 h-4 rounded border-slate-300 accent-sky-500 cursor-pointer"
-                                    />
+                                <div className="flex items-center gap-2 pb-1.5">
+                                    <div
+                                        onClick={() => setRoundOff((p) => !p)}
+                                        className={`w-5 h-5 rounded flex items-center justify-center border-2 cursor-pointer transition-all
+                                            ${roundOff
+                                                ? "bg-[#004687] border-[#004687] dark:bg-blue-600 dark:border-blue-600"
+                                                : "bg-white border-slate-300 dark:bg-slate-800 dark:border-slate-600 hover:border-sky-400 dark:hover:border-sky-400"
+                                            }`}
+                                    >
+                                        {roundOff && (
+                                            <svg viewBox="0 0 12 12" className="w-3 h-3 text-white fill-none stroke-white stroke-[2]">
+                                                <polyline points="2,6 5,9 10,3" />
+                                            </svg>
+                                        )}
+                                    </div>
                                     <label
-                                        htmlFor="roundoff"
-                                        className="text-[12px] text-slate-600 cursor-pointer select-none"
+                                        onClick={() => setRoundOff((p) => !p)}
+                                        className="text-[13px] text-slate-600 dark:text-slate-300 cursor-pointer select-none font-medium"
                                     >
                                         Round Off
                                     </label>
                                 </div>
                             </div>
-                        </AccordionContent>
-                    </AccordionItem>
+                        </div>
+                    </SectionCard>
 
-                    {/* ── PO FROM INDENT ── */}
-                    <AccordionItem
-                        value="poFromIndent"
-                        className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm"
-                    >
-                        <AccordionTrigger className={triggerCls}>
-                            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">
-                                PO From Indent
-                            </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="border-t border-slate-100 px-5 pt-5 pb-5 h-full">
+                    {/* ── PO From Indent Card ── */}
+                    <SectionCard icon={<ClipboardList size={13} className="text-white" />} title="PO From Indent">
+                        <div className="p-4">
                             <div className="w-full overflow-x-auto">
                                 <DataTable
                                     columns={indentColumns}
@@ -1716,8 +1906,8 @@ export default function CreatePurchaseOrderForm({
                             {remainingIndents.length === 0 &&
                                 !remainingIndentsLoading &&
                                 !remainingIndentsError && (
-                                    <div className="bg-white border border-dashed border-slate-200 rounded-2xl p-8 text-center">
-                                        <p className="text-slate-400 text-sm">
+                                    <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-200 dark:border-slate-700 rounded-xl p-8 text-center">
+                                        <p className="text-slate-400 dark:text-slate-500 text-[12px] font-medium">
                                             No remaining indents found
                                         </p>
                                     </div>
@@ -1725,37 +1915,24 @@ export default function CreatePurchaseOrderForm({
 
                             {indentTotalPages > 1 && (
                                 <div className="flex items-center justify-between mt-4 px-1">
-                                    <p className="text-[12px] text-slate-500">
+                                    <p className="text-[12px] text-slate-500 dark:text-slate-400">
                                         Showing page{" "}
-                                        <span className="font-semibold text-slate-700">
-                                            {indentCurrentPage}
-                                        </span>{" "}
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">{indentCurrentPage}</span>{" "}
                                         of{" "}
-                                        <span className="font-semibold text-slate-700">
-                                            {indentTotalPages}
-                                        </span>{" "}
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">{indentTotalPages}</span>{" "}
                                         ·{" "}
-                                        <span className="font-semibold text-slate-700">
-                                            {remainingIndentsTotalCount}
-                                        </span>{" "}
+                                        <span className="font-semibold text-slate-700 dark:text-slate-200">{remainingIndentsTotalCount}</span>{" "}
                                         total records
                                     </p>
                                     <div className="flex items-center gap-1">
                                         <button
-                                            onClick={() =>
-                                                handleIndentPageChange(indentCurrentPage - 1)
-                                            }
-                                            disabled={
-                                                indentCurrentPage === 1 || remainingIndentsLoading
-                                            }
-                                            className="h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                                            onClick={() => handleIndentPageChange(indentCurrentPage - 1)}
+                                            disabled={indentCurrentPage === 1 || remainingIndentsLoading}
+                                            className="h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                                         >
                                             ‹ Prev
                                         </button>
-                                        {Array.from(
-                                            { length: indentTotalPages },
-                                            (_, i) => i + 1
-                                        )
+                                        {Array.from({ length: indentTotalPages }, (_, i) => i + 1)
                                             .filter(
                                                 (p) =>
                                                     p === 1 ||
@@ -1763,8 +1940,7 @@ export default function CreatePurchaseOrderForm({
                                                     Math.abs(p - indentCurrentPage) <= 1
                                             )
                                             .reduce<(number | "…")[]>((acc, p, idx, arr) => {
-                                                if (idx > 0 && p - (arr[idx - 1] as number) > 1)
-                                                    acc.push("…");
+                                                if (idx > 0 && p - (arr[idx - 1] as number) > 1) acc.push("…");
                                                 acc.push(p);
                                                 return acc;
                                             }, [])
@@ -1779,13 +1955,11 @@ export default function CreatePurchaseOrderForm({
                                                 ) : (
                                                     <button
                                                         key={p}
-                                                        onClick={() =>
-                                                            handleIndentPageChange(p as number)
-                                                        }
+                                                        onClick={() => handleIndentPageChange(p as number)}
                                                         disabled={remainingIndentsLoading}
                                                         className={`h-8 min-w-[32px] px-2 text-[12px] font-medium rounded-lg border transition-all ${indentCurrentPage === p
-                                                            ? "bg-[#004687] text-white border-[#004687] shadow-sm"
-                                                            : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                                                            ? "bg-[#004687] text-white border-[#004687] dark:bg-blue-600 dark:border-blue-600 shadow-sm"
+                                                            : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800"
                                                             } disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer`}
                                                     >
                                                         {p}
@@ -1793,34 +1967,32 @@ export default function CreatePurchaseOrderForm({
                                                 )
                                             )}
                                         <button
-                                            onClick={() =>
-                                                handleIndentPageChange(indentCurrentPage + 1)
-                                            }
-                                            disabled={
-                                                indentCurrentPage === indentTotalPages ||
-                                                remainingIndentsLoading
-                                            }
-                                            className="h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
+                                            onClick={() => handleIndentPageChange(indentCurrentPage + 1)}
+                                            disabled={indentCurrentPage === indentTotalPages || remainingIndentsLoading}
+                                            className="h-8 px-3 text-[12px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-40 disabled:cursor-not-allowed transition-all cursor-pointer"
                                         >
                                             Next ›
                                         </button>
                                     </div>
                                 </div>
                             )}
-                        </AccordionContent>
-                    </AccordionItem>
+                        </div>
+                    </SectionCard>
 
-                    {/* ── PO ITEMS TABLE ── */}
-                    <AccordionItem
-                        value="po"
-                        className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm"
+                    {/* ── PO Items Card ── */}
+                    <SectionCard
+                        icon={<ShoppingCart size={13} className="text-white" />}
+                        title="PO Items"
+                        action={
+                            <button
+                                onClick={addItem}
+                                className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer"
+                            >
+                                <Plus size={11} /> Add Line
+                            </button>
+                        }
                     >
-                        <AccordionTrigger className={triggerCls}>
-                            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">
-                                PO
-                            </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="border-t border-slate-100 px-5 pt-5 pb-5  h-full">
+                        <div className="px-4 pt-4">
                             <POIndentTable
                                 onItemsSelected={(data: any[]) => {
                                     const newItems = data.map((pr: any, idx: number) =>
@@ -1877,550 +2049,373 @@ export default function CreatePurchaseOrderForm({
                                     toast.success(`${data.length} item(s) added to PO`);
                                 }}
                             />
-                            <div className="overflow-x-auto rounded-lg border border-slate-200">
-                                <table className="w-full text-[12px] text-left border-collapse">
-                                    <thead>
-                                        <tr className="bg-[#004687] text-white">
-                                            {PO_COLUMNS.map((col, i) => (
-                                                <th
-                                                    key={i}
-                                                    className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px]"
-                                                >
-                                                    {col.label}
-                                                    {col.required && (
-                                                        <span className="text-red-300 ml-0.5">*</span>
-                                                    )}
-                                                </th>
-                                            ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {items.map((row, idx) => (
-                                            <tr
-                                                key={row.id}
-                                                className="border-t border-slate-100 hover:bg-sky-50/30 transition-colors"
+                        </div>
+
+                        <div className="overflow-x-auto mt-4 border-t border-slate-100 dark:border-slate-800">
+                            <table className="w-full text-[11px]">
+                                <thead>
+                                    <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
+                                        {PO_COLUMNS.map((col, i) => (
+                                            <th
+                                                key={i}
+                                                className="px-2 py-2.5 text-left font-bold tracking-wider text-[#004687]/70 dark:text-blue-300/80 whitespace-nowrap"
                                             >
-                                                {/* 1. SI No */}
-                                                <td className="px-3 py-1 text-slate-500 font-medium min-w-[44px] text-center">
-                                                    {idx + 1}
-                                                </td>
-
-                                                {/* 2. Barcode */}
-                                                <TextCell
-                                                    value={row.barcode}
-                                                    placeholder="Barcode"
-                                                    onChange={(v) => updateItem(row.id, "barcode", v)}
-                                                    minWidth="min-w-[100px]"
-                                                />
-
-                                                {/* 3. Item Code */}
-                                                <TextCell
-                                                    value={row.ItemCode}
-                                                    placeholder="Item Code"
-                                                    onChange={(v) => updateItem(row.id, "ItemCode", v)}
-                                                    minWidth="min-w-[100px]"
-                                                />
-
-                                                {/* 3.1. HSN */}
-                                                <TextCell
-                                                    value={row.Hsn}
-                                                    placeholder="Hsn"
-                                                    onChange={(v) => updateItem(row.id, "Hsn", v)}
-                                                    minWidth="min-w-[100px]"
-                                                />
-
-                                                {/* 4. Item */}
-                                                <TextCell
-                                                    value={row.ItemName}
-                                                    placeholder="Select Item"
-                                                    onChange={(v) => updateItem(row.id, "ItemName", v)}
-                                                    minWidth="min-w-[160px]"
-                                                />
-
-                                                {/* 5. Spec */}
-                                                <TextCell
-                                                    value={row.spec}
-                                                    placeholder="Spec"
-                                                    onChange={(v) => updateItem(row.id, "spec", v)}
-                                                    minWidth="min-w-[80px]"
-                                                />
-
-                                                {/* 6. IND. Qty */}
-                                                <NumberCell
-                                                    value={row.IndentQty}
-                                                    onChange={(v) => updateItem(row.id, "IndentQty", v)}
-                                                />
-
-                                                {/* 7. Quantity */}
-                                                <NumberCell
-                                                    value={row.Quantity}
-                                                    onChange={(v) => updateItem(row.id, "Quantity", v)}
-                                                />
-
-                                                {/* 8. Bill Qty */}
-                                                <NumberCell
-                                                    value={row.billQty}
-                                                    onChange={(v) => updateItem(row.id, "billQty", v)}
-                                                />
-
-                                                {/* 9. P.Rate */}
-                                                <NumberCell
-                                                    value={row.PurchaseRate}
-                                                    onChange={(v) => updateItem(row.id, "PurchaseRate", v)}
-                                                />
-
-                                                {/* 10. Req Date */}
-                                                <td className="px-1 py-1 min-w-[110px]">
-                                                    <input
-                                                        type="textbox"
-                                                        placeholder="required date"
-                                                        className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
-                                                        value={row.RequiredDate}
-                                                        readOnly
-                                                    />
-                                                </td>
-
-                                                {/* 11. P.Unit */}
-                                                <TextCell
-                                                    value={row.Unit}
-                                                    placeholder="Unit"
-                                                    onChange={(v) => updateItem(row.id, "Unit", v)}
-                                                    minWidth="min-w-[70px]"
-                                                />
-
-                                                {/* 12. Bill Unit */}
-                                                <BillUnitCell
-                                                    value={row.BillUnit}
-                                                    itemUnits={itemUnits}
-                                                    onChange={(v) => updateItem(row.id, "BillUnit", v)}
-                                                />
-
-                                                {/* 13. UM */}
-                                                <TextCell
-                                                    value={row.um}
-                                                    placeholder="UM"
-                                                    onChange={(v) => updateItem(row.id, "um", v)}
-                                                    minWidth="min-w-[60px]"
-                                                />
-
-                                                {/* 14. Sales */}
-                                                <TextCell
-                                                    value={row.sales}
-                                                    placeholder="Sales"
-                                                    onChange={(v) => updateItem(row.id, "sales", v)}
-                                                    minWidth="min-w-[70px]"
-                                                />
-
-                                                {/* 15. MRP */}
-                                                <NumberCell
-                                                    value={row.mrp}
-                                                    onChange={(v) => updateItem(row.id, "mrp", v)}
-                                                />
-
-                                                {/* 16. Net P.Rate */}
-                                                <NumberCell
-                                                    value={row.netPriceRate}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "netPriceRate", v)
-                                                    }
-                                                />
-
-                                                {/* 17. Discount % */}
-                                                <NumberCell
-                                                    value={row.discountPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "discountPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 18. Discount Amt — computed */}
-                                                <ReadonlyCell value={row.discountAmount} />
-
-                                                {/* 19. Gross Amount — computed */}
-                                                <ReadonlyCell value={row.grossAmount} />
-
-                                                {/* 20. GST Category */}
-                                                <TextCell
-                                                    value={row.gstCategory}
-                                                    placeholder="GST Cat."
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "gstCategory", v)
-                                                    }
-                                                    minWidth="min-w-[90px]"
-                                                />
-
-                                                {/* 21. Tax % */}
-                                                <NumberCell
-                                                    value={row.taxPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "taxPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 22. Tax Rate — computed */}
-                                                <ReadonlyCell value={row.taxRate} />
-
-                                                {/* 23. Net Amount — computed */}
-                                                <ReadonlyCell value={row.netAmount} />
-
-                                                {/* 24. CGST % */}
-                                                <NumberCell
-                                                    value={row.cgstPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "cgstPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 25. SGST % */}
-                                                <NumberCell
-                                                    value={row.sgstPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "sgstPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 26. IGST % */}
-                                                <NumberCell
-                                                    value={row.igstPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "igstPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 27. UTGST % */}
-                                                <NumberCell
-                                                    value={row.utgstPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "utgstPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 28. VAT % */}
-                                                <NumberCell
-                                                    value={row.vat}
-                                                    onChange={(v) => updateItem(row.id, "vat", v)}
-                                                />
-
-                                                {/* 29. CESS % */}
-                                                <NumberCell
-                                                    value={row.cessPercent}
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "cessPercent", v)
-                                                    }
-                                                />
-
-                                                {/* 30. SGST Amt — computed */}
-                                                <ReadonlyCell value={row.sgstAmount} />
-
-                                                {/* 31. CGST Amt — computed */}
-                                                <ReadonlyCell value={row.cgstAmount} />
-
-                                                {/* 32. IGST Amt — computed */}
-                                                <ReadonlyCell value={row.igstAmount} />
-
-                                                {/* 33. UTGST Amt — computed */}
-                                                <ReadonlyCell value={row.utgstAmount} />
-
-                                                {/* 34. VAT Amt — computed */}
-                                                <ReadonlyCell value={row.vatAmount} />
-
-                                                {/* 35. CESS Amt — computed */}
-                                                <ReadonlyCell value={row.cessAmount} />
-
-                                                {/* 36. Previous Purchases */}
-                                                <TextCell
-                                                    value={row.previousPurchases}
-                                                    placeholder="Prev. Purchases"
-                                                    onChange={(v) =>
-                                                        updateItem(row.id, "previousPurchases", v)
-                                                    }
-                                                    minWidth="min-w-[120px]"
-                                                />
-
-                                                {/* Delete */}
-                                                <td className="px-2 py-1 sticky right-0 bg-white border-l border-slate-100">
-                                                    <button
-                                                        onClick={() => removeItem(row.id)}
-                                                        disabled={items.length === 1}
-                                                        className="p-1 text-slate-400 hover:text-red-500 disabled:opacity-30 transition-colors cursor-pointer"
-                                                        title="Remove row"
-                                                    >
-                                                        <Trash2 size={14} />
-                                                    </button>
-                                                </td>
-                                            </tr>
+                                                {col.label}
+                                                {col.required && <span className="text-red-400 ml-0.5">*</span>}
+                                            </th>
                                         ))}
-                                    </tbody>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {items.map((row, idx) => (
+                                        <tr
+                                            key={row.id}
+                                            className={`border-b border-slate-100 dark:border-slate-800 transition-colors group ${idx % 2 === 0
+                                                ? "bg-white dark:bg-slate-900"
+                                                : "bg-slate-50/40 dark:bg-slate-800/50"
+                                                } hover:bg-sky-50/30 dark:hover:bg-blue-900/30`}
+                                        >
+                                            {/* 1. SI No */}
+                                            <td className="px-2 py-1.5 text-center">
+                                                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+                                                    {idx + 1}
+                                                </span>
+                                            </td>
 
-                                    {/* Summary footer row */}
-                                    <tfoot>
-                                        <tr className="bg-slate-50 border-t-2 border-slate-200 font-semibold text-[12px]">
-                                            <td colSpan={6} className="px-3 py-2 text-slate-500 text-right">
-                                                Totals
+                                            <TextCell value={row.barcode} placeholder="Barcode" onChange={(v) => updateItem(row.id, "barcode", v)} minWidth="min-w-[100px]" />
+                                            <TextCell value={row.ItemCode} placeholder="Item Code" onChange={(v) => updateItem(row.id, "ItemCode", v)} minWidth="min-w-[100px]" />
+                                            <TextCell value={row.Hsn} placeholder="Hsn" onChange={(v) => updateItem(row.id, "Hsn", v)} minWidth="min-w-[100px]" />
+                                            <TextCell value={row.ItemName} placeholder="Select Item" onChange={(v) => updateItem(row.id, "ItemName", v)} minWidth="min-w-[160px]" />
+                                            <TextCell value={row.spec} placeholder="Spec" onChange={(v) => updateItem(row.id, "spec", v)} minWidth="min-w-[80px]" />
+
+                                            <NumberCell value={row.IndentQty} onChange={(v) => updateItem(row.id, "IndentQty", v)} />
+                                            <NumberCell value={row.Quantity} onChange={(v) => updateItem(row.id, "Quantity", v)} />
+                                            <NumberCell value={row.billQty} onChange={(v) => updateItem(row.id, "billQty", v)} />
+                                            <NumberCell value={row.PurchaseRate} onChange={(v) => updateItem(row.id, "PurchaseRate", v)} />
+
+                                            {/* Req Date */}
+                                            <td className="px-1 py-1.5 min-w-[110px]">
+                                                <input
+                                                    type="text"
+                                                    placeholder="required date"
+                                                    className="h-7 w-full px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
+                                                    value={row.RequiredDate}
+                                                    readOnly
+                                                />
                                             </td>
-                                            {/* Qty total */}
-                                            <td className="px-1 py-2 text-right pr-3 tabular-nums text-slate-700">
-                                                {totalNetQty}
+
+                                            <TextCell value={row.Unit} placeholder="Unit" onChange={(v) => updateItem(row.id, "Unit", v)} minWidth="min-w-[70px]" />
+                                            <BillUnitCell value={row.BillUnit} itemUnits={itemUnits} onChange={(v) => updateItem(row.id, "BillUnit", v)} />
+                                            <TextCell value={row.um} placeholder="UM" onChange={(v) => updateItem(row.id, "um", v)} minWidth="min-w-[60px]" />
+                                            <TextCell value={row.sales} placeholder="Sales" onChange={(v) => updateItem(row.id, "sales", v)} minWidth="min-w-[70px]" />
+
+                                            <NumberCell value={row.mrp} onChange={(v) => updateItem(row.id, "mrp", v)} />
+                                            <NumberCell value={row.netPriceRate} onChange={(v) => updateItem(row.id, "netPriceRate", v)} />
+                                            <NumberCell value={row.discountPercent} onChange={(v) => updateItem(row.id, "discountPercent", v)} />
+
+                                            {/* computed */}
+                                            <ReadonlyCell value={row.discountAmount} />
+                                            <ReadonlyCell value={row.grossAmount} />
+
+                                            <TextCell value={row.gstCategory} placeholder="GST Cat." onChange={(v) => updateItem(row.id, "gstCategory", v)} minWidth="min-w-[90px]" />
+                                            <NumberCell value={row.taxPercent} onChange={(v) => updateItem(row.id, "taxPercent", v)} />
+
+                                            {/* computed */}
+                                            <ReadonlyCell value={row.taxRate} />
+                                            <ReadonlyCell value={row.netAmount} highlight />
+
+                                            <NumberCell value={row.cgstPercent} onChange={(v) => updateItem(row.id, "cgstPercent", v)} />
+                                            <NumberCell value={row.sgstPercent} onChange={(v) => updateItem(row.id, "sgstPercent", v)} />
+                                            <NumberCell value={row.igstPercent} onChange={(v) => updateItem(row.id, "igstPercent", v)} />
+                                            <NumberCell value={row.utgstPercent} onChange={(v) => updateItem(row.id, "utgstPercent", v)} />
+                                            <NumberCell value={row.vat} onChange={(v) => updateItem(row.id, "vat", v)} />
+                                            <NumberCell value={row.cessPercent} onChange={(v) => updateItem(row.id, "cessPercent", v)} />
+
+                                            {/* computed tax amounts */}
+                                            <ReadonlyCell value={row.sgstAmount} />
+                                            <ReadonlyCell value={row.cgstAmount} />
+                                            <ReadonlyCell value={row.igstAmount} />
+                                            <ReadonlyCell value={row.utgstAmount} />
+                                            <ReadonlyCell value={row.vatAmount} />
+                                            <ReadonlyCell value={row.cessAmount} />
+
+                                            {/* Previous Purchases */}
+                                            <td className="px-1 py-1.5 text-center min-w-[120px]">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => showPreviousPurchases(row.ItemID, row.ItemName)}
+                                                    disabled={!row.ItemID}
+                                                    className="w-7 h-7 mx-auto rounded-md flex items-center justify-center text-[#004687] dark:text-blue-400 hover:bg-[#004687]/10 dark:hover:bg-blue-900/30 disabled:opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                                                    title="View previous purchases"
+                                                >
+                                                    <Eye size={14} />
+                                                </button>
                                             </td>
-                                            {/* Bill Qty — blank */}
-                                            <td />
-                                            {/* P.Rate — blank */}
-                                            <td />
-                                            {/* Req Date — blank */}
-                                            <td />
-                                            {/* P.Unit, Bill Unit, UM, Sales, MRP, Net P.Rate, Disc% — blank */}
-                                            <td colSpan={7} />
-                                            {/* Discount Amt — blank */}
-                                            <td />
-                                            {/* Gross Amount */}
-                                            <td className="px-1 py-2 text-right pr-2 tabular-nums text-slate-700">
-                                                {totalGrossAmount.toLocaleString("en-IN", {
-                                                    minimumFractionDigits: 2,
-                                                })}
+
+                                            {/* Delete */}
+                                            <td className="px-1 py-1.5 text-center sticky right-0 bg-inherit border-l border-slate-100 dark:border-slate-800">
+                                                <button
+                                                    onClick={() => removeItem(row.id)}
+                                                    disabled={items.length === 1}
+                                                    className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 dark:text-slate-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 disabled:!opacity-30 disabled:cursor-not-allowed transition-all cursor-pointer"
+                                                    title="Remove row"
+                                                >
+                                                    <Trash2 size={11} />
+                                                </button>
                                             </td>
-                                            {/* GST Category, Tax%, Tax Rate — blanks */}
-                                            <td colSpan={2} />
-                                            {/* Tax Rate */}
-                                            <td className="px-1 py-2 text-right pr-2 tabular-nums text-slate-700">
-                                                {totalTaxAmount.toLocaleString("en-IN", {
-                                                    minimumFractionDigits: 2,
-                                                })}
-                                            </td>
-                                            {/* Net Amount */}
-                                            <td className="px-1 py-2 text-right pr-2 tabular-nums text-[#004687]">
-                                                {totalNetAmount.toLocaleString("en-IN", {
-                                                    minimumFractionDigits: 2,
-                                                })}
-                                            </td>
-                                            {/* Remaining columns */}
-                                            <td colSpan={13} />
                                         </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
+                                    ))}
 
-                            {/* Add Row */}
-                            <div className="flex items-center justify-between mt-3">
-                                <button
-                                    onClick={addItem}
-                                    className="flex items-center gap-1.5 text-[12px] font-medium text-sky-600 hover:text-sky-700 border border-sky-200 hover:border-sky-400 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-lg transition-all"
-                                >
-                                    <Plus size={13} />
-                                    Add Row
-                                </button>
+                                    {items.length === 0 && (
+                                        <tr>
+                                            <td colSpan={PO_COLUMNS.length} className="px-4 py-10 text-center">
+                                                <div className="flex flex-col items-center gap-2 text-slate-300 dark:text-slate-600">
+                                                    <PackageX size={28} />
+                                                    <span className="text-[12px] font-medium text-slate-400 dark:text-slate-500">No items added yet</span>
+                                                    <button
+                                                        onClick={addItem}
+                                                        className="mt-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#004687]/10 dark:bg-blue-900/30 text-[#004687] dark:text-blue-400 text-[11px] font-semibold hover:bg-[#004687]/15 dark:hover:bg-blue-900/50 transition-all"
+                                                    >
+                                                        <Plus size={11} />
+                                                        Add first item
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    )}
+                                </tbody>
 
-                                <div className="flex items-center gap-6 text-[13px]">
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-slate-500 font-medium">
-                                            Net Quantity
-                                        </span>
-                                        <span className="text-slate-300">:</span>
-                                        <span className="font-semibold text-slate-700 tabular-nums min-w-[40px] text-right">
+                                {/* Summary footer row */}
+                                <tfoot>
+                                    <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-t-2 border-[#004687]/10 dark:border-blue-800/30 font-semibold text-[12px]">
+                                        <td colSpan={6} className="px-3 py-2 text-slate-500 dark:text-slate-400 text-right">
+                                            Totals
+                                        </td>
+                                        <td className="px-1 py-2 text-right pr-3 tabular-nums text-slate-700 dark:text-slate-200">
                                             {totalNetQty}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-slate-500 font-medium">
-                                            Gross Amount
-                                        </span>
-                                        <span className="text-slate-300">:</span>
-                                        <span className="font-semibold text-slate-700 tabular-nums min-w-[90px] text-right">
-                                            ₹{" "}
-                                            {totalGrossAmount.toLocaleString("en-IN", {
-                                                minimumFractionDigits: 2,
-                                            })}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center gap-2">
-                                        <span className="text-slate-500 font-medium">
-                                            Net Amount
-                                        </span>
-                                        <span className="text-slate-300">:</span>
-                                        <span className="font-bold text-[#004687] tabular-nums min-w-[90px] text-right">
-                                            ₹{" "}
-                                            {totalNetAmount.toLocaleString("en-IN", {
-                                                minimumFractionDigits: 2,
-                                            })}
-                                        </span>
-                                    </div>
-                                </div>
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
+                                        </td>
+                                        <td />
+                                        <td />
+                                        <td />
+                                        <td colSpan={7} />
+                                        <td />
+                                        <td className="px-1 py-2 text-right pr-2 tabular-nums text-slate-700 dark:text-slate-200">
+                                            {fmtIN(totalGrossAmount)}
+                                        </td>
+                                        <td colSpan={2} />
+                                        <td className="px-1 py-2 text-right pr-2 tabular-nums text-slate-700 dark:text-slate-200">
+                                            {fmtIN(totalTaxAmount)}
+                                        </td>
+                                        <td className="px-1 py-2 text-right pr-2 tabular-nums text-[#004687] dark:text-blue-400">
+                                            {fmtIN(displayNetAmount)}
+                                        </td>
+                                        <td colSpan={13} />
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </SectionCard>
 
-                    {/* ── FORWARDING DETAILS ── */}
-                    <AccordionItem
-                        value="forwarding"
-                        className="border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm"
-                    >
-                        <AccordionTrigger className={triggerCls}>
-                            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">
-                                Forwarding Details
-                            </span>
-                        </AccordionTrigger>
-                        <AccordionContent className="border-t border-slate-100 px-5 pt-5 pb-6">
-
+                    {/* ── Forwarding Details Card ── */}
+                    <SectionCard icon={<MapPin size={13} className="text-white" />} title="Forwarding Details">
+                        <div className="p-4 pt-4 pb-4">
                             {/* Row 1 — Expected Date | SQI CE | SQI PC | Attention */}
                             <div className="grid grid-cols-4 gap-4 mb-4">
-                                {/* Expected Date */}
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <CalendarDays size={12} className="text-[#004687]" />
-                                        Expected Date
-                                    </label>
-                                    <div className="relative">
-                                        <input
-                                            type="date"
-                                            value={expectedDate}
-                                            onChange={(e) => setExpectedDate(e.target.value)}
-                                            className="w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
-                                        />
-                                    </div>
+                                    <Label icon={<CalendarDays size={11} />}>Expected Date</Label>
+                                    <input
+                                        type="date"
+                                        value={expectedDate}
+                                        onChange={(e) => setExpectedDate(e.target.value)}
+                                        className={fieldCls}
+                                    />
                                 </div>
-
-                                {/* Supplier Quality Index (CE) */}
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <Star size={12} className="text-[#004687]" />
-                                        Supplier Quality Index (CE)
-                                    </label>
+                                    <Label icon={<Star size={11} />}>Supplier Quality Index (CE)</Label>
                                     <input
                                         type="number"
                                         value={supplierQualityIndexCE}
                                         onChange={(e) => setSupplierQualityIndexCE(Number(e.target.value))}
-                                        className="w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
+                                        className={fieldCls}
                                     />
                                 </div>
-
-                                {/* Supplier Quality Index (PC) */}
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <BarChart2 size={12} className="text-[#004687]" />
-                                        Supplier Quality Index (PC)
-                                    </label>
+                                    <Label icon={<BarChart2 size={11} />}>Supplier Quality Index (PC)</Label>
                                     <input
                                         type="number"
                                         value={supplierQualityIndexPC}
                                         onChange={(e) => setSupplierQualityIndexPC(Number(e.target.value))}
-                                        className="w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 transition-all"
+                                        className={fieldCls}
                                     />
                                 </div>
-
-                                {/* Attention */}
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <AtSign size={12} className="text-[#004687]" />
-                                        Attention
-                                    </label>
+                                    <Label icon={<AtSign size={11} />}>Attention</Label>
                                     <input
                                         type="text"
                                         value={attention}
                                         onChange={(e) => setAttention(e.target.value)}
                                         placeholder="Enter Attention"
-                                        className="w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 transition-all"
+                                        className={fieldCls}
                                     />
                                 </div>
                             </div>
 
-                            {/* Row 2 — Shipping Address | Billing Address */}
+                            {/* Row 2 — Shipping | Billing */}
                             <div className="grid grid-cols-2 gap-4 mb-4">
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <MapPin size={12} className="text-[#004687]" />
-                                        Shipping Address
-                                    </label>
+                                    <Label icon={<MapPin size={11} />}>Shipping Address</Label>
                                     <textarea
                                         rows={3}
                                         value={shippingAddress}
                                         onChange={(e) => setShippingAddress(e.target.value)}
                                         placeholder="Enter Shipping Address"
-                                        className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 resize-none transition-all"
+                                        className={textareaCls}
                                     />
                                 </div>
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <Receipt size={12} className="text-[#004687]" />
-                                        Billing Address
-                                    </label>
+                                    <Label icon={<Receipt size={11} />}>Billing Address</Label>
                                     <textarea
                                         rows={3}
                                         value={billingAddress}
                                         onChange={(e) => setBillingAddress(e.target.value)}
                                         placeholder="Enter Billing Address"
-                                        className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 resize-none transition-all"
+                                        className={textareaCls}
                                     />
                                 </div>
                             </div>
 
-                            {/* Row 3 — Remarks | Conditions */}
-                            <div className="grid grid-cols-2 gap-4 mb-5">
+                            {/* Row 3 — Conditions | Completed */}
+                            <div className="grid grid-cols-2 gap-4 items-end">
                                 <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <MessageSquare size={12} className="text-[#004687]" />
-                                        Remarks
-                                    </label>
-                                    <textarea
-                                        rows={3}
-                                        value={remarks}
-                                        onChange={(e) => setRemarks(e.target.value)}
-                                        placeholder="Enter Remarks, If Any"
-                                        className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 resize-none transition-all"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5">
-                                        <ScrollText size={12} className="text-[#004687]" />
-                                        Conditions
-                                    </label>
+                                    <Label icon={<ScrollText size={11} />}>Conditions</Label>
                                     <textarea
                                         rows={3}
                                         value={conditions}
                                         onChange={(e) => setConditions(e.target.value)}
                                         placeholder="Enter Conditions, If Any"
-                                        className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 resize-none transition-all"
+                                        className={textareaCls}
                                     />
                                 </div>
-                            </div>
-
-                            {/* Row 4 — Completed checkbox */}
-                            <div className="flex items-center gap-2 pt-1">
-                                <div
-                                    onClick={() => setCompleted((v) => !v)}
-                                    className={`w-5 h-5 rounded flex items-center justify-center border-2 cursor-pointer transition-all ${completed
-                                        ? "bg-[#004687] border-[#004687]"
-                                        : "bg-white border-slate-300 hover:border-sky-400"
-                                        }`}
-                                >
-                                    {completed && <CheckSquare size={12} color="white" strokeWidth={3} />}
+                                <div className="flex items-center gap-2 pb-1.5">
+                                    <div
+                                        onClick={() => setCompleted((v) => !v)}
+                                        className={`w-5 h-5 rounded flex items-center justify-center border-2 cursor-pointer transition-all
+                                            ${completed
+                                                ? "bg-[#004687] border-[#004687] dark:bg-blue-600 dark:border-blue-600"
+                                                : "bg-white border-slate-300 dark:bg-slate-800 dark:border-slate-600 hover:border-sky-400 dark:hover:border-sky-400"
+                                            }`}
+                                    >
+                                        {completed && (
+                                            <svg viewBox="0 0 12 12" className="w-3 h-3 text-white fill-none stroke-white stroke-[2]">
+                                                <polyline points="2,6 5,9 10,3" />
+                                            </svg>
+                                        )}
+                                    </div>
+                                    <label
+                                        onClick={() => setCompleted((v) => !v)}
+                                        className="text-[13px] text-slate-600 dark:text-slate-300 cursor-pointer select-none font-medium"
+                                    >
+                                        Completed
+                                    </label>
                                 </div>
-                                <label
-                                    onClick={() => setCompleted((v) => !v)}
-                                    className="text-[13px] text-slate-600 cursor-pointer select-none font-medium"
-                                >
-                                    Completed
-                                </label>
                             </div>
+                        </div>
+                    </SectionCard>
 
-                        </AccordionContent>
-                    </AccordionItem>
-                </Accordion>
+                    {/* ── Bottom Section: Remarks + Totals ── */}
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Remarks */}
+                        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm overflow-hidden">
+                            <div className="flex items-center gap-2 px-4 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-gradient-to-r from-slate-50 to-white dark:from-slate-800 dark:to-slate-900">
+                                <div className="w-6 h-6 rounded-md bg-[#004687]/10 dark:bg-blue-900/30 flex items-center justify-center">
+                                    <MessageSquare size={13} className="text-[#004687] dark:text-blue-400" />
+                                </div>
+                                <span className="text-[13px] font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-wide">
+                                    Remarks
+                                </span>
+                            </div>
+                            <div className="p-4">
+                                <textarea
+                                    value={remarks}
+                                    onChange={(e) => setRemarks(e.target.value)}
+                                    placeholder="Enter Remarks, If Any"
+                                    rows={4}
+                                    className="w-full px-3 py-2.5 text-[13px] text-slate-700 dark:text-slate-200 bg-transparent border border-slate-200 dark:border-slate-700 rounded-lg resize-none
+                                        focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400
+                                        placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all"
+                                />
+                            </div>
+                        </div>
 
-                {/* Action Buttons */}
-                <div className="flex justify-end gap-3 pt-4 pb-8">
-                    <button
-                        onClick={handleClear}
-                        className="flex items-center gap-2 px-5 py-2 text-[13px] font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-lg transition-all"
-                    >
-                        <RotateCcw size={13} />
-                        Clear
-                    </button>
-                    <button
-                        onClick={handleSubmit}
-                        className="flex items-center gap-2 px-6 py-2 text-[13px] font-semibold bg-[#004687] text-white hover:bg-[#003a73] rounded-lg shadow-sm transition-all cursor-pointer"
-                    >
-                        <Save size={13} />
-                        {isSaving ? "Saving..." : "Submit"}
-                    </button>
+                        {/* Totals */}
+                        <div className="rounded-xl border border-[#004687]/20 dark:border-blue-800/30 bg-gradient-to-br from-[#004687]/5 to-sky-50/40 dark:from-blue-900/20 dark:to-blue-900/10 shadow-sm p-4 flex flex-col gap-2">
+                            {[
+                                { label: "Net Quantity", value: String(totalNetQty), icon: <Hash size={12} /> },
+                                { label: "Gross Amount", value: fmtIN(totalGrossAmount), icon: <ReceiptText size={12} /> },
+                                { label: "Total Tax", value: fmtIN(totalTaxAmount), icon: <Percent size={12} /> },
+                            ].map((row) => (
+                                <div
+                                    key={row.label}
+                                    className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50"
+                                >
+                                    <span className="flex items-center gap-2 text-[12px] font-semibold text-slate-500 dark:text-slate-400">
+                                        <span className="text-[#004687]/60 dark:text-blue-400/60">{row.icon}</span>
+                                        {row.label}
+                                    </span>
+                                    <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200 w-28 text-right">
+                                        {row.value}
+                                    </span>
+                                </div>
+                            ))}
+
+                            {/* Net Amount — highlighted */}
+                            <div className="flex items-center justify-between mt-1">
+                                <div className="flex items-center gap-3">
+                                    <div className="w-10 h-10 rounded-xl bg-[#004687]/10 dark:bg-blue-900/30 flex items-center justify-center">
+                                        <Landmark size={18} className="text-[#004687] dark:text-blue-400" />
+                                    </div>
+                                    <div>
+                                        <p className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">
+                                            Net Amount
+                                        </p>
+                                        <p className="text-2xl font-bold text-[#004687] dark:text-blue-400 tabular-nums">
+                                            ₹{fmtIN(displayNetAmount)}
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {/* ── Footer ── */}
+                <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+                    <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+                        <SlidersHorizontal size={10} /> Purchase Order Management
+                    </p>
+                    <div className="flex items-center gap-2">
+                        <button
+                            onClick={handleClear}
+                            className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer"
+                        >
+                            <RefreshCw size={13} /> Clear
+                        </button>
+                        <button
+                            onClick={handleSubmit}
+                            disabled={isSaving}
+                            className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white rounded-lg shadow-none gap-1.5 flex items-center transition-colors disabled:opacity-70 cursor-pointer"
+                        >
+                            {isSaving ? (
+                                <>
+                                    <RotateCcw size={13} className="animate-spin" /> Saving…
+                                </>
+                            ) : (
+                                <>
+                                    <Save size={13} /> Submit
+                                </>
+                            )}
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -2432,6 +2427,16 @@ export default function CreatePurchaseOrderForm({
                 items={selectedIndentItems}
                 loading={selectedIndentItemsLoading}
                 error={selectedIndentItemsError}
+            />
+
+            {/* Purchase History Modal */}
+            <PurchaseHistoryModal
+                open={historyModalOpen}
+                onClose={closeHistoryModal}
+                itemName={historyItemName}
+                rows={previousPurchaseDetails}
+                loading={previousPurchaseDetailsLoading}
+                error={previousPurchaseDetailsError}
             />
         </div>
     );

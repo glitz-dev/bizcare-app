@@ -142,6 +142,150 @@ export interface VoucherListItem {
     UserName: string | null;
 }
 
+// GET /service/api/Voucher/GetSelectedVoucher?PayOrRecID=12
+// Flat rows: voucher header fields are repeated on every detail line, so a
+// voucher with N detail lines returns N rows.
+export interface SelectedVoucher {
+    PayOrRecID: number;
+    VoucherNo: string;
+    Date: string;
+    DocumentID: number;
+    InvoiceTaxTypeID: number;
+    HeaderHeadID: number;
+    ReceiptTypeID: number;
+    NeftRefNo: string | null;
+    ChequeNo: string | null;
+    ChequeDate: string | null;
+    BankID: number;
+    Branch: string | null;
+    Remarks: string | null;
+    IsReceiptOrPayment: boolean;
+    BankReceiptTypeID: number;
+    DenominationID: number | null;
+    CurrencyID: number;
+    VoucherAmount: number;
+    ExchRate: number;
+    BaseCurrencyAmt: number;
+    PartyName: string | null;
+    Settled: boolean;
+    SettledAmount: number;
+    ApporvedDate: string | null; // (sic) spelling matches the API
+    ApprovedBy: string | null;
+    Approve: string | null;
+    PayOrRecTID: number;
+    PayOrRecMID: number;
+    DetailHeadID: number;
+    GSTIN: string | null;
+    SACCode: string | null;
+    RefNo: string | null;
+    RefDate: string | null;
+    Amount: number;
+    DetailNarration: string | null;
+    TaxPercentage: number;
+    TaxRate: number;
+    SGSTPer: number | null;
+    CGSTPer: number | null;
+    IGSTPer: number | null;
+    UTGSTPer: number | null;
+    CESSPer: number | null;
+    VATPer: number;
+    SGSTAmt: number;
+    CGSTAmt: number;
+    IGSTAmt: number;
+    UTGSTAmt: number;
+    CESSAmt: number;
+    VATAmt: number;
+    NetAmt: number;
+    TaxCodeID: number | null;
+    ITCEligible: boolean;
+    TaxCategoryId: number | null;
+    DocumentName: string;
+    Currency: string;
+    DenominationID1: number | null;
+    NoOf1: number | null;
+    NoOf2: number | null;
+    NoOf5: number | null;
+    NoOf10: number | null;
+    NoOf50: number | null;
+    NoOf100: number | null;
+    NoOf500: number | null;
+    NoOf1000: number | null;
+    BankName: string | null;
+    HeaderHeadName: string;
+    DetailHeadName: string;
+    HeaderGroupID: number;
+    DetailGroupID: number;
+    InvoiceTaxType: string | null;
+    TaxCategoryName: string | null;
+    IsGST: boolean;
+    IsVAT: boolean;
+    CessApplicable: boolean | null;
+    TaxMasterID: number;
+    RoundOffAmount: number | null;
+    Advance: boolean;
+    EmployeeName: string | null;
+    TaxValue: number | null;
+    DomesticHeadID: number | null;
+    DomesticHeadName: string | null;
+    TDSHeadID: number;
+    TDSHeadName: string;
+    TDSApplicableOn: string | null;
+    TDSPer: number | null;
+    TotalTDSAmt: number;
+    OrderNo: string | null;
+    RoundOffAmount1: number | null;
+    BankRefNo: string | null;
+    DrAmount: number;
+    CrAmount: number;
+    FinYearID: number;
+    EmpLoan: boolean;
+    EmpAdvance: boolean;
+}
+
+// GET /service/api/Voucher/GetSelectedVoucherFundCredit?payOrRecId=12
+export interface SelectedVoucherFundCredit {
+    PaymentReceiptFundCreditID: number;
+    IsReceiptOrPayment: boolean;
+    PayOrRecID: number;
+    Amount: number;
+    AccHeadID: number;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    UserID: number;
+    EntryDate: string;
+    Status: boolean;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    FundCreditGUID: string;
+    CurrencyID: number;
+    ExRate: number;
+    Charge: boolean;
+    BaseAmount: number;
+    SGSTAmount: number;
+    CGSTAmount: number;
+    NetAmount: number;
+    TaxEnabled: boolean;
+    AccHeadName: string;
+    Currency: string;
+}
+
+// GET /service/api/Voucher/GetUTRDetails?PayOrRecID=8
+// Data is a single object (not an array); UTRNo/UTRDate are null until set.
+export interface UTRDetails {
+    UTRNo: string | null;
+    UTRDate: string | null;
+    PayOrRecID: number;
+}
+
+// POST /service/api/Voucher/UpdateUTRDetails
+export interface UpdateUTRDetailsPayload {
+    PayOrRecID: number;
+    UTRNo: string;
+    UTRDateStr: string; // DD-MM-YYYY
+    UTRDate: string; // ISO timestamp
+}
+
 export interface ApiResponseWrapper<T> {
     Server: {
         Success: boolean;
@@ -233,6 +377,36 @@ export interface FetchVoucherListParams {
     finYearId?: number;
 }
 
+export interface FetchUTRDetailsParams {
+    payOrRecId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface UpdateUTRDetailsParams {
+    payload: UpdateUTRDetailsPayload;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface DeleteVoucherParams {
+    payOrRecId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface FetchSelectedVoucherParams {
+    payOrRecId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface FetchSelectedVoucherFundCreditParams {
+    payOrRecId: number;
+    companyId?: number;
+    finYearId?: number;
+}
+
 // ─── SaveChanges (Voucher) Payload Types ──────────────────────────────────────
 // Mirrors the exact shape the backend expects at /service/api/Voucher/SaveChanges.
 // Field names/casing are kept verbatim (PascalCase / mixed-case) to match the API.
@@ -274,6 +448,9 @@ export interface SaveChangesDetailLine {
     UTGSTAmt: number;
     VATAmt: string;
     VATPer: number;
+    // Present only when editing an existing voucher
+    PayOrRecTID?: number;
+    PayOrRecMID?: number;
 }
 
 export interface SaveChangesFundCreditLine {
@@ -291,6 +468,8 @@ export interface SaveChangesFundCreditLine {
     SGSTAmount: number;
     TaxEnabled: boolean;
     TotalTaxAmount: number;
+    // Present only when editing an existing voucher
+    PaymentReceiptFundCreditID?: number;
 }
 
 export interface SaveChangesPayload {
@@ -351,6 +530,38 @@ export interface SaveChangesPayload {
 
 export interface SaveChangesParams {
     payload: SaveChangesPayload;
+    companyId?: number;
+    finYearId?: number;
+}
+
+export interface CashDenominationPayload {
+    NoOf1: number;
+    NoOf2: number;
+    NoOf5: number;
+    NoOf10: number;
+    NoOf20: number;
+    NoOf50: number;
+    NoOf100: number;
+    NoOf500: number;
+    NoOf1000: number;
+}
+
+// /Voucher/UpdateChanges takes the SaveChanges payload plus the voucher
+// identity (PayOrRecID/VoucherNo) and the flat header/detail columns the
+// backend returned from GetSelectedVoucher (Amount, DrAmount, CrAmount, …).
+// The index signature lets those pass-through columns ride along untyped.
+export interface UpdateChangesPayload extends SaveChangesPayload {
+    PayOrRecID: number;
+    PayOrRecMID: number;
+    PayOrRecTID: number;
+    VoucherNo: string;
+    OldChequeNo: string | null;
+    CashDenomination: CashDenominationPayload;
+    [extra: string]: unknown;
+}
+
+export interface UpdateChangesParams {
+    payload: UpdateChangesPayload;
     companyId?: number;
     finYearId?: number;
 }
@@ -428,6 +639,29 @@ export interface PaymentVoucherState {
     saveChangesResult: SaveChangesResult | null;
     saveChangesLoading: boolean;
     saveChangesError: string | null;
+
+    updateChangesResult: SaveChangesResult | null;
+    updateChangesLoading: boolean;
+    updateChangesError: string | null;
+
+    deleteVoucherLoading: boolean;
+    deleteVoucherError: string | null;
+
+    utrDetails: UTRDetails | null;
+    utrDetailsLoading: boolean;
+    utrDetailsError: string | null;
+
+    updateUTRDetailsResult: SaveChangesResult | null;
+    updateUTRDetailsLoading: boolean;
+    updateUTRDetailsError: string | null;
+
+    selectedVoucherList: SelectedVoucher[];
+    selectedVoucherLoading: boolean;
+    selectedVoucherError: string | null;
+
+    selectedVoucherFundCreditList: SelectedVoucherFundCredit[];
+    selectedVoucherFundCreditLoading: boolean;
+    selectedVoucherFundCreditError: string | null;
 }
 
 // ─── Initial State ────────────────────────────────────────────────────────────
@@ -490,6 +724,29 @@ const initialState: PaymentVoucherState = {
     saveChangesResult: null,
     saveChangesLoading: false,
     saveChangesError: null,
+
+    updateChangesResult: null,
+    updateChangesLoading: false,
+    updateChangesError: null,
+
+    deleteVoucherLoading: false,
+    deleteVoucherError: null,
+
+    utrDetails: null,
+    utrDetailsLoading: false,
+    utrDetailsError: null,
+
+    updateUTRDetailsResult: null,
+    updateUTRDetailsLoading: false,
+    updateUTRDetailsError: null,
+
+    selectedVoucherList: [],
+    selectedVoucherLoading: false,
+    selectedVoucherError: null,
+
+    selectedVoucherFundCreditList: [],
+    selectedVoucherFundCreditLoading: false,
+    selectedVoucherFundCreditError: null,
 };
 
 // ─── Helper ───────────────────────────────────────────────────────────────────
@@ -1134,6 +1391,268 @@ export const saveChanges = createAsyncThunk<
     }
 );
 
+// POST /Voucher/UpdateChanges — updates an existing Payment/Receipt voucher.
+// On success: Data is null and MessageId carries the voucher number (e.g.
+// "BP-5"), so the whole Server envelope is returned.
+export const updateChanges = createAsyncThunk<
+    SaveChangesResult,
+    UpdateChangesParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/updateChanges",
+    async ({ payload, companyId, finYearId }, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const resolvedCompanyId = companyId ?? 1;
+        const resolvedFinYearId = finYearId ?? 2;
+
+        try {
+            const response = await fetch("https://erp.glitzit.com/service/api/Voucher/UpdateChanges", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(resolvedCompanyId),
+                    "x-finyear-id": String(resolvedFinYearId),
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<null> = await response.json();
+
+            if (json.Server?.Success) {
+                return json.Server;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to update voucher.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// GET /Voucher/GetUTRDetails?PayOrRecID= — UTR No./Date of a voucher.
+// Server envelope; Data is a single object (UTRNo/UTRDate are null if unset).
+export const fetchUTRDetails = createAsyncThunk<
+    UTRDetails,
+    FetchUTRDetailsParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/fetchUTRDetails",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Voucher/GetUTRDetails");
+            url.searchParams.set("PayOrRecID", String(params.payOrRecId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<UTRDetails> = await response.json();
+
+            if (json.Server?.Success && json.Server.Data) {
+                return json.Server.Data;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to fetch UTR details.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// POST /Voucher/UpdateUTRDetails — saves UTR No./Date for a voucher.
+// Success returns Data: null, so the whole Server envelope is returned.
+export const updateUTRDetails = createAsyncThunk<
+    SaveChangesResult,
+    UpdateUTRDetailsParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/updateUTRDetails",
+    async ({ payload, companyId, finYearId }, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const resolvedCompanyId = companyId ?? 1;
+        const resolvedFinYearId = finYearId ?? 2;
+
+        try {
+            const response = await fetch("https://erp.glitzit.com/service/api/Voucher/UpdateUTRDetails", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(resolvedCompanyId),
+                    "x-finyear-id": String(resolvedFinYearId),
+                },
+                body: JSON.stringify(payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<null> = await response.json();
+
+            if (json.Server?.Success) {
+                return json.Server;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to update UTR details.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// POST /Voucher/DeleteVoucher?PayOrRecID= — deletes a Payment/Receipt voucher.
+// No request body; the Server envelope comes back with Data: null. The deleted
+// voucher is removed from voucherList in the fulfilled reducer.
+export const deleteVoucher = createAsyncThunk<
+    SaveChangesResult,
+    DeleteVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/deleteVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Voucher/DeleteVoucher");
+            url.searchParams.set("PayOrRecID", String(params.payOrRecId));
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<null> = await response.json();
+
+            if (json.Server?.Success) {
+                return json.Server;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to delete voucher.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// GET /Voucher/GetSelectedVoucher?PayOrRecID= — loads an existing voucher for
+// edit/view. Server envelope; Data is an array of flat rows (one per detail line).
+export const fetchSelectedVoucher = createAsyncThunk<
+    SelectedVoucher[],
+    FetchSelectedVoucherParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/fetchSelectedVoucher",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Voucher/GetSelectedVoucher");
+            url.searchParams.set("PayOrRecID", String(params.payOrRecId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<SelectedVoucher[]> = await response.json();
+
+            if (json.Server?.Success && Array.isArray(json.Server.Data)) {
+                return json.Server.Data;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to fetch voucher.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+// GET /Voucher/GetSelectedVoucherFundCredit?payOrRecId= — fund credit / charge
+// rows of an existing voucher. Server envelope with an array in Data.
+export const fetchSelectedVoucherFundCredit = createAsyncThunk<
+    SelectedVoucherFundCredit[],
+    FetchSelectedVoucherFundCreditParams,
+    { state: RootState; rejectValue: string }
+>(
+    "paymentVoucher/fetchSelectedVoucherFundCredit",
+    async (params, { rejectWithValue, getState }) => {
+        const token = getCleanToken(getState());
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = params.companyId ?? 1;
+        const finYearId = params.finYearId ?? 2;
+
+        try {
+            const url = new URL("https://erp.glitzit.com/service/api/Voucher/GetSelectedVoucherFundCredit");
+            url.searchParams.set("payOrRecId", String(params.payOrRecId));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ApiResponseWrapper<SelectedVoucherFundCredit[]> = await response.json();
+
+            if (json.Server?.Success && Array.isArray(json.Server.Data)) {
+                return json.Server.Data;
+            } else {
+                return rejectWithValue(json.Server?.Message || "Failed to fetch voucher fund credit.");
+            }
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 // ─── Slice ────────────────────────────────────────────────────────────────────
 
 const paymentVoucherSlice = createSlice({
@@ -1203,6 +1722,26 @@ const paymentVoucherSlice = createSlice({
         clearSaveChangesResult(state) {
             state.saveChangesResult = null;
             state.saveChangesError = null;
+        },
+        clearUTRDetails(state) {
+            state.utrDetails = null;
+            state.utrDetailsError = null;
+        },
+        clearUpdateUTRDetailsResult(state) {
+            state.updateUTRDetailsResult = null;
+            state.updateUTRDetailsError = null;
+        },
+        clearUpdateChangesResult(state) {
+            state.updateChangesResult = null;
+            state.updateChangesError = null;
+        },
+        clearSelectedVoucher(state) {
+            state.selectedVoucherList = [];
+            state.selectedVoucherError = null;
+        },
+        clearSelectedVoucherFundCredit(state) {
+            state.selectedVoucherFundCreditList = [];
+            state.selectedVoucherFundCreditError = null;
         },
         resetPaymentVoucher() {
             return initialState;
@@ -1428,6 +1967,92 @@ const paymentVoucherSlice = createSlice({
             .addCase(saveChanges.rejected, (state, action) => {
                 state.saveChangesLoading = false;
                 state.saveChangesError = action.payload ?? "Unknown error";
+            })
+
+            // Update Voucher (Payment/Receipt)
+            .addCase(updateChanges.pending, (state) => {
+                state.updateChangesLoading = true;
+                state.updateChangesError = null;
+            })
+            .addCase(updateChanges.fulfilled, (state, action) => {
+                state.updateChangesLoading = false;
+                state.updateChangesResult = action.payload;
+            })
+            .addCase(updateChanges.rejected, (state, action) => {
+                state.updateChangesLoading = false;
+                state.updateChangesError = action.payload ?? "Unknown error";
+            })
+
+            // Get UTR Details
+            .addCase(fetchUTRDetails.pending, (state) => {
+                state.utrDetailsLoading = true;
+                state.utrDetailsError = null;
+            })
+            .addCase(fetchUTRDetails.fulfilled, (state, action) => {
+                state.utrDetailsLoading = false;
+                state.utrDetails = action.payload;
+            })
+            .addCase(fetchUTRDetails.rejected, (state, action) => {
+                state.utrDetailsLoading = false;
+                state.utrDetailsError = action.payload ?? "Unknown error";
+            })
+
+            // Update UTR Details
+            .addCase(updateUTRDetails.pending, (state) => {
+                state.updateUTRDetailsLoading = true;
+                state.updateUTRDetailsError = null;
+            })
+            .addCase(updateUTRDetails.fulfilled, (state, action) => {
+                state.updateUTRDetailsLoading = false;
+                state.updateUTRDetailsResult = action.payload;
+            })
+            .addCase(updateUTRDetails.rejected, (state, action) => {
+                state.updateUTRDetailsLoading = false;
+                state.updateUTRDetailsError = action.payload ?? "Unknown error";
+            })
+
+            // Delete Voucher
+            .addCase(deleteVoucher.pending, (state) => {
+                state.deleteVoucherLoading = true;
+                state.deleteVoucherError = null;
+            })
+            .addCase(deleteVoucher.fulfilled, (state, action) => {
+                state.deleteVoucherLoading = false;
+                state.voucherList = state.voucherList.filter(
+                    (v) => v.PayOrRecID !== action.meta.arg.payOrRecId
+                );
+            })
+            .addCase(deleteVoucher.rejected, (state, action) => {
+                state.deleteVoucherLoading = false;
+                state.deleteVoucherError = action.payload ?? "Unknown error";
+            })
+
+            // Get Selected Voucher
+            .addCase(fetchSelectedVoucher.pending, (state) => {
+                state.selectedVoucherLoading = true;
+                state.selectedVoucherError = null;
+            })
+            .addCase(fetchSelectedVoucher.fulfilled, (state, action) => {
+                state.selectedVoucherLoading = false;
+                state.selectedVoucherList = action.payload;
+            })
+            .addCase(fetchSelectedVoucher.rejected, (state, action) => {
+                state.selectedVoucherLoading = false;
+                state.selectedVoucherError = action.payload ?? "Unknown error";
+            })
+
+            // Get Selected Voucher Fund Credit
+            .addCase(fetchSelectedVoucherFundCredit.pending, (state) => {
+                state.selectedVoucherFundCreditLoading = true;
+                state.selectedVoucherFundCreditError = null;
+            })
+            .addCase(fetchSelectedVoucherFundCredit.fulfilled, (state, action) => {
+                state.selectedVoucherFundCreditLoading = false;
+                state.selectedVoucherFundCreditList = action.payload;
+            })
+            .addCase(fetchSelectedVoucherFundCredit.rejected, (state, action) => {
+                state.selectedVoucherFundCreditLoading = false;
+                state.selectedVoucherFundCreditError = action.payload ?? "Unknown error";
             });
     },
 });
@@ -1451,6 +2076,11 @@ export const {
     clearCurrencyStartWithList,
     clearVoucherList,
     clearSaveChangesResult,
+    clearUTRDetails,
+    clearUpdateUTRDetailsResult,
+    clearUpdateChangesResult,
+    clearSelectedVoucher,
+    clearSelectedVoucherFundCredit,
     resetPaymentVoucher,
 } = paymentVoucherSlice.actions;
 

@@ -9,25 +9,56 @@ import {
   Trash2,
   ChevronLeft,
   ChevronRight,
-  X,
+  ChevronsLeft,
+  ChevronsRight,
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
+  DialogFooter,
 } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import { PageHeader } from "../../common/PageHeader";
 import CreateFinancialyear from "../../components/CreateFinancialyear";
 import { fetchAllFinYears } from "../../store/features/settings/financialyearSlice";
 import { useDispatch, useSelector } from "react-redux";
 
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (light: #004687, dark: #3091ff — same as Branch) ───
+const FOCUS_RING =
+  "focus-visible:ring-1 focus-visible:ring-[#004687] dark:focus-visible:ring-[#3091ff]";
 
+const FILTER_INPUT_CLS = `h-8 text-xs rounded-lg border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:placeholder:text-slate-500 ${FOCUS_RING}`;
+
+const NEUTRAL_BTN =
+  "border-slate-200 dark:border-slate-700 dark:text-slate-200 dark:bg-transparent";
+
+const PAGER_BTN =
+  "h-7 w-7 p-0 rounded-md shadow-none cursor-pointer border-slate-200 dark:border-slate-700 dark:text-slate-200 dark:bg-transparent";
+
+const CARD_CLS =
+  "bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm";
+
+const FIELD_LABEL_CLS =
+  "text-[10px] font-semibold text-slate-400 dark:text-slate-400 uppercase tracking-widest flex items-center gap-1";
+
+const TH_CLS =
+  "text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-300 px-4 py-3";
+
+const ENTRY_OPTIONS = [10, 25, 50, 100];
+
+// ─── Types ────────────────────────────────────────────────────────────────────
 interface FinancialYearRow {
   id: string;
   year: string;
@@ -36,49 +67,6 @@ interface FinancialYearRow {
   active: boolean;
 }
 
-interface FinancialYearApiItem {
-  FinYearID: number | string;
-  FinYearName: string;
-  FromDate: string;
-  ToDate: string;
-  ActiveFinYear: string;
-}
-
-// Converts DD-MM-YYYY <-> YYYY-MM-DD for native <input type="date">
-function toInputDate(display: string) {
-  if (!display) return "";
-  const [d, m, y] = display.split("-");
-  return `${y}-${m}-${d}`;
-}
-function toDisplayDate(inputDate: string) {
-  if (!inputDate) return "";
-  const [y, m, d] = inputDate.split("-");
-  return `${d}-${m}-${y}`;
-}
-
-interface FieldShellProps {
-  label: string;
-  children: React.ReactNode;
-}
-function FieldShell({ label, children }: FieldShellProps) {
-  return (
-    <div className="flex flex-col gap-1.5">
-      <label className="text-xs font-semibold text-slate-600 uppercase tracking-wide">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-interface FormState {
-  year: string;
-  fromDate: string; // yyyy-mm-dd for input
-  toDate: string; // yyyy-mm-dd for input
-}
-
-const emptyForm: FormState = { year: "", fromDate: "", toDate: "" };
-
 export default function Financialyear() {
   // allow dispatching thunks
   const dispatch = useDispatch<any>();
@@ -86,17 +74,14 @@ export default function Financialyear() {
     (state: any) => state.financialYear
   );
 
-  const [view, setView] = useState<"list" | "create">("list");
+  const [view, setView] = useState<"list" | "create" | "edit">("list");
 
   const [rows, setRows] = useState<FinancialYearRow[]>([]);
   const [search, setSearch] = useState("");
   const [entriesPerPage, setEntriesPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
-  const [formError, setFormError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
 
   const [deleteTarget, setDeleteTarget] = useState<FinancialYearRow | null>(
     null
@@ -107,7 +92,7 @@ export default function Financialyear() {
   }, [dispatch]);
 
   useEffect(() => {
-    const mapped: FinancialYearRow[] = finYearList.map((item:any) => ({
+    const mapped: FinancialYearRow[] = finYearList.map((item: any) => ({
       id: String(item.FinYearID),
       year: item.FinYearName,
       fromDate: item.FromDate,
@@ -117,6 +102,7 @@ export default function Financialyear() {
     setRows(mapped);
   }, [finYearList]);
 
+  // ─── Derived data ───────────────────────────────────────────────────────────
   const filteredRows = useMemo(() => {
     const term = search.trim().toLowerCase();
     if (!term) return rows;
@@ -131,58 +117,23 @@ export default function Financialyear() {
   const totalEntries = filteredRows.length;
   const totalPages = Math.max(1, Math.ceil(totalEntries / entriesPerPage));
   const safePage = Math.min(currentPage, totalPages);
+  const startIdx = (safePage - 1) * entriesPerPage;
 
   const paginatedRows = useMemo(() => {
-    const start = (safePage - 1) * entriesPerPage;
-    return filteredRows.slice(start, start + entriesPerPage);
-  }, [filteredRows, safePage, entriesPerPage]);
+    return filteredRows.slice(startIdx, startIdx + entriesPerPage);
+  }, [filteredRows, startIdx, entriesPerPage]);
 
-  const rangeStart = totalEntries === 0 ? 0 : (safePage - 1) * entriesPerPage + 1;
-  const rangeEnd = Math.min(safePage * entriesPerPage, totalEntries);
-
-  function openEditModal(row: FinancialYearRow) {
-    setEditingId(row.id);
-    setForm({
-      year: row.year,
-      fromDate: toInputDate(row.fromDate),
-      toDate: toInputDate(row.toDate),
-    });
-    setFormError(null);
-    setIsModalOpen(true);
+  // ─── Handlers ───────────────────────────────────────────────────────────────
+  function openEditView(row: FinancialYearRow) {
+    setEditingId(Number(row.id));
+    setView("edit");
   }
 
-  function closeModal() {
-    setIsModalOpen(false);
+  // Return from the create/edit form and reload so the list shows the changes
+  function backToList() {
+    setView("list");
     setEditingId(null);
-    setForm(emptyForm);
-    setFormError(null);
-  }
-
-  function handleSave() {
-    if (!form.year.trim() || !form.fromDate || !form.toDate) {
-      setFormError("All fields are required.");
-      return;
-    }
-    if (form.fromDate >= form.toDate) {
-      setFormError("From Date must be before To Date.");
-      return;
-    }
-
-    const existing = rows.find((r) => r.id === editingId);
-    const nextRow: FinancialYearRow = {
-      id: editingId ?? crypto.randomUUID(),
-      year: form.year.trim(),
-      fromDate: toDisplayDate(form.fromDate),
-      toDate: toDisplayDate(form.toDate),
-      active: existing?.active ?? false,
-    };
-
-    setRows((prev) =>
-      editingId
-        ? prev.map((r) => (r.id === editingId ? nextRow : r))
-        : [nextRow, ...prev]
-    );
-    closeModal();
+    dispatch(fetchAllFinYears());
   }
 
   function confirmDelete() {
@@ -192,320 +143,319 @@ export default function Financialyear() {
   }
 
   if (view === "create") {
-    return <CreateFinancialyear onBack={() => setView("list")} />;
+    return <CreateFinancialyear onBack={backToList} />;
+  }
+
+  if (view === "edit" && editingId !== null) {
+    return <CreateFinancialyear finYearId={editingId} onBack={backToList} />;
   }
 
   return (
-    <div className="border border-slate-200 bg-white overflow-hidden shadow-sm h-full">
+    <div className="flex flex-col h-full min-h-screen bg-slate-50 dark:bg-[#0d1117]">
       <PageHeader
         title="Financial Year"
         subtitle="Accounting Periods"
-        icon={<CalendarRange className="w-4 h-4 text-white" />}
+        icon={<CalendarRange size={16} className="text-white" />}
         createButtonLabel="Create Financial Year"
+        showCreateButton
         onCreateClick={() => setView("create")}
       />
 
-      {/* Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <div className="flex items-center gap-2 text-sm text-slate-600">
-          <span>Show</span>
-          <select
-            value={entriesPerPage}
-            onChange={(e) => {
-              setEntriesPerPage(Number(e.target.value));
-              setCurrentPage(1);
-            }}
-            className="h-8 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#004687]/30 focus:border-[#004687]"
-          >
-            {[10, 25, 50, 100].map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </select>
-          <span>entries</span>
-        </div>
-
-        <div className="relative w-full max-w-[260px]">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400" />
-          <Input
-            value={search}
-            onChange={(e) => {
-              setSearch(e.target.value);
-              setCurrentPage(1);
-            }}
-            placeholder="Search financial year..."
-            className="h-8 pl-8 text-sm"
-          />
-        </div>
-      </div>
-
-      {/* Table */}
-      <div className="overflow-x-auto px-5">
-        <table className="w-full border-collapse">
-          <thead>
-            <tr style={{ backgroundColor: BRAND_LIGHT }}>
-              <th
-                className="text-left text-xs font-bold uppercase tracking-wide px-4 py-2.5 rounded-l-lg"
-                style={{ color: BRAND }}
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
+        {/* ── Filters Card ── */}
+        <div className={cn(CARD_CLS, "px-5 py-4")}>
+          <div className="flex items-end gap-3 flex-wrap">
+            {/* Entries per page */}
+            <div className="flex flex-col gap-1">
+              <label className={FIELD_LABEL_CLS}>Show Entries</label>
+              <Select
+                value={String(entriesPerPage)}
+                onValueChange={(v) => {
+                  setEntriesPerPage(Number(v));
+                  setCurrentPage(1);
+                }}
               >
-                Year
-              </th>
-              <th
-                className="text-left text-xs font-bold uppercase tracking-wide px-4 py-2.5"
-                style={{ color: BRAND }}
-              >
-                From Date
-              </th>
-              <th
-                className="text-left text-xs font-bold uppercase tracking-wide px-4 py-2.5"
-                style={{ color: BRAND }}
-              >
-                To Date
-              </th>
-              <th
-                className="text-right text-xs font-bold uppercase tracking-wide px-4 py-2.5 rounded-r-lg"
-                style={{ color: BRAND }}
-              >
-                Actions
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {finYearListLoading ? (
-              <tr>
-                <td colSpan={4} className="text-center py-10">
-                  <div className="flex items-center justify-center gap-2 text-sm text-slate-400">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading financial years...
-                  </div>
-                </td>
-              </tr>
-            ) : finYearListError ? (
-              <tr>
-                <td colSpan={4} className="text-center py-10 text-sm text-red-500">
-                  {finYearListError}
-                </td>
-              </tr>
-            ) : paginatedRows.length === 0 ? (
-              <tr>
-                <td colSpan={4} className="text-center py-10 text-sm text-slate-400">
-                  No financial years found.
-                </td>
-              </tr>
-            ) : (
-              paginatedRows.map((row) => (
-                <tr
-                  key={row.id}
-                  className="border-b border-slate-100 last:border-0 hover:bg-slate-50 transition-colors"
+                <SelectTrigger
+                  className={cn(
+                    "h-8 w-[84px] text-xs rounded-lg border-slate-200 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 cursor-pointer",
+                    FOCUS_RING
+                  )}
                 >
-                  <td className="px-4 py-3 text-sm font-medium text-slate-800">
-                    <div className="flex items-center gap-2">
-                      {row.year}
-                      {row.active && (
-                        <span
-                          className="text-[10px] font-semibold uppercase tracking-wide px-1.5 py-0.5 rounded"
-                          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-                        >
-                          Active
-                        </span>
-                      )}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3 text-sm text-slate-600">
-                    {row.fromDate}
-                  </td>
-                  <td className="px-4 py-3 text-sm text-slate-600">
-                    {row.toDate}
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openEditModal(row)}
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                        aria-label="Edit financial year"
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
+                  {ENTRY_OPTIONS.map((n) => (
+                    <SelectItem
+                      key={n}
+                      value={String(n)}
+                      className="dark:text-slate-200 dark:focus:bg-slate-800"
+                    >
+                      {n}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Search */}
+            <div className="flex flex-col gap-1 w-full sm:w-72">
+              <label className={FIELD_LABEL_CLS}>Search</label>
+              <div className="relative">
+                <Search
+                  size={13}
+                  className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-400"
+                />
+                <Input
+                  value={search}
+                  onChange={(e) => {
+                    setSearch(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  placeholder="Search financial year..."
+                  className={cn(FILTER_INPUT_CLS, "pl-8")}
+                />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ── Table ── */}
+        <div className="space-y-3">
+          {/* Results summary */}
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Financial Year List
+            </p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full tabular-nums dark:bg-sky-400/15 dark:text-sky-300">
+                {totalEntries} {totalEntries === 1 ? "record" : "records"}
+              </span>
+            </div>
+          </div>
+
+          <div className={cn(CARD_CLS, "overflow-hidden")}>
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse">
+                <thead>
+                  <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-800">
+                    <th className={cn(TH_CLS, "w-16")}>#</th>
+                    <th className={TH_CLS}>Year</th>
+                    <th className={TH_CLS}>From Date</th>
+                    <th className={TH_CLS}>To Date</th>
+                    <th className={cn(TH_CLS, "w-28")}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {finYearListLoading && rows.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="py-12">
+                        <div className="flex items-center justify-center gap-2 text-xs text-slate-400 dark:text-slate-500">
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                          Loading financial years...
+                        </div>
+                      </td>
+                    </tr>
+                  ) : finYearListError ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="text-center text-xs font-medium text-red-600 dark:text-red-400 py-12"
                       >
-                        <Pencil size={14} />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteTarget(row)}
-                        className="w-7 h-7 rounded-md flex items-center justify-center text-red-500 hover:bg-red-50 transition-colors cursor-pointer"
-                        aria-label="Delete financial year"
+                        {finYearListError}
+                      </td>
+                    </tr>
+                  ) : paginatedRows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={5}
+                        className="text-center text-xs text-slate-400 dark:text-slate-500 py-12"
                       >
-                        <Trash2 size={14} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+                        No financial years found.
+                      </td>
+                    </tr>
+                  ) : (
+                    paginatedRows.map((row, idx) => (
+                      <tr
+                        key={row.id}
+                        className="group border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/50 transition-colors"
+                      >
+                        <td className="px-4 py-3 text-xs text-slate-400 dark:text-slate-500 tabular-nums">
+                          {startIdx + idx + 1}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span className="flex h-7 w-7 items-center justify-center rounded-lg shrink-0 bg-[#EAF1FA] text-[#004687] dark:bg-[#3091ff]/20 dark:text-[#79b8ff]">
+                              <CalendarRange size={13} />
+                            </span>
+                            <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
+                              {row.year}
+                            </span>
+                            {row.active && (
+                              <span className="shrink-0 bg-[#004687]/10 text-[#004687] text-[10px] font-semibold px-2 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+                                Active
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                          {row.fromDate || (
+                            <span className="text-slate-300 dark:text-slate-600">
+                              —
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums">
+                          {row.toDate || (
+                            <span className="text-slate-300 dark:text-slate-600">
+                              —
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditView(row)}
+                              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-[#004687] hover:bg-[#004687]/[0.08] dark:text-slate-400 dark:hover:text-[#79b8ff] dark:hover:bg-[#3091ff]/10 transition-colors cursor-pointer"
+                              aria-label={`Edit ${row.year}`}
+                            >
+                              <Pencil size={13} />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(row)}
+                              className="h-7 w-7 rounded-lg flex items-center justify-center text-slate-400 hover:text-red-600 hover:bg-red-50 dark:text-slate-400 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition-colors cursor-pointer"
+                              aria-label={`Delete ${row.year}`}
+                            >
+                              <Trash2 size={13} />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
 
-      {/* Footer / Pagination */}
-      <div className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-        <p className="text-xs text-slate-500">
-          {totalEntries === 0
-            ? "Showing 0 entries"
-            : `Showing ${rangeStart} to ${rangeEnd} of ${totalEntries} entries`}
-        </p>
+          {/* Footer / Pagination */}
+          {totalEntries > 0 && (
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                Showing {startIdx + 1}–
+                {Math.min(startIdx + entriesPerPage, totalEntries)} of{" "}
+                {totalEntries}
+              </p>
 
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            disabled={safePage <= 1}
-            onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-            className="h-8 px-2.5 rounded-md border border-slate-300 text-slate-600 text-xs font-medium flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
-          >
-            <ChevronLeft size={14} />
-            Previous
-          </button>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage(1)}
+                  aria-label="First page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronsLeft size={14} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === 1}
+                  onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                  aria-label="Previous page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronLeft size={14} />
+                </Button>
 
-          {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-            <button
-              key={page}
-              type="button"
-              onClick={() => setCurrentPage(page)}
-              className="h-8 w-8 rounded-md text-xs font-semibold cursor-pointer transition-colors"
-              style={
-                page === safePage
-                  ? { backgroundColor: BRAND, color: "white" }
-                  : { color: "#475569" }
-              }
-              onMouseEnter={(e) => {
-                if (page !== safePage)
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    BRAND_LIGHT;
-              }}
-              onMouseLeave={(e) => {
-                if (page !== safePage)
-                  (e.currentTarget as HTMLButtonElement).style.backgroundColor =
-                    "transparent";
-              }}
-            >
-              {page}
-            </button>
-          ))}
+                <span className="px-2 text-xs font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                  Page {safePage} of {totalPages}
+                </span>
 
-          <button
-            type="button"
-            disabled={safePage >= totalPages}
-            onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-            className="h-8 px-2.5 rounded-md border border-slate-300 text-slate-600 text-xs font-medium flex items-center gap-1 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 cursor-pointer"
-          >
-            Next
-            <ChevronRight size={14} />
-          </button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === totalPages}
+                  onClick={() =>
+                    setCurrentPage((p) => Math.min(totalPages, p + 1))
+                  }
+                  aria-label="Next page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronRight size={14} />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={safePage === totalPages}
+                  onClick={() => setCurrentPage(totalPages)}
+                  aria-label="Last page"
+                  className={PAGER_BTN}
+                >
+                  <ChevronsRight size={14} />
+                </Button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      {/* Create / Edit Modal */}
-      <Dialog open={isModalOpen} onOpenChange={(open) => !open && closeModal()}>
-        <DialogContent className="sm:max-w-[420px]">
-          <DialogHeader>
-            <DialogTitle style={{ color: BRAND }}>
-              Edit Financial Year
-            </DialogTitle>
-          </DialogHeader>
-
-          <div className="flex flex-col gap-4 py-2">
-            <FieldShell label="Year">
-              <Input
-                value={form.year}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, year: e.target.value }))
-                }
-                placeholder="e.g. 2026-2027"
-                className="h-9 text-sm"
-              />
-            </FieldShell>
-
-            <FieldShell label="From Date">
-              <input
-                type="date"
-                value={form.fromDate}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, fromDate: e.target.value }))
-                }
-                className="h-9 rounded-md border border-slate-300 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#004687]/30 focus:border-[#004687]"
-              />
-            </FieldShell>
-
-            <FieldShell label="To Date">
-              <input
-                type="date"
-                value={form.toDate}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, toDate: e.target.value }))
-                }
-                className="h-9 rounded-md border border-slate-300 px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#004687]/30 focus:border-[#004687]"
-              />
-            </FieldShell>
-
-            {formError && (
-              <p className="text-xs text-red-500 font-medium">{formError}</p>
-            )}
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <Button
-              type="button"
-              variant="outline"
-              className="h-9 text-sm cursor-pointer"
-              onClick={closeModal}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="button"
-              className="h-9 text-sm text-white cursor-pointer"
-              style={{ backgroundColor: BRAND }}
-              onClick={handleSave}
-            >
-              Save Changes
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      {/* Delete Confirm Dialog */}
+      {/* Delete Confirmation Dialog */}
       <Dialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}
       >
-        <DialogContent className="sm:max-w-[380px]">
-          <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span className="text-slate-800 text-base">Delete Financial Year</span>
-            </DialogTitle>
+        <DialogContent className="sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-2xl dark:bg-slate-900 dark:border-slate-800">
+          <DialogHeader className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 space-y-0">
+            <div className="flex items-center gap-3">
+              <span className="flex h-9 w-9 items-center justify-center rounded-lg shrink-0 bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-400">
+                <Trash2 size={17} />
+              </span>
+              <div className="min-w-0">
+                <DialogTitle className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Delete Financial Year
+                </DialogTitle>
+                <p className="text-[11px] text-slate-400 dark:text-slate-400 truncate">
+                  This cannot be undone
+                </p>
+              </div>
+            </div>
           </DialogHeader>
-          <p className="text-sm text-slate-600">
-            Are you sure you want to delete{" "}
-            <span className="font-semibold text-slate-800">
-              {deleteTarget?.year}
-            </span>
-            ? This action cannot be undone.
-          </p>
-          <div className="flex justify-end gap-2 pt-3">
+
+          <div className="px-5 py-5">
+            <p className="text-sm text-slate-600 dark:text-slate-300">
+              Are you sure you want to delete{" "}
+              <span className="font-semibold text-slate-800 dark:text-slate-100">
+                "{deleteTarget?.year}"
+              </span>
+              ?
+            </p>
+          </div>
+
+          <DialogFooter className="px-5 py-7 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex-row justify-end gap-2">
             <Button
               type="button"
               variant="outline"
-              className="h-9 text-sm cursor-pointer"
               onClick={() => setDeleteTarget(null)}
+              className={cn(
+                "h-9 text-xs font-semibold shadow-none cursor-pointer",
+                NEUTRAL_BTN
+              )}
             >
               Cancel
             </Button>
             <Button
               type="button"
-              className="h-9 text-sm text-white bg-red-500 hover:bg-red-600 cursor-pointer"
               onClick={confirmDelete}
+              className="h-9 text-xs font-semibold gap-1.5 shadow-none cursor-pointer bg-red-600 hover:bg-red-700 text-white dark:bg-red-500 dark:hover:bg-red-400"
             >
+              <Trash2 size={13} />
               Delete
             </Button>
-          </div>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

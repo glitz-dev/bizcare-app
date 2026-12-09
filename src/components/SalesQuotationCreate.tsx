@@ -17,12 +17,20 @@ import {
   Plus,
   Trash2,
   Save,
-  RotateCcw,
   X,
-  ArrowLeft,
   CheckCircle2,
   AlertCircle,
+  Hash,
+  CalendarDays,
+  ShieldCheck,
+  User,
+  ShoppingCart,
+  MessageSquare,
+  Landmark,
+  RefreshCw,
+  SlidersHorizontal,
 } from "lucide-react";
+import { PageHeader } from "@/common/PageHeader";
 
 // ─── Toast ─────────────────────────────────────────────────────────────────────
 
@@ -324,49 +332,45 @@ export default function SalesQuotationCreate({
   };
 
   // ─── Style constants ─────────────────────────────────────────────────────
-  const fieldInputCls = "w-full h-9 px-3 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 transition-all";
-  const fieldInputReadOnlyCls = "w-full h-9 px-3 text-[13px] text-slate-400 bg-slate-50 border border-slate-200 rounded-lg cursor-not-allowed";
-  const selectCls = "w-full h-9 px-3 pr-8 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 appearance-none transition-all";
-  const labelCls = "block text-[11px] font-medium text-slate-500 uppercase tracking-wide mb-1.5";
-  const sectionCls = "border border-slate-200 rounded-xl bg-white shadow-sm h-full";
-  const sectionHeaderCls = "px-5 py-3.5 bg-white border-b border-slate-100 flex items-center gap-2";
+  const fieldInputCls = "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+  const fieldInputReadOnlyCls = "w-full h-9 px-3 text-[13px] text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg cursor-not-allowed";
+  const selectCls = "w-full h-9 px-3 pr-8 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 appearance-none transition-all";
+  const labelCls = "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+  const labelIconCls = "text-[#004687] dark:text-blue-400";
+  const sectionCls = "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm h-full";
+  const sectionHeaderCls = "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
   const sectionBodyCls = "px-5 pt-5 pb-5";
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
       <ToastContainer toasts={toasts} onDismiss={dismissToast} />
 
       {/* ── Page Header ── */}
-      <div className="bg-[#004687] text-white flex items-center justify-between px-6 py-3">
-        <div className="flex items-center gap-2.5">
-          <FileText size={16} />
-          <div>
-            <p className="text-[11px] font-medium opacity-80 uppercase tracking-wider">Sales</p>
-            <h1 className="text-[15px] font-semibold leading-tight">Create Sales Quotation</h1>
-          </div>
-        </div>
-        <button
-          onClick={() => setShowCreateForm(false)}
-          className="flex items-center gap-1.5 text-white/70 hover:text-white text-[11px] font-semibold bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
-        >
-          <ArrowLeft size={13} color="#fff" />
-          Back to List
-        </button>
-      </div>
+      <PageHeader
+        title="Sales Quotation"
+        subtitle="Create Sales Quotation"
+        icon={<FileText size={16} className="text-white" />}
+        createButtonLabel="Sales Quotation List"
+        onCreateClick={() => setShowCreateForm(false)}
+      />
 
       {/* ── Body ── */}
-      <div className="p-6 max-w-[1400px] mx-auto space-y-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+      <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
 
         {/* ── GENERAL INFORMATION ── */}
         <div className={sectionCls}>
           <div className={sectionHeaderCls}>
-            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">General Information</span>
+            <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+              <FileText size={13} className="text-white" />
+            </div>
+            <span className="text-[13px] font-semibold text-white uppercase tracking-wide">General Information</span>
           </div>
           <div className={sectionBodyCls}>
             {/* Row 1 */}
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-4">
               <div className="md:col-span-2">
-                <label className={labelCls}>Document</label>
+                <label className={labelCls}><span className={labelIconCls}><FileText size={11} /></span>Document</label>
                 <div className="relative">
                   <select
                     value={document_}
@@ -395,15 +399,15 @@ export default function SalesQuotationCreate({
                 </div>
               </div>
               <div>
-                <label className={labelCls}>Quotation No.</label>
+                <label className={labelCls}><span className={labelIconCls}><Hash size={11} /></span>Quotation No.</label>
                 <input value={quotationNo} readOnly className={fieldInputReadOnlyCls} />
               </div>
               <div>
-                <label className={labelCls}>Quotation Date</label>
+                <label className={labelCls}><span className={labelIconCls}><CalendarDays size={11} /></span>Quotation Date</label>
                 <input value={quotationDate} readOnly className={fieldInputReadOnlyCls} />
               </div>
               <div>
-                <label className={labelCls}>Valid Till</label>
+                <label className={labelCls}><span className={labelIconCls}><CalendarDays size={11} /></span>Valid Till</label>
                 <input
                   type="date"
                   value={validTill}
@@ -416,27 +420,27 @@ export default function SalesQuotationCreate({
             <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
               {/* Tax Type */}
               <div>
-                <label className={labelCls}>Tax Type</label>
+                <label className={labelCls}><span className={labelIconCls}><ShieldCheck size={11} /></span>Tax Type</label>
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setTaxTypeOpen((o) => !o)}
                     className={selectCls + " flex items-center justify-between text-left"}
                   >
-                    <span className={taxType ? "text-slate-700" : "text-slate-300"}>
+                    <span className={taxType ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}>
                       {taxType || "Select Tax Type"}
                     </span>
                     <ChevronDown size={13} className="text-slate-400 shrink-0" />
                   </button>
                   {taxTypeOpen && (
-                    <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg">
-                      <div className="p-2 border-b border-slate-100">
+                    <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg">
+                      <div className="p-2 border-b border-slate-100 dark:border-slate-800">
                         <input
                           autoFocus
                           value={taxTypeSearch}
                           onChange={(e) => setTaxTypeSearch(e.target.value)}
                           placeholder="Search..."
-                          className="w-full h-7 px-2 text-[12px] border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white dark:bg-slate-800"
                         />
                       </div>
                       <ul className="max-h-48 overflow-y-auto py-1">
@@ -451,7 +455,7 @@ export default function SalesQuotationCreate({
                                 setTaxTypeOpen(false);
                                 setTaxTypeSearch("");
                               }}
-                              className="px-3 py-1.5 text-[13px] text-slate-700 hover:bg-sky-50 cursor-pointer"
+                              className="px-3 py-1.5 text-[13px] text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-blue-900/30 cursor-pointer"
                             >
                               {t.InvoiceTaxType}
                             </li>
@@ -469,14 +473,14 @@ export default function SalesQuotationCreate({
 
               {/* Customer */}
               <div className="md:col-span-2">
-                <label className={labelCls}>Customer</label>
+                <label className={labelCls}><span className={labelIconCls}><User size={11} /></span>Customer</label>
                 <div className="relative">
                   <button
                     type="button"
                     onClick={() => setCustomerOpen((o) => !o)}
                     className={selectCls + " flex items-center justify-between text-left"}
                   >
-                    <span className={customer ? "text-slate-700" : "text-slate-300"}>
+                    <span className={customer ? "text-slate-700 dark:text-slate-200" : "text-slate-300 dark:text-slate-500"}>
                       {customer || "Select customer..."}
                     </span>
                     <ChevronDown size={13} className="text-slate-400 shrink-0" />
@@ -490,14 +494,14 @@ export default function SalesQuotationCreate({
                     </button>
                   )}
                   {customerOpen && (
-                    <div className="absolute z-50 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg">
-                      <div className="p-2 border-b border-slate-100">
+                    <div className="absolute z-50 mt-1 w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg">
+                      <div className="p-2 border-b border-slate-100 dark:border-slate-800">
                         <input
                           autoFocus
                           value={customerSearch}
                           onChange={(e) => setCustomerSearch(e.target.value)}
                           placeholder="Search..."
-                          className="w-full h-7 px-2 text-[12px] border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white dark:bg-slate-800"
                         />
                       </div>
                       <ul className="max-h-48 overflow-y-auto py-1">
@@ -512,7 +516,7 @@ export default function SalesQuotationCreate({
                                 setCustomerOpen(false);
                                 setCustomerSearch("");
                               }}
-                              className="px-3 py-1.5 text-[13px] text-slate-700 hover:bg-sky-50 cursor-pointer"
+                              className="px-3 py-1.5 text-[13px] text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-blue-900/30 cursor-pointer"
                             >
                               {c.CustomerName}
                             </li>
@@ -530,7 +534,7 @@ export default function SalesQuotationCreate({
 
               {/* Reference No */}
               <div className="md:col-span-2">
-                <label className={labelCls}>Reference No.</label>
+                <label className={labelCls}><span className={labelIconCls}><Hash size={11} /></span>Reference No.</label>
                 <input
                   value={refNo}
                   onChange={(e) => setRefNo(e.target.value)}
@@ -544,47 +548,59 @@ export default function SalesQuotationCreate({
 
         {/* ── LINE ITEMS ── */}
         <div className={sectionCls}>
-          <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-white">
-            <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">Line Items</span>
+          <div className="px-4 py-2.5 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+              <ShoppingCart size={13} className="text-white" />
+            </div>
+            <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Line Items</span>
+            </div>
             <button
               onClick={addRow}
-              className="flex items-center gap-1.5 px-3 py-1.5 text-[12px] font-medium bg-[#004687] text-white hover:bg-[#003a73] rounded-lg transition-all"
+              className="h-7 px-3 bg-white/20 hover:bg-white/30 text-white text-[11px] font-bold rounded-lg flex items-center gap-1 transition-colors border border-white/30 cursor-pointer"
             >
               <Plus size={13} />
               Add Row
             </button>
           </div>
           <div className="px-5 py-4">
-            <div className="rounded-lg border border-slate-200">
+            <div className="rounded-lg border border-slate-200 dark:border-slate-800">
               <table className="w-full text-[12px] text-left border-collapse">
                 <thead>
-                  <tr className="bg-[#004687] text-white">
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] w-10">#</th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px]">Barcode</th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px]">Item Code</th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px]">
-                      Item <span className="text-red-300 ml-0.5">*</span>
+                  <tr className="bg-[#004687]/5 dark:bg-blue-900/20 border-b border-[#004687]/10 dark:border-blue-800/30">
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80 w-10">#</th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80">Barcode</th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80">Item Code</th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80">
+                      Item <span className="text-red-400 ml-0.5">*</span>
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-right">
-                      Qty <span className="text-red-300 ml-0.5">*</span>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80 text-right">
+                      Qty <span className="text-red-400 ml-0.5">*</span>
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-right">
-                      S.Rate <span className="text-red-300 ml-0.5">*</span>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80 text-right">
+                      S.Rate <span className="text-red-400 ml-0.5">*</span>
                     </th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-right">Net Amt</th>
-                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] w-10"></th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80 text-right">Net Amt</th>
+                    <th className="px-3 py-2.5 font-semibold whitespace-nowrap tracking-wide text-[11px] text-[#004687]/70 dark:text-blue-300/80 w-10"></th>
                   </tr>
                 </thead>
                 <tbody>
                   {lineItems.map((row, idx) => (
-                    <tr key={row.id} className="border-t border-slate-100 hover:bg-sky-50/30 transition-colors">
-                      <td className="px-3 py-1 text-slate-500 font-medium text-center">{idx + 1}</td>
+                    <tr
+                      key={row.id}
+                      className={`border-t border-slate-100 dark:border-slate-800 transition-colors group ${idx % 2 === 0 ? "bg-white dark:bg-slate-900" : "bg-slate-50/40 dark:bg-slate-800/50"} hover:bg-sky-50/30 dark:hover:bg-blue-900/30`}
+                    >
+                      <td className="px-3 py-1 text-center">
+                        <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-[#004687]/10 dark:bg-blue-900/30 text-[10px] font-bold text-[#004687] dark:text-blue-400">
+                          {idx + 1}
+                        </span>
+                      </td>
                       <td className="px-1 py-1 min-w-[100px]">
                         <input
                           value={row.barcode}
                           onChange={(e) => updateItem(row.id, "barcode", e.target.value)}
                           placeholder="Barcode"
-                          className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
                         />
                       </td>
                       <td className="px-1 py-1 min-w-[100px]">
@@ -592,7 +608,7 @@ export default function SalesQuotationCreate({
                           value={row.itemCode}
                           readOnly
                           placeholder="Code"
-                          className="w-full h-7 px-2 border border-slate-100 rounded text-[12px] bg-slate-50 text-slate-500 cursor-not-allowed"
+                          className="w-full h-7 px-2 border border-slate-100 dark:border-slate-700 rounded-md text-[12px] bg-slate-50 dark:bg-slate-800/50 text-slate-500 dark:text-slate-400 cursor-not-allowed"
                         />
                       </td>
                       {/* Item search */}
@@ -610,10 +626,10 @@ export default function SalesQuotationCreate({
                           }}
                           onBlur={() => setTimeout(() => setItemDropdownOpenId(null), 150)}
                           placeholder="Select or search item..."
-                          className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500"
                         />
                         {itemDropdownOpenId === row.id && itemDetails.length > 0 && (
-                          <div className="absolute left-1 right-1 top-full mt-0.5 z-50 bg-white border border-slate-200 rounded-lg shadow-lg max-h-48 overflow-y-auto">
+                          <div className="absolute left-1 right-1 top-full mt-0.5 z-50 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg shadow-lg max-h-48 overflow-y-auto">
                             {itemDetails
                               .filter(
                                 (it) =>
@@ -656,7 +672,7 @@ export default function SalesQuotationCreate({
                                       );
                                     }
                                   }}
-                                  className="px-3 py-1.5 text-[12px] text-slate-700 hover:bg-sky-50 cursor-pointer flex flex-col"
+                                  className="px-3 py-1.5 text-[12px] text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-blue-900/30 cursor-pointer flex flex-col"
                                 >
                                   <span className="font-medium">{it.ItemName}</span>
                                   {it.ItemCode && <span className="text-[11px] text-slate-400">{it.ItemCode}</span>}
@@ -678,7 +694,7 @@ export default function SalesQuotationCreate({
                           value={row.quantity}
                           onChange={(e) => updateItem(row.id, "quantity", e.target.value)}
                           placeholder="0"
-                          className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] text-right focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500 text-right"
                         />
                       </td>
                       <td className="px-1 py-1 min-w-[100px]">
@@ -687,18 +703,18 @@ export default function SalesQuotationCreate({
                           value={row.sRate}
                           onChange={(e) => updateItem(row.id, "sRate", e.target.value)}
                           placeholder="0.000"
-                          className="w-full h-7 px-2 border border-slate-200 rounded text-[12px] text-right focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                          className="w-full h-7 px-2 text-[12px] text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md bg-white dark:bg-slate-800 focus:outline-none focus:ring-1 focus:ring-sky-400 focus:border-sky-400 transition-all placeholder:text-slate-300 dark:placeholder:text-slate-500 text-right"
                         />
                       </td>
                       <td className="px-1 py-1 min-w-[90px]">
-                        <div className="w-full h-7 px-2 border border-slate-100 rounded text-[12px] text-right bg-slate-50 text-slate-500 flex items-center justify-end tabular-nums">
+                        <div className="w-full h-7 px-2 border border-slate-100 dark:border-slate-700 rounded-md text-[12px] text-right bg-slate-50 dark:bg-slate-800/50 font-semibold text-[#004687] dark:text-blue-400 flex items-center justify-end tabular-nums">
                           {fmt(row.netAmount)}
                         </div>
                       </td>
                       <td className="px-1 py-1 text-center">
                         <button
                           onClick={() => removeRow(row.id)}
-                          className="w-6 h-6 rounded flex items-center justify-center text-red-400 hover:bg-red-50 transition-colors mx-auto"
+                          className="w-6 h-6 rounded-md flex items-center justify-center text-slate-300 dark:text-slate-500 hover:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 opacity-0 group-hover:opacity-100 transition-all mx-auto cursor-pointer"
                         >
                           <Trash2 size={13} />
                         </button>
@@ -717,7 +733,10 @@ export default function SalesQuotationCreate({
           {/* Left: Terms & Notes */}
           <div className={`lg:col-span-2 ${sectionCls}`}>
             <div className={sectionHeaderCls}>
-              <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">Terms &amp; Notes</span>
+              <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+              <MessageSquare size={13} className="text-white" />
+            </div>
+            <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Terms &amp; Notes</span>
             </div>
             <div className={sectionBodyCls + " space-y-4"}>
               <div>
@@ -726,7 +745,7 @@ export default function SalesQuotationCreate({
                   value={paymentTerms}
                   onChange={(e) => setPaymentTerms(e.target.value)}
                   rows={2}
-                  className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 resize-none transition-all"
+                  className="w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 resize-none transition-all"
                 />
               </div>
               <div>
@@ -735,7 +754,7 @@ export default function SalesQuotationCreate({
                   value={deliveryTime}
                   onChange={(e) => setDeliveryTime(e.target.value)}
                   rows={2}
-                  className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 resize-none transition-all"
+                  className="w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 resize-none transition-all"
                 />
               </div>
               <div>
@@ -745,7 +764,7 @@ export default function SalesQuotationCreate({
                   onChange={(e) => setRemarks(e.target.value)}
                   placeholder="Enter remarks, if any..."
                   rows={3}
-                  className="w-full px-3 py-2 text-[13px] text-slate-700 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 resize-none transition-all"
+                  className="w-full px-3 py-2 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 dark:placeholder:text-slate-500 placeholder:text-slate-300 resize-none transition-all"
                 />
               </div>
             </div>
@@ -754,62 +773,71 @@ export default function SalesQuotationCreate({
           {/* Right: Amount Summary */}
           <div className={`lg:col-span-3 ${sectionCls}`}>
             <div className={sectionHeaderCls}>
-              <span className="text-[13px] font-semibold text-[#004687] tracking-wide uppercase">Amount Summary</span>
+              <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+              <Landmark size={13} className="text-white" />
+            </div>
+            <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Amount Summary</span>
             </div>
             <div className={sectionBodyCls + " space-y-2"}>
-              <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="text-[13px] text-slate-600">Gross Amount</span>
-                <span className="text-[13px] font-medium text-slate-700 tabular-nums">{fmt(grossAmount)}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50">
+                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">Gross Amount</span>
+                <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(grossAmount)}</span>
               </div>
-              <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="text-[13px] text-slate-600">Total Tax</span>
-                <span className="text-[13px] font-medium text-slate-700 tabular-nums">{fmt(totalTax)}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50">
+                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">Total Tax</span>
+                <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(totalTax)}</span>
               </div>
-              <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="text-[13px] text-slate-600">Billwise Discount</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50">
+                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">Billwise Discount</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="number"
                     value={discount}
                     onChange={(e) => setDiscount(parseFloat(e.target.value) || 0)}
-                    className="w-14 h-7 px-2 text-[12px] text-right border border-slate-200 rounded focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white"
+                    className="w-14 h-7 px-2 text-[12px] text-right text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-md focus:outline-none focus:ring-1 focus:ring-sky-400 bg-white dark:bg-slate-800"
                     min={0}
                     max={100}
                   />
-                  <span className="text-[12px] text-slate-400">%</span>
-                  <span className="text-[13px] font-medium text-slate-700 tabular-nums w-20 text-right">{fmt(billwiseDiscount)}</span>
+                  <span className="text-[12px] text-slate-400 dark:text-slate-500">%</span>
+                  <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200 w-20 text-right">{fmt(billwiseDiscount)}</span>
                 </div>
               </div>
-              <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="text-[13px] text-slate-600">Net Amount</span>
-                <span className="text-[13px] font-medium text-slate-700 tabular-nums">{fmt(netAmount)}</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50">
+                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">Net Amount</span>
+                <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">{fmt(netAmount)}</span>
               </div>
-              <div className="flex items-center justify-between py-2 px-3 rounded-lg bg-slate-50 border border-slate-100">
-                <span className="text-[13px] text-slate-600">Round Off Amount</span>
-                <span className="text-[13px] font-medium text-slate-700 tabular-nums">0.000</span>
+              <div className="flex items-center justify-between py-1.5 border-b border-slate-100 dark:border-slate-700/50">
+                <span className="text-[12px] font-semibold text-slate-500 dark:text-slate-400">Round Off Amount</span>
+                <span className="text-[13px] font-semibold tabular-nums text-slate-700 dark:text-slate-200">0.000</span>
               </div>
-              <div className="flex items-center justify-between py-3 px-4 rounded-lg bg-[#004687] mt-3">
-                <span className="text-[13px] font-semibold text-white uppercase tracking-wide">Net Amount</span>
-                <span className="text-[18px] font-bold text-white tabular-nums">{fmt(netAmount)}</span>
+              <div className="flex items-center justify-between py-3 px-4 rounded-xl border border-[#004687]/20 dark:border-blue-800/30 bg-gradient-to-br from-[#004687]/5 to-sky-50/40 dark:from-blue-900/20 dark:to-blue-900/10 mt-3">
+                <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Net Amount</span>
+                <span className="text-2xl font-bold text-[#004687] dark:text-blue-400 tabular-nums">{fmt(netAmount)}</span>
               </div>
             </div>
           </div>
         </div>
 
-        {/* ── Action Buttons ── */}
-        <div className="flex justify-end gap-3 pt-2 pb-8">
+      </div>
+
+      {/* ── Footer ── */}
+      <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+        <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+          <SlidersHorizontal size={10} /> Sales Quotation Management
+        </p>
+        <div className="flex items-center gap-2">
           <button
             onClick={handleClear}
             disabled={saveLoading}
-            className="flex items-center gap-2 px-5 py-2 text-[13px] font-medium text-slate-600 bg-white border border-slate-200 hover:bg-slate-50 hover:border-slate-300 rounded-lg transition-all disabled:opacity-50"
+            className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors disabled:opacity-50 cursor-pointer"
           >
-            <RotateCcw size={13} />
+            <RefreshCw size={13} />
             Clear
           </button>
           <button
             onClick={handleSubmit}
             disabled={saveLoading}
-            className="flex items-center gap-2 px-6 py-2 text-[13px] font-semibold bg-[#004687] text-white hover:bg-[#003a73] rounded-lg shadow-sm transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
             {saveLoading ? (
               <>
@@ -824,7 +852,7 @@ export default function SalesQuotationCreate({
             )}
           </button>
         </div>
-
+      </div>
       </div>
     </div>
   );

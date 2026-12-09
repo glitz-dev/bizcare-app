@@ -19,7 +19,11 @@ import {
   ChevronsUpDown,
   ChevronDown,
   X,
-  RotateCcw,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
+  Loader2,
+  type LucideIcon,
   Building2,
   Clock,
   CalendarClock,
@@ -44,7 +48,6 @@ import {
 } from "lucide-react";
 import { PageHeader } from "../common/PageHeader";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Command,
@@ -69,15 +72,41 @@ import {
   clearStateList,
 } from "../store/features/settings/systemsetup/partySlice";
 
-// ─── Brand tokens (sourced from PageHeader.tsx) ────────────────────────────
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (mirrors Createstate) ───────────────────────────────
+const fieldInputCls =
+  "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const comboTriggerCls =
+  "flex items-center gap-2 h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg transition-all outline-none text-left cursor-pointer select-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400";
+const labelCls =
+  "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls =
+  "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm";
+const sectionHeaderCls =
+  "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
 
 // ─── Shared input style helpers ────────────────────────────────────────────
-const inputClass = "h-9 text-sm border-slate-200 focus-visible:ring-1";
-const textareaClass =
-  "w-full rounded-md border border-slate-200 px-3 py-2 text-sm resize-none focus-visible:outline-none focus-visible:ring-1";
-const ringStyle = { ["--tw-ring-color" as any]: BRAND };
+const inputClass = fieldInputCls;
+const textareaClass = cn(fieldInputCls, "h-auto py-2 resize-none");
+const smallInputClass =
+  "w-full h-8 px-2 text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark]";
+const smallTextareaClass = cn(smallInputClass, "h-auto min-w-[140px] py-1.5 resize-none");
+const checkboxCls =
+  "h-4 w-4 rounded border-slate-300 dark:border-slate-600 cursor-pointer accent-[#004687] dark:accent-[#3091ff]";
+
+// ─── Section header (gradient bar, same as Createstate) ───────────────────
+function SectionHeader({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+        {title}
+      </span>
+    </div>
+  );
+}
 
 // ─── Shared labeled-field wrapper ──────────────────────────────────────────
 function FieldShell({
@@ -90,30 +119,20 @@ function FieldShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
-          {icon}
-        </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </label>
-      </div>
+    <div>
+      <label className={labelCls}>
+        <span className={labelIconCls}>{icon}</span>
+        {label}
+      </label>
       {children}
     </div>
   );
 }
 
-// ─── Section label (matches legacy blue uppercase section headers) ────────
+// ─── Section label (blue uppercase sub-section headers) ───────────────────
 function SectionLabel({ children }: { children: React.ReactNode }) {
   return (
-    <h3
-      className="text-[11px] font-bold uppercase tracking-wide"
-      style={{ color: BRAND }}
-    >
+    <h3 className="text-[11px] font-bold uppercase tracking-wide text-[#004687] dark:text-blue-400">
       {children}
     </h3>
   );
@@ -132,22 +151,19 @@ function CollapsibleSection({
   children: React.ReactNode;
 }) {
   return (
-    <div className="border-t border-slate-100 pt-4">
+    <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
       <button
         type="button"
         onClick={onToggle}
         className="flex w-full items-center justify-between cursor-pointer group"
       >
-        <span
-          className="text-[11px] font-bold uppercase tracking-wide"
-          style={{ color: BRAND }}
-        >
+        <span className="text-[11px] font-bold uppercase tracking-wide text-[#004687] dark:text-blue-400">
           {title}
         </span>
         <ChevronDown
           size={16}
           className={cn(
-            "text-slate-400 transition-transform group-hover:text-slate-600",
+            "text-slate-400 transition-transform group-hover:text-slate-600 dark:group-hover:text-slate-200",
             open && "rotate-180"
           )}
         />
@@ -216,11 +232,11 @@ function ApiSelect({
             type="button"
             disabled={disabled}
             className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-1 cursor-pointer",
-              !displayValue && "text-slate-400",
+              comboTriggerCls,
+              "w-full justify-between pr-2",
+              !displayValue && "text-slate-300 dark:text-slate-500",
               disabled && "cursor-not-allowed opacity-60"
             )}
-            style={ringStyle}
           >
             <span className="truncate">
               {displayValue || (disabled && disabledHint ? disabledHint : placeholder)}
@@ -253,7 +269,7 @@ function ApiSelect({
                         <Check
                           size={14}
                           className={cn(
-                            "mr-2",
+                            "mr-2 text-[#004687] dark:text-blue-400",
                             displayValue === item.label ? "opacity-100" : "opacity-0"
                           )}
                         />
@@ -274,7 +290,7 @@ function ApiSelect({
             e.stopPropagation();
             onClear();
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           aria-label={`Clear ${placeholder}`}
         >
           <X size={12} />
@@ -312,10 +328,10 @@ function StaticSelect({
           <button
             type="button"
             className={cn(
-              "flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-1 cursor-pointer",
-              !displayValue && "text-slate-400"
+              comboTriggerCls,
+              "w-full justify-between pr-2",
+              !displayValue && "text-slate-300 dark:text-slate-500"
             )}
-            style={ringStyle}
           >
             <span className="truncate">{displayValue || placeholder}</span>
             <ChevronsUpDown size={14} className="shrink-0 text-slate-400" />
@@ -339,7 +355,7 @@ function StaticSelect({
                     <Check
                       size={14}
                       className={cn(
-                        "mr-2",
+                        "mr-2 text-[#004687] dark:text-blue-400",
                         displayValue === item.label ? "opacity-100" : "opacity-0"
                       )}
                     />
@@ -358,7 +374,7 @@ function StaticSelect({
             e.stopPropagation();
             onClear();
           }}
-          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 cursor-pointer"
+          className="absolute right-8 top-1/2 -translate-y-1/2 h-4 w-4 flex items-center justify-center text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
           aria-label={`Clear ${placeholder}`}
         >
           <X size={12} />
@@ -508,26 +524,26 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
   // ── General ────────────────────────────────────────────────────────────
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
-  const [partyCategory, setPartyCategory] = useState("");
+  const [, setPartyCategory] = useState("");
   const [partyCategoryLabel, setPartyCategoryLabel] = useState("CUSTOMER");
 
   const [phone, setPhone] = useState("");
   const [pinCode, setPinCode] = useState("");
-  const [taxpayerType, setTaxpayerType] = useState("");
+  const [, setTaxpayerType] = useState("");
   const [taxpayerTypeLabel, setTaxpayerTypeLabel] = useState("");
 
-  const [currency, setCurrency] = useState("");
+  const [, setCurrency] = useState("");
   const [currencyLabel, setCurrencyLabel] = useState("");
   const [creditDays, setCreditDays] = useState("");
   const [creditAmount, setCreditAmount] = useState("");
 
   const [country, setCountry] = useState("");
   const [countryLabel, setCountryLabel] = useState("");
-  const [state, setState] = useState("");
+  const [, setState] = useState("");
   const [stateLabel, setStateLabel] = useState("");
-  const [grade, setGrade] = useState("");
+  const [, setGrade] = useState("");
   const [gradeLabel, setGradeLabel] = useState("");
-  const [loadingPort, setLoadingPort] = useState("");
+  const [, setLoadingPort] = useState("");
   const [loadingPortLabel, setLoadingPortLabel] = useState("");
 
   const [address, setAddress] = useState("");
@@ -548,9 +564,9 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
   const [invoiceDays, setInvoiceDays] = useState("");
   const [sampleQty, setSampleQty] = useState("");
   const [nameInFile, setNameInFile] = useState("");
-  const [invoiceFormat, setInvoiceFormat] = useState("");
+  const [, setInvoiceFormat] = useState("");
   const [invoiceFormatLabel, setInvoiceFormatLabel] = useState("");
-  const [packingListFormat, setPackingListFormat] = useState("");
+  const [, setPackingListFormat] = useState("");
   const [packingListFormatLabel, setPackingListFormatLabel] = useState("");
   const [ecgcLimit, setEcgcLimit] = useState("");
   const [notesInProforma, setNotesInProforma] = useState("");
@@ -562,9 +578,9 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
   const [ecgcApplicable, setEcgcApplicable] = useState(false);
 
   // ── Accounts Info. ─────────────────────────────────────────────────────
-  const [accountHead, setAccountHead] = useState("");
+  const [, setAccountHead] = useState("");
   const [accountHeadLabel, setAccountHeadLabel] = useState("");
-  const [linkedParty, setLinkedParty] = useState("");
+  const [, setLinkedParty] = useState("");
   const [linkedPartyLabel, setLinkedPartyLabel] = useState("");
   const [opCashBalance, setOpCashBalance] = useState("");
   const [opBalanceType, setOpBalanceType] = useState<"Dr" | "Cr">("Dr");
@@ -595,7 +611,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
   const [website, setWebsite] = useState("");
 
   // ── Relations ───────────────────────────────────────────────────────────
-  const [itemDraftId, setItemDraftId] = useState("");
+  const [, setItemDraftId] = useState("");
   const [itemDraftLabel, setItemDraftLabel] = useState("");
   const [proformaNameDraft, setProformaNameDraft] = useState("");
   const [hsCodeDraft, setHsCodeDraft] = useState("");
@@ -751,7 +767,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
       <PageHeader
         title="Party"
         subtitle="Party Setup"
@@ -765,10 +781,13 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
           : {})}
       />
 
-      <div className="p-5">
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          {/* ── Tabs ─────────────────────────────────────────────────────── */}
-          <div className="flex items-center gap-6 px-6 border-b border-slate-100 overflow-x-auto">
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
+          <div className={sectionCls}>
+            <SectionHeader icon={Users} title="Party Details" />
+          {/* ── Tabs ── */}
+          <div className="flex items-center gap-6 px-6 border-b border-slate-100 dark:border-slate-800 overflow-x-auto">
             {TABS.map((tab) => (
               <button
                 key={tab}
@@ -776,15 +795,14 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 onClick={() => setActiveTab(tab)}
                 className={cn(
                   "relative py-3.5 text-xs font-semibold uppercase tracking-wide whitespace-nowrap cursor-pointer transition-colors",
-                  activeTab === tab ? "text-slate-900" : "text-slate-400 hover:text-slate-600"
+                  activeTab === tab
+                    ? "text-slate-900 dark:text-slate-100"
+                    : "text-slate-400 dark:text-slate-500 hover:text-slate-600 dark:hover:text-slate-300"
                 )}
               >
                 {tab}
                 {activeTab === tab && (
-                  <span
-                    className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full"
-                    style={{ backgroundColor: BRAND }}
-                  />
+                  <span className="absolute left-0 right-0 -bottom-px h-0.5 rounded-full bg-[#004687] dark:bg-[#3091ff]" />
                 )}
               </button>
             ))}
@@ -796,33 +814,30 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 {/* ── Left column ───────────────────────────────────────── */}
                 <div className="space-y-5">
                   <FieldShell icon={<Users size={11} />} label="Name">
-                    <Input
+                    <input
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Name"
                       className={inputClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FieldShell icon={<Phone size={11} />} label="Phone">
-                      <Input
+                      <input
                         value={phone}
                         onChange={(e) => setPhone(e.target.value)}
                         placeholder="Phone"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
                     <FieldShell icon={<MapPinned size={11} />} label="Pin Code">
-                      <Input
+                      <input
                         value={pinCode}
                         onChange={(e) => setPinCode(e.target.value)}
                         placeholder="PinCode"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
@@ -910,7 +925,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Address"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
                 </div>
@@ -919,12 +933,11 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FieldShell icon={<Hash size={11} />} label="Code">
-                      <Input
+                      <input
                         value={code}
                         onChange={(e) => setCode(e.target.value)}
                         placeholder="Code"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
@@ -973,24 +986,22 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                     </FieldShell>
 
                     <FieldShell icon={<CalendarDays size={11} />} label="Credit Days">
-                      <Input
+                      <input
                         value={creditDays}
                         onChange={(e) => setCreditDays(e.target.value.replace(/[^0-9]/g, ""))}
                         placeholder="Days"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
                     <FieldShell icon={<Wallet size={11} />} label="Credit Amount">
-                      <Input
+                      <input
                         value={creditAmount}
                         onChange={(e) => setCreditAmount(e.target.value.replace(/[^0-9.]/g, ""))}
                         placeholder="Credit Amount"
                         inputMode="decimal"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
@@ -1036,41 +1047,40 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Remarks"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
                 </div>
               </div>
 
               {/* ── Checkbox row ───────────────────────────────────────── */}
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-slate-100">
+              <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex flex-wrap items-center gap-6">
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={creditLimitDaysAlert}
                       onChange={(e) => setCreditLimitDaysAlert(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">CreditLimit Days Alert</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">CreditLimit Days Alert</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={creditLimitAmountAlert}
                       onChange={(e) => setCreditLimitAmountAlert(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">CreditLimit Amount Alert</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">CreditLimit Amount Alert</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={remarksAlert}
                       onChange={(e) => setRemarksAlert(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Remarks Alert</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Remarks Alert</span>
                   </label>
                 </div>
 
@@ -1080,45 +1090,45 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       type="checkbox"
                       checked={printChallan}
                       onChange={(e) => setPrintChallan(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Print Challan</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Print Challan</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={merchantExporter}
                       onChange={(e) => setMerchantExporter(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Merchant Exporter</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Merchant Exporter</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={active}
                       onChange={(e) => setActive(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Active</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Active</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={common}
                       onChange={(e) => setCommon(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Common</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Common</span>
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer select-none">
                     <input
                       type="checkbox"
                       checked={isLocal}
                       onChange={(e) => setIsLocal(e.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                      className={checkboxCls}
                     />
-                    <span className="text-xs font-medium text-slate-600">Is Local</span>
+                    <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Is Local</span>
                   </label>
                 </div>
               </div>
@@ -1130,34 +1140,31 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FieldShell icon={<Building2 size={11} />} label="Global Account">
-                      <Input
+                      <input
                         value={globalAccount}
                         onChange={(e) => setGlobalAccount(e.target.value)}
                         placeholder="Global Account No."
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
                     <FieldShell icon={<Clock size={11} />} label="Production To Be Completed Before">
-                      <Input
+                      <input
                         value={productionDays}
                         onChange={(e) => setProductionDays(e.target.value.replace(/[^0-9]/g, ""))}
                         placeholder="Enter Days"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
 
                   <FieldShell icon={<FileText size={11} />} label="Name In File">
-                    <Input
+                    <input
                       value={nameInFile}
                       onChange={(e) => setNameInFile(e.target.value)}
                       placeholder="Name"
                       className={inputClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1184,7 +1191,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Enter Notes"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1195,7 +1201,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Enter Sales Order Remarks"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
                 </div>
@@ -1204,24 +1209,22 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 <div className="space-y-5">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <FieldShell icon={<CalendarClock size={11} />} label="Invoice To Be Entered Before">
-                      <Input
+                      <input
                         value={invoiceDays}
                         onChange={(e) => setInvoiceDays(e.target.value.replace(/[^0-9]/g, ""))}
                         placeholder="Enter Days"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
 
                     <FieldShell icon={<Package size={11} />} label="Sample Qty.">
-                      <Input
+                      <input
                         value={sampleQty}
                         onChange={(e) => setSampleQty(e.target.value.replace(/[^0-9]/g, ""))}
                         placeholder="Quantity"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
@@ -1244,12 +1247,11 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                     </FieldShell>
 
                     <FieldShell icon={<ShieldCheck size={11} />} label="ECGC Limit">
-                      <Input
+                      <input
                         value={ecgcLimit}
                         onChange={(e) => setEcgcLimit(e.target.value)}
                         placeholder="ECGCLimit"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
@@ -1261,7 +1263,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Enter ECGC Terms"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1272,40 +1273,39 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Enter Buyer Terms"
                       rows={4}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
                 </div>
               </div>
 
               {/* ── Checkbox row ───────────────────────────────────────── */}
-              <div className="flex flex-wrap items-center gap-6 pt-5 border-t border-slate-100">
+              <div className="flex flex-wrap items-center gap-6 pt-5 border-t border-slate-100 dark:border-slate-800">
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={directCustomer}
                     onChange={(e) => setDirectCustomer(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                    className={checkboxCls}
                   />
-                  <span className="text-xs font-medium text-slate-600">Direct Customer</span>
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Direct Customer</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={againstLC}
                     onChange={(e) => setAgainstLC(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                    className={checkboxCls}
                   />
-                  <span className="text-xs font-medium text-slate-600">Against L/C</span>
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">Against L/C</span>
                 </label>
                 <label className="flex items-center gap-2 cursor-pointer select-none">
                   <input
                     type="checkbox"
                     checked={ecgcApplicable}
                     onChange={(e) => setEcgcApplicable(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                    className={checkboxCls}
                   />
-                  <span className="text-xs font-medium text-slate-600">ECGC Applicable</span>
+                  <span className="text-xs font-medium text-slate-600 dark:text-slate-300">ECGC Applicable</span>
                 </label>
               </div>
             </div>
@@ -1357,15 +1357,14 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
 
                   <FieldShell icon={<Wallet size={11} />} label="Op. Cash Balance">
                     <div className="flex gap-1.5">
-                      <Input
+                      <input
                         value={opCashBalance}
                         onChange={(e) => setOpCashBalance(e.target.value.replace(/[^0-9.]/g, ""))}
                         placeholder="Op. Balance"
                         inputMode="decimal"
                         className={inputClass}
-                        style={ringStyle}
                       />
-                      <div className="flex shrink-0 rounded-md border border-slate-200 overflow-hidden">
+                      <div className="flex shrink-0 rounded-md border border-slate-200 dark:border-slate-700 overflow-hidden">
                         {(["Dr", "Cr"] as const).map((t) => (
                           <button
                             key={t}
@@ -1373,9 +1372,10 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                             onClick={() => setOpBalanceType(t)}
                             className={cn(
                               "h-9 px-2.5 text-xs font-semibold cursor-pointer transition-colors",
-                              opBalanceType === t ? "text-white" : "bg-white text-slate-500 hover:bg-slate-50"
+                              opBalanceType === t
+                                ? "text-white bg-[#004687] dark:bg-[#3091ff]"
+                                : "bg-white dark:bg-slate-900 text-slate-500 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800"
                             )}
-                            style={opBalanceType === t ? { backgroundColor: BRAND } : undefined}
                           >
                             {t}.
                           </button>
@@ -1388,70 +1388,64 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <FieldShell icon={<FileText size={11} />} label="GSTIN">
-                  <Input
+                  <input
                     value={gstin}
                     onChange={(e) => setGstin(e.target.value)}
                     placeholder="GSTIN"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Building2 size={11} />} label="GSTIN Reg Name">
-                  <Input
+                  <input
                     value={gstinRegName}
                     onChange={(e) => setGstinRegName(e.target.value)}
                     placeholder="GSTIN Reg Name"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Hash size={11} />} label="Reg. No.">
-                  <Input
+                  <input
                     value={regNo}
                     onChange={(e) => setRegNo(e.target.value)}
                     placeholder="Reg. No"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<CreditCard size={11} />} label="PAN No.">
-                  <Input
+                  <input
                     value={panNo}
                     onChange={(e) => setPanNo(e.target.value)}
                     placeholder="Pancard No"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FieldShell icon={<PenLine size={11} />} label="Name In Cheque">
-                  <Input
+                  <input
                     value={nameInCheque}
                     onChange={(e) => setNameInCheque(e.target.value)}
                     placeholder="Name In Cheque"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<ScrollText size={11} />} label="Payment Terms">
-                  <Input
+                  <input
                     value={paymentTerms}
                     onChange={(e) => setPaymentTerms(e.target.value)}
                     placeholder="Payment Terms"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
               </div>
 
               {/* ── Bank details ─────────────────────────────────────────── */}
-              <div className="space-y-3 pt-2 border-t border-slate-100">
+              <div className="space-y-3 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div className="flex items-center justify-between pt-3">
                   <SectionLabel>Bank Details</SectionLabel>
                   <Button
@@ -1459,116 +1453,109 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                     variant="outline"
                     size="sm"
                     onClick={addBankRow}
-                    className="h-7 text-[11px] font-semibold gap-1 cursor-pointer"
+                    className="h-7 text-[11px] font-semibold gap-1 cursor-pointer dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
                   >
                     <Plus size={12} /> Add Row
                   </Button>
                 </div>
 
-                <div className="rounded-lg border border-slate-200 overflow-x-auto">
+                <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-x-auto">
                   <table className="w-full text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200">
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 w-10">
+                      <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 w-10">
                           Sl No.
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[140px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[140px]">
                           Bank Name
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[100px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[100px]">
                           IFSC Code
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[100px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[100px]">
                           Swift Code
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[100px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[100px]">
                           Sort Code
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[100px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[100px]">
                           Routing No.
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[110px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[110px]">
                           IBAN No.
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[120px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[120px]">
                           Account No.
                         </th>
-                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 min-w-[160px]">
+                        <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 min-w-[160px]">
                           Address
                         </th>
-                        <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                           Verified
                         </th>
-                        <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 w-10">
+                        <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 w-10">
                           <span className="sr-only">Options</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       {bankRows.map((row, idx) => (
-                        <tr key={row.id} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60">
-                          <td className="px-3 py-2 text-slate-500 font-medium align-top">{idx + 1}</td>
+                        <tr key={row.id} className="border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                          <td className="px-3 py-2 text-slate-500 dark:text-slate-400 font-medium align-top">{idx + 1}</td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.bankName}
                               onChange={(e) => updateBankRow(row.id, { bankName: e.target.value })}
                               placeholder="Enter BankName"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.ifsc}
                               onChange={(e) => updateBankRow(row.id, { ifsc: e.target.value })}
                               placeholder="IFSC code"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.swift}
                               onChange={(e) => updateBankRow(row.id, { swift: e.target.value })}
                               placeholder="Swift Code"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.sortCode}
                               onChange={(e) => updateBankRow(row.id, { sortCode: e.target.value })}
                               placeholder="Sort Code"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.routingNo}
                               onChange={(e) => updateBankRow(row.id, { routingNo: e.target.value })}
                               placeholder="Routing No"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.iban}
                               onChange={(e) => updateBankRow(row.id, { iban: e.target.value })}
                               placeholder="IBAN No"
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
-                            <Input
+                            <input
                               value={row.accountNo}
                               onChange={(e) => updateBankRow(row.id, { accountNo: e.target.value })}
                               placeholder="AccountNum..."
-                              className="h-8 text-xs border-slate-200 focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallInputClass}
                             />
                           </td>
                           <td className="px-2 py-1.5 align-top">
@@ -1577,8 +1564,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                               onChange={(e) => updateBankRow(row.id, { address: e.target.value })}
                               placeholder="Address"
                               rows={1}
-                              className="w-full min-w-[140px] rounded-md border border-slate-200 px-2 py-1.5 text-xs resize-none focus-visible:outline-none focus-visible:ring-1"
-                              style={ringStyle}
+                              className={smallTextareaClass}
                             />
                           </td>
                           <td className="px-2 py-2 text-center align-top">
@@ -1586,7 +1572,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                               type="checkbox"
                               checked={row.verified}
                               onChange={(e) => updateBankRow(row.id, { verified: e.target.checked })}
-                              className="h-4 w-4 rounded border-slate-300 cursor-pointer accent-[#004687]"
+                              className={checkboxCls}
                             />
                           </td>
                           <td className="px-2 py-2 text-center align-top">
@@ -1611,65 +1597,59 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
             <div className="p-6 space-y-6">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <FieldShell icon={<User size={11} />} label="Contact Person">
-                  <Input
+                  <input
                     value={contactPerson}
                     onChange={(e) => setContactPerson(e.target.value)}
                     placeholder="Contact Person"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Phone size={11} />} label="Contact No.">
-                  <Input
+                  <input
                     value={contactNo}
                     onChange={(e) => setContactNo(e.target.value)}
                     placeholder="Contact No."
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Briefcase size={11} />} label="Contact Person's Designation">
-                  <Input
+                  <input
                     value={contactDesignation}
                     onChange={(e) => setContactDesignation(e.target.value)}
                     placeholder="Contact Person's Designation"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Users size={11} />} label="Other Contacts, If Any">
-                  <Input
+                  <input
                     value={otherContacts}
                     onChange={(e) => setOtherContacts(e.target.value)}
                     placeholder="Other Contacts"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <FieldShell icon={<Mail size={11} />} label="Email">
-                  <Input
+                  <input
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="Email"
                     type="email"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
 
                 <FieldShell icon={<Link size={11} />} label="Website">
-                  <Input
+                  <input
                     value={website}
                     onChange={(e) => setWebsite(e.target.value)}
                     placeholder="Website"
                     className={inputClass}
-                    style={ringStyle}
                   />
                 </FieldShell>
               </div>
@@ -1698,22 +1678,20 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                   </FieldShell>
 
                   <FieldShell icon={<StickyNote size={11} />} label="Name In Proforma">
-                    <Input
+                    <input
                       value={proformaNameDraft}
                       onChange={(e) => setProformaNameDraft(e.target.value)}
                       placeholder="Enter Proforma Name"
                       className={inputClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
                   <FieldShell icon={<Hash size={11} />} label="HS Code">
-                    <Input
+                    <input
                       value={hsCodeDraft}
                       onChange={(e) => setHsCodeDraft(e.target.value)}
                       placeholder="Enter HS"
                       className={inputClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1721,38 +1699,37 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                     type="button"
                     onClick={addRelationItem}
                     disabled={!itemDraftLabel.trim()}
-                    className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-                    style={{ backgroundColor: BRAND }}
+                    className="h-9 text-xs font-semibold gap-1.5 cursor-pointer text-white bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff]"
                   >
                     <Plus size={14} /> Add Items
                   </Button>
                 </div>
 
                 {relationItems.length > 0 && (
-                  <div className="rounded-lg border border-slate-200 overflow-hidden">
+                  <div className="rounded-lg border border-slate-200 dark:border-slate-700 overflow-hidden">
                     <table className="w-full text-xs">
                       <thead>
-                        <tr className="bg-slate-50 border-b border-slate-200">
-                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                        <tr className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-200 dark:border-slate-700">
+                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Item
                           </th>
-                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             Proforma Name
                           </th>
-                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                          <th className="px-3 py-2 text-left text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
                             HS Code
                           </th>
-                          <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 w-10">
+                          <th className="px-3 py-2 text-center text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400 w-10">
                             <span className="sr-only">Options</span>
                           </th>
                         </tr>
                       </thead>
                       <tbody>
                         {relationItems.map((row) => (
-                          <tr key={row.id} className="border-b border-slate-100 last:border-b-0 hover:bg-slate-50/60">
-                            <td className="px-3 py-2 text-slate-700 font-medium">{row.itemLabel}</td>
-                            <td className="px-3 py-2 text-slate-600">{row.proformaName || "—"}</td>
-                            <td className="px-3 py-2 text-slate-600">{row.hsCode || "—"}</td>
+                          <tr key={row.id} className="border-b border-slate-100 dark:border-slate-800 last:border-b-0 hover:bg-slate-50/60 dark:hover:bg-slate-800/40">
+                            <td className="px-3 py-2 text-slate-700 dark:text-slate-200 font-medium">{row.itemLabel}</td>
+                            <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{row.proformaName || "—"}</td>
+                            <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{row.hsCode || "—"}</td>
                             <td className="px-3 py-2 text-center">
                               <button
                                 type="button"
@@ -1780,25 +1757,23 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FieldShell icon={<Map size={11} />} label="City">
-                      <Input
+                      <input
                         value={sampleAddressDraft.city}
                         onChange={(e) => setSampleAddressDraft((d) => ({ ...d, city: e.target.value }))}
                         placeholder="City"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                     <FieldShell icon={<Globe size={11} />} label="State">
-                      <Input
+                      <input
                         value={sampleAddressDraft.state}
                         onChange={(e) => setSampleAddressDraft((d) => ({ ...d, state: e.target.value }))}
                         placeholder="State"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                     <FieldShell icon={<MapPinned size={11} />} label="Pincode">
-                      <Input
+                      <input
                         value={sampleAddressDraft.pincode}
                         onChange={(e) =>
                           setSampleAddressDraft((d) => ({ ...d, pincode: e.target.value.replace(/[^0-9]/g, "") }))
@@ -1806,7 +1781,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                         placeholder="Pincode"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
@@ -1818,7 +1792,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Address"
                       rows={3}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1827,8 +1800,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       type="button"
                       onClick={addSampleAddress}
                       disabled={!sampleAddressDraft.address.trim()}
-                      className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-                      style={{ backgroundColor: BRAND }}
+                      className="h-9 text-xs font-semibold gap-1.5 cursor-pointer text-white bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff]"
                     >
                       <Plus size={14} /> Add Address
                     </Button>
@@ -1839,10 +1811,10 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       {sampleAddresses.map((row) => (
                         <div
                           key={row.id}
-                          className="flex items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2"
+                          className="flex items-start justify-between gap-3 rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2"
                         >
-                          <div className="text-xs text-slate-600">
-                            <span className="text-slate-800">{row.address}</span>
+                          <div className="text-xs text-slate-600 dark:text-slate-300">
+                            <span className="text-slate-800 dark:text-slate-100">{row.address}</span>
                             {(row.city || row.state || row.pincode) && (
                               <span className="text-slate-400">
                                 {" "}
@@ -1874,25 +1846,23 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                 <div className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <FieldShell icon={<Map size={11} />} label="City">
-                      <Input
+                      <input
                         value={shippingAddressDraft.city}
                         onChange={(e) => setShippingAddressDraft((d) => ({ ...d, city: e.target.value }))}
                         placeholder="City"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                     <FieldShell icon={<Globe size={11} />} label="State">
-                      <Input
+                      <input
                         value={shippingAddressDraft.state}
                         onChange={(e) => setShippingAddressDraft((d) => ({ ...d, state: e.target.value }))}
                         placeholder="State"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                     <FieldShell icon={<MapPinned size={11} />} label="Pincode">
-                      <Input
+                      <input
                         value={shippingAddressDraft.pincode}
                         onChange={(e) =>
                           setShippingAddressDraft((d) => ({ ...d, pincode: e.target.value.replace(/[^0-9]/g, "") }))
@@ -1900,7 +1870,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                         placeholder="Pincode"
                         inputMode="numeric"
                         className={inputClass}
-                        style={ringStyle}
                       />
                     </FieldShell>
                   </div>
@@ -1912,7 +1881,6 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       placeholder="Address"
                       rows={3}
                       className={textareaClass}
-                      style={ringStyle}
                     />
                   </FieldShell>
 
@@ -1921,8 +1889,7 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       type="button"
                       onClick={addShippingAddress}
                       disabled={!shippingAddressDraft.address.trim()}
-                      className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-                      style={{ backgroundColor: BRAND }}
+                      className="h-9 text-xs font-semibold gap-1.5 cursor-pointer text-white bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff]"
                     >
                       <Plus size={14} /> Add Address
                     </Button>
@@ -1933,10 +1900,10 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
                       {shippingAddresses.map((row) => (
                         <div
                           key={row.id}
-                          className="flex items-start justify-between gap-3 rounded-md border border-slate-200 px-3 py-2"
+                          className="flex items-start justify-between gap-3 rounded-md border border-slate-200 dark:border-slate-700 px-3 py-2"
                         >
-                          <div className="text-xs text-slate-600">
-                            <span className="text-slate-800">{row.address}</span>
+                          <div className="text-xs text-slate-600 dark:text-slate-300">
+                            <span className="text-slate-800 dark:text-slate-100">{row.address}</span>
                             {(row.city || row.state || row.pincode) && (
                               <span className="text-slate-400">
                                 {" "}
@@ -1961,27 +1928,36 @@ export default function CreateParty({ onBack, onSubmit }: CreatePartyProps) {
             </div>
           )}
 
-          {/* ── Footer actions ──────────────────────────────────────────── */}
-          <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-100 bg-slate-50/50">
-            <Button
+          </div>
+        </div>
+
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <SlidersHorizontal size={10} /> Party Master
+          </p>
+          <div className="flex items-center gap-2">
+            <button
               type="button"
-              variant="outline"
               onClick={handleClear}
-              className="h-9 text-xs font-semibold gap-1.5 border-amber-300 text-amber-600 hover:bg-amber-50 hover:text-amber-700 cursor-pointer"
+              className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer"
             >
-              <RotateCcw size={13} />
+              <RefreshCw size={13} />
               Clear
-            </Button>
-            <Button
+            </button>
+            <button
               type="button"
               onClick={handleSubmit}
               disabled={!name.trim() || !code.trim() || isSubmitting}
-              className="h-9 text-xs font-semibold gap-1.5 cursor-pointer"
-              style={{ backgroundColor: BRAND }}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
             >
-              <Check size={14} />
+              {isSubmitting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Save size={13} />
+              )}
               {isSubmitting ? "Saving..." : "Submit"}
-            </Button>
+            </button>
           </div>
         </div>
       </div>

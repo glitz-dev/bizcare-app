@@ -13,6 +13,16 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import CreateDeliveryNote from "../../components/Createdeliverynote";
 import {
   fetchDeliveryNotes,
@@ -24,7 +34,7 @@ import type { DeliveryNoteListItem } from "../../store/features/inventory/sales/
 
 // ─── Success Toast ────────────────────────────────────────────────────────────
 
-function SuccessToast({ message, onClose }: { message: string; onClose: () => void }) {
+function SuccessToast({ title, message, onClose }: { title: string; message: string; onClose: () => void }) {
   useEffect(() => {
     const t = setTimeout(onClose, 4000);
     return () => clearTimeout(t);
@@ -39,7 +49,7 @@ function SuccessToast({ message, onClose }: { message: string; onClose: () => vo
         <CheckCircle2 size={16} strokeWidth={2.5} style={{ color: "#16a34a" }} />
       </div>
       <div className="flex-1 min-w-0">
-        <p className="text-sm font-semibold" style={{ color: "#15803d" }}>Note Saved</p>
+        <p className="text-sm font-semibold" style={{ color: "#15803d" }}>{title}</p>
         <p className="text-xs mt-0.5 break-words" style={{ color: "#166534" }}>{message}</p>
       </div>
       <button onClick={onClose} className="shrink-0 mt-0.5 hover:opacity-60 transition-opacity">
@@ -49,70 +59,55 @@ function SuccessToast({ message, onClose }: { message: string; onClose: () => vo
   );
 }
 
-// ─── Confirm Delete Dialog ────────────────────────────────────────────────────
+// ─── Confirm Delete Dialog (shadcn AlertDialog) ───────────────────────────────
 
 function ConfirmDialog({
+  open,
   dnNo,
   loading,
   onConfirm,
   onCancel,
 }: {
+  open: boolean;
   dnNo: string;
   loading: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-[9998] flex items-center justify-center">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm"
-        onClick={!loading ? onCancel : undefined}
-      />
-      {/* Dialog */}
-      <div
-        className="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm mx-4 p-6 flex flex-col gap-4"
-        style={{ border: "1.5px solid #fecaca" }}
-      >
-        {/* Icon + heading */}
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0" style={{ background: "#fee2e2" }}>
-            <Trash2 size={18} style={{ color: "#dc2626" }} />
+    <AlertDialog open={open} onOpenChange={(o) => { if (!o && !loading) onCancel(); }}>
+      <AlertDialogContent className="max-w-sm">
+        <AlertDialogHeader>
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-red-100 dark:bg-red-950/40">
+              <Trash2 size={18} className="text-red-600" />
+            </div>
+            <div className="text-left">
+              <AlertDialogTitle>Delete Delivery Note</AlertDialogTitle>
+              <p className="text-xs text-muted-foreground mt-0.5">This action cannot be undone</p>
+            </div>
           </div>
-          <div>
-            <p className="text-sm font-bold text-slate-800">Delete Delivery Note</p>
-            <p className="text-xs text-slate-400 mt-0.5">This action cannot be undone</p>
-          </div>
-        </div>
-
-        {/* Body */}
-        <p className="text-sm text-slate-600">
-          Are you sure you want to delete delivery note{" "}
-          <span className="font-bold text-slate-800">{dnNo}</span>?
-        </p>
-
-        {/* Buttons */}
-        <div className="flex gap-3 justify-end mt-1">
-          <button
-            onClick={onCancel}
+          <AlertDialogDescription className="pt-2">
+            Are you sure you want to delete delivery note{" "}
+            <span className="font-bold text-foreground">{dnNo}</span>?
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={loading}>Cancel</AlertDialogCancel>
+          <AlertDialogAction
             disabled={loading}
-            className="px-4 py-2 rounded-xl text-sm font-semibold border-2 transition-all hover:bg-slate-50 disabled:opacity-50"
-            style={{ borderColor: "#e2e8f0", color: "#64748b" }}
-          >
-            Cancel
-          </button>
-          <button
-            onClick={onConfirm}
-            disabled={loading}
-            className="flex items-center gap-2 px-5 py-2 rounded-xl text-sm font-bold text-white transition-all hover:opacity-90 disabled:opacity-60 disabled:cursor-not-allowed"
-            style={{ background: "#dc2626" }}
+            onClick={(e) => {
+              e.preventDefault(); // keep the dialog open until the API call finishes
+              onConfirm();
+            }}
+            className="bg-red-600 hover:bg-red-700 text-white gap-2"
           >
             {loading ? <Loader2 size={14} className="animate-spin" /> : <Trash2 size={14} />}
             {loading ? "Deleting…" : "Yes, Delete"}
-          </button>
-        </div>
-      </div>
-    </div>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }
 
@@ -221,9 +216,11 @@ const DeliveryNote = () => {
 
   // ── View state: "list" | "create" ──────────────────────────────────────
   const [view, setView] = useState<"list" | "create">("list");
+  // Delivery note being edited (null = creating a new one)
+  const [editId, setEditId] = useState<number | null>(null);
 
   // ── Success toast state ─────────────────────────────────────────────────
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+  const [successToast, setSuccessToast] = useState<{ title: string; message: string } | null>(null);
 
   // ── Delete confirm dialog state ─────────────────────────────────────────
   const [confirmDelete, setConfirmDelete] = useState<DeliveryNoteRow | null>(null);
@@ -249,9 +246,6 @@ const DeliveryNote = () => {
     (s: RootState) => s.deliveryNote?.deliveryNotesError ?? null
   );
 
-  // ── Extra rows prepended after a successful create ───────────────────────
-  const [extraRows, setExtraRows] = useState<DeliveryNoteRow[]>([]);
-
   // ── Map API response → table rows ────────────────────────────────────────
   const deliveryNotes: DeliveryNoteRow[] = useMemo(
     () =>
@@ -270,14 +264,14 @@ const DeliveryNote = () => {
     [rawDeliveryNotes]
   );
 
-  // ── Merged rows: newly created notes on top, then fetched list ──────────
-  const allDeliveryNotes = useMemo(() => {
-    const rows = [
-      ...extraRows,
-      ...deliveryNotes.map((r, i) => ({ ...r, slNo: extraRows.length + i + 1 })),
-    ];
-    return rows.filter((r) => !deletedIds.has(r.id));
-  }, [extraRows, deliveryNotes, deletedIds]);
+  // ── Rows shown: fetched list minus locally deleted ids (instant removal) ──
+  const allDeliveryNotes = useMemo(
+    () =>
+      deliveryNotes
+        .filter((r) => !deletedIds.has(r.id))
+        .map((r, i) => ({ ...r, slNo: i + 1 })),
+    [deliveryNotes, deletedIds]
+  );
 
   // ── Fetch helper (reused by mount + search button) ───────────────────────
   const doFetch = useCallback(() => {
@@ -297,29 +291,21 @@ const DeliveryNote = () => {
 
   const handleSaveSuccess = useCallback((note: {
     dnNo: string; dnDate: string; customer: string; challanNo: string;
-    store: string; salesman: string; amount: number; message: string;
+    store: string; salesman: string; amount: number; message: string; isUpdate?: boolean;
   }) => {
-    setExtraRows((prev) => [
-      {
-        id: Date.now(),           // temporary unique id until the list re-fetches
-        slNo: 1,
-        dnNo:        note.dnNo,
-        dnDate:      note.dnDate,
-        customer:    note.customer,
-        challanNo:   note.challanNo,
-        store:       note.store,
-        salesman:    note.salesman,
-        amount:      note.amount,
-        stockStatus: "",
-      },
-      ...prev,
-    ]);
-    setSuccessToast(note.message);
+    // Re-fetch so the list always has real DeliveryNoteIDs (needed for edit / delete)
+    doFetch();
+    setSuccessToast({
+      title: note.isUpdate ? "Note Updated" : "Note Saved",
+      message: note.message,
+    });
+    setEditId(null);
     setView("list");
-  }, []);
+  }, [doFetch]);
 
   const handleEdit = useCallback((row: DeliveryNoteRow) => {
-    console.log("Edit", row);
+    setEditId(row.id);
+    setView("create");
   }, []);
 
   const handleDelete = useCallback((row: DeliveryNoteRow) => {
@@ -328,14 +314,18 @@ const DeliveryNote = () => {
 
   const handleConfirmDelete = useCallback(async () => {
     if (!confirmDelete) return;
+    const target = confirmDelete;
     setDeleteLoading(true);
-    const result = await dispatch(deleteDeliveryNote({ id: confirmDelete.id }));
+    const result = await dispatch(deleteDeliveryNote({ id: target.id }));
     setDeleteLoading(false);
     if (deleteDeliveryNote.fulfilled.match(result)) {
-      setDeletedIds((prev) => new Set(prev).add(confirmDelete.id));
-      setExtraRows((prev) => prev.filter((r) => r.id !== confirmDelete.id));
+      setDeletedIds((prev) => new Set(prev).add(target.id));
       dispatch(clearDeleteDeliveryNote());
       setConfirmDelete(null);
+      setSuccessToast({
+        title: "Note Deleted",
+        message: `Delivery note ${target.dnNo} deleted successfully.`,
+      });
     } else {
       const errMsg = typeof result.payload === "string"
         ? result.payload
@@ -364,7 +354,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-400 tabular-nums">
+          <span className="text-[12px] text-slate-400 dark:text-white tabular-nums">
             {row.slNo}
           </span>
         ),
@@ -381,7 +371,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="font-mono text-[12px] font-bold text-[#004687]">
+          <span className="font-mono text-[12px] font-bold text-[#004687] dark:text-green-200">
             {row.dnNo}
           </span>
         ),
@@ -398,7 +388,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.dnDate}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.dnDate}</span>
         ),
       },
       {
@@ -415,9 +405,9 @@ const DeliveryNote = () => {
         renderCell: ({ row }) => (
           <div className="flex items-center gap-2">
             <div className="w-6 h-6 rounded-full bg-[#004687]/10 flex items-center justify-center shrink-0">
-              <User size={11} className="text-[#004687]" />
+              <User size={11} className="text-[#004687] dark:text-green-200" />
             </div>
-            <span className="text-[12px] font-medium text-slate-700">
+            <span className="text-[12px] font-medium text-slate-700 dark:text-white">
               {row.customer}
             </span>
           </div>
@@ -435,7 +425,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-mono text-slate-600">
+          <span className="text-[12px] font-mono text-slate-600 dark:text-white">
             {row.challanNo}
           </span>
         ),
@@ -452,7 +442,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] text-slate-500">{row.store}</span>
+          <span className="text-[12px] text-slate-500 dark:text-white">{row.store}</span>
         ),
       },
       {
@@ -467,7 +457,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-medium text-slate-700">
+          <span className="text-[12px] font-medium text-slate-700 dark:text-white">
             {row.salesman}
           </span>
         ),
@@ -484,7 +474,7 @@ const DeliveryNote = () => {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-[12px] font-semibold text-slate-800 tabular-nums">
+          <span className="text-[12px] font-semibold text-slate-800 dark:text-white tabular-nums">
             ₹{row.amount.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
           </span>
         ),
@@ -523,35 +513,41 @@ const DeliveryNote = () => {
 
   // ─── Conditional render ──────────────────────────────────────────────────
   if (view === "create") {
-    return <CreateDeliveryNote onBack={() => setView("list")} onSaveSuccess={handleSaveSuccess} />;
+    return (
+      <CreateDeliveryNote
+        key={editId ?? "new"}
+        editId={editId ?? undefined}
+        onBack={() => { setView("list"); setEditId(null); }}
+        onSaveSuccess={handleSaveSuccess}
+      />
+    );
   }
 
   // ─── List view ───────────────────────────────────────────────────────────
   return (
     <>
       {successToast && (
-        <SuccessToast message={successToast} onClose={() => setSuccessToast(null)} />
+        <SuccessToast title={successToast.title} message={successToast.message} onClose={() => setSuccessToast(null)} />
       )}
       {errorToast && (
         <ErrorToast message={errorToast} onClose={() => setErrorToast(null)} />
       )}
-      {confirmDelete && (
-        <ConfirmDialog
-          dnNo={confirmDelete.dnNo}
-          loading={deleteLoading}
-          onConfirm={handleConfirmDelete}
-          onCancel={() => setConfirmDelete(null)}
-        />
-      )}
+      <ConfirmDialog
+        open={!!confirmDelete}
+        dnNo={confirmDelete?.dnNo ?? ""}
+        loading={deleteLoading}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => setConfirmDelete(null)}
+      />
       <PageHeader
         title="DELIVERY NOTE"
         subtitle="Details"
         icon={<ClipboardList size={16} className="text-white" />}
         createButtonLabel="CREATE DELIVERY NOTE"
-        onCreateClick={() => setView("create")} // ← switch to create view
+        onCreateClick={() => { setEditId(null); setView("create"); }} // ← switch to create view
       />
 
-      <div className="min-h-screen bg-slate-50 p-6 space-y-6">
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
         <PageFilters
           fromDate={fromDate}
           setFromDate={setFromDate}

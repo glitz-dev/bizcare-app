@@ -5,14 +5,15 @@ import {
   Hash,
   Percent,
   AlignLeft,
-  Check,
-  RotateCcw,
+  RefreshCw,
+  Save,
+  SlidersHorizontal,
   Loader2,
-  ListOrdered
+  ListOrdered,
+  type LucideIcon,
 } from "lucide-react";
-import { PageHeader } from "../common/PageHeader"; 
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PageHeader } from "../common/PageHeader";
+import { cn } from "@/lib/utils";
 import type { AppDispatch, RootState } from "@/store";
 import {
   checkTaxCategoryDuplication,
@@ -22,8 +23,31 @@ import {
   clearSelectedTaxCategory,
 } from "../store/features/settings/taxcategorySlice";
 
-const BRAND = "#004687";
-const BRAND_LIGHT = "#EAF1FA";
+// ─── Shared style tokens (mirrors Createstate) ───────────────────────────────
+const fieldInputCls =
+  "w-full h-9 px-3 text-[13px] text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-sky-500/30 focus:border-sky-400 placeholder:text-slate-300 dark:placeholder:text-slate-500 transition-all dark:[color-scheme:dark] disabled:opacity-70 disabled:cursor-not-allowed";
+const labelCls =
+  "flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1.5";
+const labelIconCls = "text-[#004687] dark:text-blue-400";
+const sectionCls =
+  "rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm";
+const sectionHeaderCls =
+  "px-4 py-3 bg-gradient-to-r from-[#004687] via-[#0062b8] to-[#0080eb] dark:from-[#0278ff] dark:via-[#0278ff] dark:to-[#0278ff] border-b border-[#004687]/20 dark:border-blue-800/50 rounded-t-xl flex items-center gap-2";
+const sectionBodyCls = "px-5 pt-5 pb-5";
+
+// ─── Shared sub-components ───────────────────────────────────────────────────
+function SectionHeader({ icon: Icon, title }: { icon: LucideIcon; title: string }) {
+  return (
+    <div className={sectionHeaderCls}>
+      <div className="w-6 h-6 rounded-md bg-white/20 flex items-center justify-center">
+        <Icon size={13} className="text-white" />
+      </div>
+      <span className="text-[13px] font-semibold text-white uppercase tracking-wide">
+        {title}
+      </span>
+    </div>
+  );
+}
 
 function FieldShell({
   icon,
@@ -35,18 +59,11 @@ function FieldShell({
   children: React.ReactNode;
 }) {
   return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-1.5">
-        <span
-          className="flex h-5 w-5 items-center justify-center rounded-md shrink-0"
-          style={{ backgroundColor: BRAND_LIGHT, color: BRAND }}
-        >
-          {icon}
-        </span>
-        <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-          {label}
-        </label>
-      </div>
+    <div>
+      <label className={labelCls}>
+        <span className={labelIconCls}>{icon}</span>
+        {label}
+      </label>
       {children}
     </div>
   );
@@ -213,7 +230,8 @@ export default function CreateTaxCategory({
   const isBusy = isSubmitting || isLoadingDetails || selectedTaxCategoryLoading;
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div>
+      {/* ── Page Header ── */}
       <PageHeader
         title="TAX CATEGORY"
         subtitle={isEditMode ? "Edit Tax Category" : "Create New Tax Category"}
@@ -223,99 +241,103 @@ export default function CreateTaxCategory({
         onCreateClick={onBack || (() => console.log("Go back to list"))}
       />
 
-      <div className="p-5 space-y-5">
-        {/* ── Tax Category Details Card ───────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
-          <div className="p-6 space-y-5">
-            {isLoadingDetails ? (
-              <div className="flex items-center justify-center gap-2 text-sm text-slate-500 py-10">
-                <Loader2 size={16} className="animate-spin" />
-                Loading tax category...
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
-                <FieldShell icon={<Hash size={11} />} label="Code">
-                  <Input
-                    value={code}
-                    onChange={(e) => setCode(e.target.value)}
-                    placeholder="Tax Category Code"
-                    disabled={isBusy}
-                    className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                    style={{ ["--tw-ring-color" as any]: BRAND }}
-                  />
-                </FieldShell>
-
-                <FieldShell icon={<ListOrdered size={11} />} label="Tax Category">
-                  <Input
-                    value={taxCategory}
-                    onChange={(e) => setTaxCategory(e.target.value)}
-                    placeholder="Tax Category"
-                    disabled={isBusy}
-                    className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                    style={{ ["--tw-ring-color" as any]: BRAND }}
-                  />
-                </FieldShell>
-
-                <FieldShell icon={<Percent size={11} />} label="Tax Percentage">
-                  <Input
-                    value={taxPercentage}
-                    onChange={(e) => setTaxPercentage(e.target.value)}
-                    placeholder="Tax Percentage"
-                    type="number"
-                    disabled={isBusy}
-                    className="h-9 text-sm border-slate-200 focus-visible:ring-1"
-                    style={{ ["--tw-ring-color" as any]: BRAND }}
-                  />
-                </FieldShell>
-
-                <div className="sm:col-span-3">
-                  <FieldShell icon={<AlignLeft size={11} />} label="Description">
-                    <textarea
-                      value={description}
-                      onChange={(e) => setDescription(e.target.value)}
-                      placeholder="Description"
+      {/* ── Body ── */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-md overflow-hidden">
+        <div className="p-5 space-y-4 bg-slate-50/30 dark:bg-slate-950">
+          {/* ── TAX CATEGORY DETAILS ── */}
+          <div className={sectionCls}>
+            <SectionHeader icon={Percent} title="Tax Category Details" />
+            <div className={cn(sectionBodyCls, "space-y-4")}>
+              {isLoadingDetails ? (
+                <div className="flex items-center justify-center gap-2 text-sm text-slate-500 dark:text-slate-400 py-10">
+                  <Loader2 size={16} className="animate-spin text-[#004687] dark:text-blue-400" />
+                  Loading tax category...
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <FieldShell icon={<Hash size={11} />} label="Code">
+                    <input
+                      value={code}
+                      onChange={(e) => setCode(e.target.value)}
+                      placeholder="Tax Category Code"
                       disabled={isBusy}
-                      className="flex min-h-[100px] w-full rounded-md border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus-visible:ring-1 placeholder:text-slate-400 transition-shadow disabled:opacity-70"
-                      style={{ ["--tw-ring-color" as any]: BRAND }}
+                      className={fieldInputCls}
                     />
                   </FieldShell>
+
+                  <FieldShell icon={<ListOrdered size={11} />} label="Tax Category">
+                    <input
+                      value={taxCategory}
+                      onChange={(e) => setTaxCategory(e.target.value)}
+                      placeholder="Tax Category"
+                      disabled={isBusy}
+                      className={fieldInputCls}
+                    />
+                  </FieldShell>
+
+                  <FieldShell icon={<Percent size={11} />} label="Tax Percentage">
+                    <input
+                      value={taxPercentage}
+                      onChange={(e) => setTaxPercentage(e.target.value)}
+                      placeholder="Tax Percentage"
+                      type="number"
+                      disabled={isBusy}
+                      className={fieldInputCls}
+                    />
+                  </FieldShell>
+
+                  <div className="sm:col-span-3">
+                    <FieldShell icon={<AlignLeft size={11} />} label="Description">
+                      <textarea
+                        value={description}
+                        onChange={(e) => setDescription(e.target.value)}
+                        placeholder="Description"
+                        disabled={isBusy}
+                        className={cn(fieldInputCls, "h-auto min-h-[100px] py-2")}
+                      />
+                    </FieldShell>
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
+            </div>
           </div>
         </div>
 
-        {/* ── Footer actions ───────────────────────────────────────────── */}
-        <div className="flex items-center justify-end gap-2 bg-white rounded-xl border border-slate-100 shadow-sm px-6 py-4">
-          <Button
-            type="button"
-            onClick={handleSubmit}
-            disabled={isBusy}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer disabled:opacity-70 disabled:cursor-not-allowed text-white"
-            style={{ backgroundColor: BRAND }}
-          >
-            {isSubmitting ? (
-              <Loader2 size={14} className="animate-spin" />
-            ) : (
-              <Check size={14} />
-            )}
-            {isSubmitting
-              ? isEditMode
-                ? "UPDATING..."
-                : "SUBMITTING..."
-              : isEditMode
-              ? "UPDATE"
-              : "SUBMIT"}
-          </Button>
-          <Button
-            type="button"
-            onClick={handleClear}
-            disabled={isBusy}
-            className="h-9 text-xs font-semibold gap-1.5 cursor-pointer bg-amber-500 hover:bg-amber-600 text-white disabled:opacity-70 disabled:cursor-not-allowed"
-          >
-            <RotateCcw size={13} />
-            CLEAR
-          </Button>
+        {/* ── Footer ── */}
+        <div className="bg-white dark:bg-slate-900 border-t border-slate-200 dark:border-slate-800 px-6 py-3.5 flex items-center justify-between">
+          <p className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1">
+            <SlidersHorizontal size={10} /> Tax Category Master
+          </p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleClear}
+              disabled={isBusy}
+              className="h-9 px-5 text-[13px] font-medium border border-amber-200 dark:border-amber-900/50 text-amber-600 dark:text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-900/20 hover:border-amber-300 dark:hover:border-amber-800 rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <RefreshCw size={13} />
+              CLEAR
+            </button>
+            <button
+              type="button"
+              onClick={handleSubmit}
+              disabled={isBusy}
+              className="h-9 px-6 text-[13px] font-semibold bg-[#004687] dark:bg-[#3091ff] hover:bg-[#003a73] dark:hover:bg-[#79b8ff] text-white rounded-lg gap-1.5 flex items-center transition-colors cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <Loader2 size={13} className="animate-spin" />
+              ) : (
+                <Save size={13} />
+              )}
+              {isSubmitting
+                ? isEditMode
+                  ? "UPDATING..."
+                  : "SUBMITTING..."
+                : isEditMode
+                ? "UPDATE"
+                : "SUBMIT"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

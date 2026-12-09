@@ -138,6 +138,11 @@ export interface SaveDocumentChangesPayload {
     TaxMasterID: number;
 }
 
+// Edit mode: the same endpoint is used for updating. The payload is the full object returned by
+// GetSelectedDocument (DocumentID included) with the edited fields changed, e.g.
+//   dispatch(saveDocumentChanges({ payload: { ...selectedDocument, DocumentName: "..." } }))
+export type UpdateDocumentPayload = SelectedDocument;
+
 export interface SaveDocumentChangesResult {
     id: number;
     messageId: string | null;
@@ -289,7 +294,7 @@ export interface FetchServiceItemBySearchParams {
 }
 
 export interface SaveDocumentChangesParams {
-    payload: SaveDocumentChangesPayload;
+    payload: SaveDocumentChangesPayload | UpdateDocumentPayload;
     companyId?: number;            // default 1
     finYearId?: number;            // default 2
 }
@@ -766,7 +771,8 @@ export const fetchServiceItemBySearch = createAsyncThunk<
     }
 );
 
-// 10. SaveChanges — envelope-wrapped response, Data is null; Id/MessageId carry the result
+// 10. SaveChanges — POST; used for both create and update (update when payload contains DocumentID).
+// Envelope-wrapped response, Data is null; Id = document id, MessageId = document name
 export const saveDocumentChanges = createAsyncThunk<
     SaveDocumentChangesResult,
     SaveDocumentChangesParams,

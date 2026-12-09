@@ -516,6 +516,9 @@ export interface DeliveryNoteDetail {
     StoreID: number;
     SplittedDiscAmt: number;
     Label: string | null;
+    // Only sent on update (DeliveryNote/UpdateChanges)
+    DeliveryNoteTID?: number;
+    DeliveryNoteMID?: number;
 }
 
 export interface DeliveryNoteM {
@@ -593,6 +596,186 @@ export interface DeliveryNoteListItem {
     StoreName: string | null;
     Salesman: string | null;
     TotalRowCount: number;
+}
+
+// GET DeliveryNote/GetSelectedDeliveryNote?deliveryNoteID=
+export interface SelectedDeliveryNoteDetail {
+    DeliveryNoteTID: number;
+    DeliveryNoteMID: number;
+    DeliveryNoteM: null;
+    SalesQuotationMID: number | null;
+    SalesQuotationTID: number | null;
+    SalesOrderMID: number | null;
+    SalesOrderTID: number | null;
+    ItemID: number;
+    ItemM: null;
+    ItemDescription: string | null;
+    Quantity: number;
+    UnitMultiplier: number;
+    SalesRate: number;
+    DiscountPercentage: number;
+    DiscountAmount: number;
+    SalesUnitID: number;
+    StoreID: number;
+    SGSTPer: number | null;
+    CGSTPer: number | null;
+    IGSTPer: number | null;
+    UTGSTPer: number | null;
+    CESSPer: number | null;
+    VATPer: number | null;
+    SGSTAmt: number;
+    CGSTAmt: number;
+    IGSTAmt: number;
+    UTGSTAmt: number;
+    CESSAmt: number;
+    VATAmt: number;
+    TaxID: number | null;
+    AccTaxM: null;
+    TaxPercentage: number;
+    TaxRate: number;
+    ServiceTaxID: number | null;
+    ServiceTax: null;
+    ServiceTaxPercentage: number | null;
+    Amount: number;
+    Returned: boolean;
+    ReturnQty: number;
+    CompanyID: number;
+    BranchID: number;
+    FinYearID: number;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    DTGuid: string;
+    StockConsumed: boolean;
+    SoldQuantity: number;
+    SalesTID: number | null;
+    DNCompleted: boolean | null;
+    IsNonStockItem: boolean;
+    StockVerifiedDate: string | null;
+    StockVerifiedUserID: number | null;
+    SplittedDiscAmt: number | null;
+    BaseSalesRate: number | null;
+    LstDNSubItemsDetails: any[];
+    LstDeliveryNoteOutDetails: any[];
+    ItemName: string | null;
+    ItemCode: string | null;
+    ItemStoreName: string | null;
+    SlNo: number;
+    Barcode: string | null;
+    StockTypeID: number;
+    BatchName: string | null;
+    SOQty: number | null;
+    SQQty: number | null;
+    DNQty: number | null;
+    BalanceQty: number | null;
+    SalesUnit: string | null;
+    ExactStockCheck: boolean;
+}
+
+export interface SelectedDeliveryNote {
+    DeliveryNoteID: number;
+    DeliveryNoteNo: string;
+    DeliveryNoteDate: string;
+    DeliveryChallanNo: string | null;
+    BillingAddress: string | null;
+    PaymentTypeID: number;
+    PaymentTypeM: null;
+    CustomerID: number;
+    PartyMasterM: null;
+    BankID: number | null;
+    AccBankM: null;
+    StoreID: number;
+    StoreM: null;
+    DocumentID: number;
+    DocumentM: null;
+    SalesmanID: number;
+    DDNumber: string | null;
+    ChequeDate: string | null;
+    DOClosed: boolean | null;
+    DOClosedOn: string | null;
+    Returned: boolean | null;
+    Cancelled: boolean;
+    CancelledUserID: number | null;
+    CancelledDate: string | null;
+    Remarks: string | null;
+    DueDate: string | null;
+    TotalQuantity: number;
+    SalesAgentID: number | null;
+    Approve: boolean | null;
+    ApprovedDate: string | null;
+    ApprovedBy: number | null;
+    InvoiceTaxTypeID: number;
+    InvoiceTaxTypeM: null;
+    TotalSGSTAmt: number;
+    TotalCGSTAmt: number;
+    TotalIGSTAmt: number;
+    TotalUTGSTAmt: number;
+    TotalCESSAmt: number;
+    TotalVATAmount: number;
+    TotalCSTAmount: number;
+    TotalServiceTaxAmount: number;
+    GrossAmount: number;
+    GrossAmountBase: number;
+    TotalDiscount: number;
+    TotalDiscountBase: number;
+    TotalTax: number;
+    TotalTaxBase: number;
+    OtherAdditionalAmount: number;
+    OtherAdditionalAmountBase: number;
+    OtherDeductionAmount: number;
+    OtherDeductionAmountBase: number;
+    RoundOffAmount: number;
+    RoundOffAmountBase: number;
+    BillwiseDiscountPer: number;
+    BillwiseDiscountAmt: number;
+    BillwiseDiscountAmtBase: number | null;
+    NetAmount: number;
+    NetAmountBase: number;
+    CompanyID: number;
+    CompanyM: null;
+    BranchID: number;
+    BranchM: null;
+    FinYearID: number;
+    AccFinancialYearM: null;
+    Status: boolean;
+    UserID: number;
+    EntryDate: string;
+    ModifiedUserID: number | null;
+    ModifiedDate: string | null;
+    DeliveryNoteGuid: string;
+    CurrencyID: number;
+    CurrencyM: null;
+    ExchRate: number;
+    StockVerified: boolean;
+    LstDeliveryNoteDetails: SelectedDeliveryNoteDetail[];
+    PaymentTypeName: string | null;
+    InvoiceTaxType: string | null;
+    CustomerName: string | null;
+    BankName: string | null;
+    Salesman: string | null;
+    Currency: string | null;
+    StoreName: string | null;
+    GrossTotal: number | null;
+    PreTotal: number | null;
+    NetTotal: number | null;
+    BaseCurrency: string | null;
+}
+
+// POST DeliveryNote/UpdateChanges payload = the GetSelectedDeliveryNote shape
+// (same keys/datatypes, numeric amounts) + DeliveryNoteDateStr + DocumentUpload
+export type UpdateDeliveryNotePayload = SelectedDeliveryNote & {
+    DeliveryNoteDateStr: string;
+    DocumentUpload: string | null;
+};
+
+// POST DeliveryNote/UpdateChanges → Server.Id = DeliveryNoteID, Server.Info = DeliveryNoteNo
+export interface UpdateDeliveryNoteResponse {
+    Success: boolean;
+    Message: string;
+    Id: number;
+    Info: string | null;
 }
 
 export interface SaveDeliveryNoteResponse {
@@ -685,6 +868,14 @@ export interface DeliveryNoteState {
     saveDeliveryNoteSuccess: boolean;
     savedDeliveryNoteId: number | null;
 
+    selectedDeliveryNote: SelectedDeliveryNote | null;
+    selectedDeliveryNoteLoading: boolean;
+    selectedDeliveryNoteError: string | null;
+
+    updateDeliveryNoteLoading: boolean;
+    updateDeliveryNoteError: string | null;
+    updateDeliveryNoteSuccess: boolean;
+
     deliveryNotes: DeliveryNoteListItem[];
     deliveryNotesLoading: boolean;
     deliveryNotesError: string | null;
@@ -766,6 +957,14 @@ const initialState: DeliveryNoteState = {
     saveDeliveryNoteError: null,
     saveDeliveryNoteSuccess: false,
     savedDeliveryNoteId: null,
+
+    selectedDeliveryNote: null,
+    selectedDeliveryNoteLoading: false,
+    selectedDeliveryNoteError: null,
+
+    updateDeliveryNoteLoading: false,
+    updateDeliveryNoteError: null,
+    updateDeliveryNoteSuccess: false,
 
     deliveryNotes: [],
     deliveryNotesLoading: false,
@@ -1626,6 +1825,106 @@ export const saveDeliveryNote = createAsyncThunk<
     }
 );
 
+export const fetchSelectedDeliveryNote = createAsyncThunk<
+    SelectedDeliveryNote,
+    { deliveryNoteID: number; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "deliveryNote/fetchSelectedDeliveryNote",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/DeliveryNote/GetSelectedDeliveryNote"
+            );
+            url.searchParams.set("deliveryNoteID", String(params.deliveryNoteID));
+
+            const response = await fetch(url.toString(), {
+                method: "GET",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            const json: ServerResponse<SelectedDeliveryNote> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(
+                    json.Server?.Message || "Failed to fetch delivery note"
+                );
+            }
+
+            return json.Server.Data;
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
+export const updateDeliveryNote = createAsyncThunk<
+    UpdateDeliveryNoteResponse,
+    { payload: UpdateDeliveryNotePayload; companyId?: number; finYearId?: number },
+    { state: RootState; rejectValue: string }
+>(
+    "deliveryNote/updateDeliveryNote",
+    async (params, { rejectWithValue, getState }) => {
+        const state = getState();
+        const token = getCleanToken(state);
+        if (!token) return rejectWithValue("No authentication token found. Please login again.");
+
+        const companyId = getCompanyId(state, params.companyId);
+        const finYearId = getFinYearId(state, params.finYearId);
+
+        try {
+            const url = new URL(
+                "https://erp.glitzit.com/service/api/DeliveryNote/UpdateChanges"
+            );
+
+            const response = await fetch(url.toString(), {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: token,
+                    "x-company-id": String(companyId),
+                    "x-finyear-id": String(finYearId),
+                },
+                body: JSON.stringify(params.payload),
+            });
+
+            if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+
+            // Response: { Server: { Success, Message, Data: null, Id: <DeliveryNoteID>, Info: <DeliveryNoteNo> } }
+            const json: ServerResponse<null> = await response.json();
+
+            if (!json.Server?.Success) {
+                return rejectWithValue(
+                    json.Server?.Message || "Failed to update delivery note"
+                );
+            }
+
+            return {
+                Success: json.Server.Success,
+                Message: json.Server.Message,
+                Id: json.Server.Id ?? 0,
+                Info: typeof json.Server.Info === "string" ? json.Server.Info : null,
+            };
+        } catch (err: unknown) {
+            return rejectWithValue(err instanceof Error ? err.message : "Network error");
+        }
+    }
+);
+
 export const fetchDeliveryNotes = createAsyncThunk<
     { items: DeliveryNoteListItem[]; totalCount: number },
     {
@@ -1812,6 +2111,16 @@ const deliveryNoteSlice = createSlice({
             state.saveDeliveryNoteError = null;
             state.saveDeliveryNoteSuccess = false;
             state.savedDeliveryNoteId = null;
+        },
+        clearSelectedDeliveryNote(state) {
+            state.selectedDeliveryNote = null;
+            state.selectedDeliveryNoteLoading = false;
+            state.selectedDeliveryNoteError = null;
+        },
+        clearUpdateDeliveryNote(state) {
+            state.updateDeliveryNoteLoading = false;
+            state.updateDeliveryNoteError = null;
+            state.updateDeliveryNoteSuccess = false;
         },
         clearDeliveryNotes(state) {
             state.deliveryNotes = [];
@@ -2070,6 +2379,35 @@ const deliveryNoteSlice = createSlice({
                 state.saveDeliveryNoteError = action.payload ?? "Unknown error";
             })
 
+            // Selected Delivery Note (edit)
+            .addCase(fetchSelectedDeliveryNote.pending, (state) => {
+                state.selectedDeliveryNoteLoading = true;
+                state.selectedDeliveryNoteError = null;
+            })
+            .addCase(fetchSelectedDeliveryNote.fulfilled, (state, action) => {
+                state.selectedDeliveryNoteLoading = false;
+                state.selectedDeliveryNote = action.payload;
+            })
+            .addCase(fetchSelectedDeliveryNote.rejected, (state, action) => {
+                state.selectedDeliveryNoteLoading = false;
+                state.selectedDeliveryNoteError = action.payload ?? "Unknown error";
+            })
+
+            // Update Delivery Note
+            .addCase(updateDeliveryNote.pending, (state) => {
+                state.updateDeliveryNoteLoading = true;
+                state.updateDeliveryNoteError = null;
+                state.updateDeliveryNoteSuccess = false;
+            })
+            .addCase(updateDeliveryNote.fulfilled, (state) => {
+                state.updateDeliveryNoteLoading = false;
+                state.updateDeliveryNoteSuccess = true;
+            })
+            .addCase(updateDeliveryNote.rejected, (state, action) => {
+                state.updateDeliveryNoteLoading = false;
+                state.updateDeliveryNoteError = action.payload ?? "Unknown error";
+            })
+
             // Delivery Notes List
             .addCase(fetchDeliveryNotes.pending, (state) => {
                 state.deliveryNotesLoading = true;
@@ -2122,6 +2460,8 @@ export const {
     clearSelectedSalesOrder,
     clearStores,
     clearSaveDeliveryNote,
+    clearSelectedDeliveryNote,
+    clearUpdateDeliveryNote,
     clearDeliveryNotes,
     clearDeleteDeliveryNote,
     resetDeliveryNote,

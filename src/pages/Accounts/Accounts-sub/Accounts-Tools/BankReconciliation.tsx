@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Landmark, Search, X } from "lucide-react";
+import { Landmark, Search, X, CalendarDays } from "lucide-react";
 
 import { PageHeader } from "../../../../common/PageHeader";
 import { DataTable, FilterHeader, ActionsCell } from "../../../../common/DataTable";
@@ -38,7 +38,12 @@ const dummyBanks = [
 
 const dummyRows: BankReconciliationRow[] = [];
 
-// ─── Bank Filter Bar (Bank / From Date / To Date / Search) ──────────────────
+const LABEL_CLS =
+  "text-[10px] font-semibold text-slate-400 dark:text-slate-500 uppercase tracking-widest flex items-center gap-1";
+const DATE_INPUT_CLS =
+  "h-8 text-sm border-slate-200 rounded-lg w-44 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700 dark:[color-scheme:dark]";
+
+// ─── Bank Filter Card (Bank / From Date / To Date / Search) ─────────────────
 interface BankFiltersProps {
   selectedBank: string;
   setSelectedBank: (value: string) => void;
@@ -57,24 +62,25 @@ function BankFilters({
   setToDate,
 }: BankFiltersProps) {
   return (
-    <div className="bg-white rounded-xl border border-slate-100 shadow-sm px-4 py-3">
-      <div
-        className="grid gap-3 items-end"
-        style={{ gridTemplateColumns: "1.5fr 1fr 1fr auto" }}
-      >
+    <div className="bg-white dark:bg-slate-900 rounded-2xl border border-[#ccdff2] dark:border-slate-800 shadow-sm px-5 py-4">
+      <div className="flex items-end gap-3 flex-wrap">
         {/* Bank */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-            Bank
+          <label className={LABEL_CLS}>
+            <Landmark size={10} /> Bank
           </label>
           <div className="relative">
             <Select value={selectedBank} onValueChange={setSelectedBank}>
-              <SelectTrigger className="h-8 text-sm border-slate-200 rounded-lg w-full">
+              <SelectTrigger className="h-8 text-sm border-slate-200 rounded-lg w-64 dark:bg-slate-900 dark:text-slate-200 dark:border-slate-700">
                 <SelectValue placeholder="Select Bank" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="dark:bg-slate-900 dark:border-slate-700">
                 {dummyBanks.map((bank) => (
-                  <SelectItem key={bank.BankID} value={String(bank.BankID)}>
+                  <SelectItem
+                    key={bank.BankID}
+                    value={String(bank.BankID)}
+                    className="dark:text-slate-200 dark:focus:bg-slate-800"
+                  >
                     {bank.BankName}
                   </SelectItem>
                 ))}
@@ -82,8 +88,9 @@ function BankFilters({
             </Select>
             {selectedBank && (
               <button
+                type="button"
                 onClick={() => setSelectedBank("")}
-                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                className="absolute right-8 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:text-slate-500 dark:hover:text-slate-200 cursor-pointer"
               >
                 <X size={12} />
               </button>
@@ -93,33 +100,33 @@ function BankFilters({
 
         {/* From Date */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-            From Date
+          <label className={LABEL_CLS}>
+            <CalendarDays size={10} /> From Date
           </label>
           <Input
             type="date"
             value={fromDate}
             onChange={(e) => setFromDate(e.target.value)}
-            className="h-8 text-sm border-slate-200 rounded-lg w-full"
+            className={DATE_INPUT_CLS}
           />
         </div>
 
         {/* To Date */}
         <div className="flex flex-col gap-1">
-          <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
-            To Date
+          <label className={LABEL_CLS}>
+            <CalendarDays size={10} /> To Date
           </label>
           <Input
             type="date"
             value={toDate}
             onChange={(e) => setToDate(e.target.value)}
-            className="h-8 text-sm border-slate-200 rounded-lg w-full"
+            className={DATE_INPUT_CLS}
           />
         </div>
 
         {/* Search */}
-        <div className="flex items-center gap-2">
-          <Button className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer">
+        <div className="pb-0.5">
+          <Button className="h-8 px-4 bg-[#004687] hover:bg-[#003a70] dark:bg-[#3091ff] dark:hover:bg-[#79b8ff] text-white text-xs font-semibold rounded-lg gap-1.5 shadow-none whitespace-nowrap cursor-pointer">
             <Search size={12} /> Search
           </Button>
         </div>
@@ -153,38 +160,64 @@ export default function BankReconciliationPage() {
       {
         key: "ReconNo",
         name: "Recon.No.",
+        width: 130,
         renderHeaderCell: (props: any) => <FilterHeader {...props} />,
+        renderCell: ({ row }) => (
+          <span className="font-semibold text-[#004687] dark:text-sky-400 text-xs">{row.ReconNo}</span>
+        ),
       },
       {
         key: "ReconcileDate",
         name: "Reconcile Date",
+        width: 140,
         renderHeaderCell: (props: any) => <FilterHeader {...props} />,
-        renderCell: ({ row }) => formatDisplayDate(row.ReconcileDate),
+        renderCell: ({ row }) => (
+          <span className="text-xs text-slate-600 dark:text-slate-300">
+            {formatDisplayDate(row.ReconcileDate)}
+          </span>
+        ),
       },
       {
         key: "Party",
         name: "Party",
+        minWidth: 200,
         renderHeaderCell: (props: any) => <FilterHeader {...props} />,
+        renderCell: ({ row }) => (
+          <span className="text-xs text-slate-700 dark:text-slate-200 truncate">{row.Party || "—"}</span>
+        ),
       },
       {
         key: "Amount",
         name: "Amount",
+        width: 150,
         renderHeaderCell: (props: any) => <FilterHeader {...props} />,
         renderCell: ({ row }) => (
-          <div className="text-right w-full pr-2">{formatAmount(row.Amount)}</div>
+          <div className="text-right w-full pr-2 text-xs font-semibold text-slate-800 dark:text-slate-100 tabular-nums">
+            {formatAmount(row.Amount)}
+          </div>
         ),
       },
       {
         key: "CreatedOn",
         name: "Created On",
+        width: 130,
         renderHeaderCell: (props: any) => <FilterHeader {...props} />,
-        renderCell: ({ row }) => formatDisplayDate(row.CreatedOn),
+        renderCell: ({ row }) => (
+          <span className="text-xs text-slate-500 dark:text-slate-400">
+            {formatDisplayDate(row.CreatedOn)}
+          </span>
+        ),
       },
       {
         key: "actions",
         name: "Actions",
-        width: 110,
-        renderHeaderCell: (props: any) => <FilterHeader {...props} />,
+        width: 100,
+        resizable: false,
+        renderHeaderCell: () => (
+          <div className="px-2 py-1 text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider">
+            Actions
+          </div>
+        ),
         renderCell: ({ row }) => <ActionsCell row={row} onView={() => {}} />,
       },
     ],
@@ -196,16 +229,19 @@ export default function BankReconciliationPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
+    <div className="flex flex-col h-full bg-slate-50 dark:bg-[#0d1117]">
+      {/* Header */}
       <PageHeader
         title="Bank Reconciliation"
-        subtitle="Accounting"
+        subtitle="Accounts · Bank Reconciliation"
         icon={<Landmark size={16} className="text-white" />}
         createButtonLabel="Create Bank Reconciliation"
+        showCreateButton
         onCreateClick={() => setView("details")}
       />
 
-      <div className="p-5 flex flex-col gap-5">
+      {/* Body */}
+      <div className="flex flex-col gap-3 p-4 flex-1 overflow-auto">
         <BankFilters
           selectedBank={selectedBank}
           setSelectedBank={setSelectedBank}
@@ -215,7 +251,26 @@ export default function BankReconciliationPage() {
           setToDate={setToDate}
         />
 
-        <DataTable columns={columns} rows={dummyRows} rowKey="ReconID" />
+        {/* ── Table ── */}
+        <div className="space-y-3">
+          {/* Results summary */}
+          <div className="flex items-center justify-between">
+            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
+              Bank Reconciliations
+            </p>
+            <span className="bg-[#004687]/10 text-[#004687] text-[12px] font-semibold px-3 py-0.5 rounded-full dark:bg-sky-400/15 dark:text-sky-300">
+              {dummyRows.length} {dummyRows.length === 1 ? "record" : "records"}
+            </span>
+          </div>
+
+          <DataTable
+            columns={columns}
+            rows={dummyRows}
+            rowKey="ReconID"
+            rowHeight={36}
+            headerRowHeight={58}
+          />
+        </div>
       </div>
     </div>
   );

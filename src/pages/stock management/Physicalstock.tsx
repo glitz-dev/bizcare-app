@@ -3,7 +3,19 @@
 import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import { useDispatch, useSelector } from "react-redux";
 import { type Column } from "react-data-grid";
-import { Layers, RotateCcw, Save, Plus, Trash2 } from "lucide-react";
+import {
+  Layers,
+  RotateCcw,
+  Save,
+  Plus,
+  Trash2,
+  FileText,
+  Hash,
+  CalendarDays,
+  Clock,
+  Warehouse,
+  Boxes,
+} from "lucide-react";
 import { toast } from "sonner";
 
 import { AppDispatch, RootState } from "@/store";
@@ -42,7 +54,6 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import { Check, ChevronsUpDown } from "lucide-react";
 
@@ -108,24 +119,34 @@ function SearchableCombobox({
         <button
           disabled={disabled}
           className={cn(
-            "flex h-8 w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm shadow-none",
-            "hover:border-[#004687]/40 focus:outline-none focus:ring-2 focus:ring-[#004687]/20",
+            "flex h-9 w-full items-center justify-between rounded-md border border-slate-200 bg-white px-3 text-[12px] font-normal shadow-none cursor-pointer",
+            "dark:border-slate-700 dark:bg-[#0d1117]",
+            "hover:border-[#004687]/40 focus:outline-none focus:ring-2 focus:ring-[#004687]/20 dark:hover:border-sky-400/50 dark:focus:ring-sky-400/20",
             "disabled:cursor-not-allowed disabled:opacity-50",
             "transition-colors",
             className
           )}
         >
-          <span className={cn("truncate", !selected && "text-slate-400 text-xs")}>
+          <span
+            className={cn(
+              "truncate",
+              selected ? "text-slate-800 dark:text-slate-100" : "text-slate-500 dark:text-slate-400"
+            )}
+          >
             {loading ? "Loading…" : selected ? selected.label : placeholder}
           </span>
-          <ChevronsUpDown size={12} className="shrink-0 text-slate-400 ml-1" />
+          <ChevronsUpDown size={13} className="shrink-0 text-slate-400 ml-2" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[220px] p-0 shadow-md rounded-xl border-slate-200" align="start">
+      <PopoverContent
+        align="start"
+        className="p-0 min-w-[180px] shadow-md dark:border-slate-700"
+        style={{ width: "var(--radix-popover-trigger-width)" }}
+      >
         <Command>
-          <CommandInput placeholder={searchPlaceholder} className="h-8 text-xs" />
-          <CommandList>
-            <CommandEmpty className="text-xs text-slate-400 py-4 text-center">{emptyText}</CommandEmpty>
+          <CommandInput placeholder={searchPlaceholder} className="h-9 text-[12px]" />
+          <CommandList onWheel={(e) => e.stopPropagation()}>
+            <CommandEmpty className="text-[12px] text-slate-500 py-4 text-center">{emptyText}</CommandEmpty>
             <CommandGroup>
               {options.map((opt) => (
                 <CommandItem
@@ -135,11 +156,11 @@ function SearchableCombobox({
                     onChange(opt.value === value ? "" : opt.value);
                     setOpen(false);
                   }}
-                  className="text-xs cursor-pointer"
+                  className="text-[12px] cursor-pointer"
                 >
                   <Check
-                    size={12}
-                    className={cn("mr-2 shrink-0", value === opt.value ? "opacity-100 text-[#004687]" : "opacity-0")}
+                    size={13}
+                    className={cn("mr-2 shrink-0", value === opt.value ? "opacity-100 text-[#004687] dark:text-sky-400" : "opacity-0")}
                   />
                   {opt.label}
                 </CommandItem>
@@ -156,7 +177,7 @@ function SearchableCombobox({
 
 function FieldLabel({ children }: { children: React.ReactNode }) {
   return (
-    <label className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest">
+    <label className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
       {children}
     </label>
   );
@@ -169,7 +190,8 @@ function InputField({ className, ...props }: React.InputHTMLAttributes<HTMLInput
     <Input
       {...props}
       className={cn(
-        "h-8 text-sm border-slate-200 rounded-lg shadow-none focus-visible:ring-2 focus-visible:ring-[#004687]/20 focus-visible:border-[#004687]/40",
+        "h-9 text-[12px] border-slate-200 rounded-md shadow-none bg-white focus-visible:ring-2 focus-visible:ring-[#004687]/20 focus-visible:border-[#004687]/40",
+        "dark:border-slate-700 dark:bg-[#0d1117] dark:text-slate-100 dark:[color-scheme:dark] dark:focus-visible:ring-sky-400/20 dark:focus-visible:border-sky-400/50",
         className
       )}
     />
@@ -210,18 +232,19 @@ function InlineCombobox({
       <PopoverTrigger asChild>
         <button
           className={cn(
-            "flex h-6 w-full items-center justify-between rounded-md border border-transparent bg-transparent px-2 text-xs",
+            "flex h-6 w-full items-center justify-between rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-700 dark:text-slate-200",
             "hover:border-slate-200 hover:bg-white focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#004687]/40",
+            "dark:hover:border-slate-700 dark:hover:bg-[#0d1117] dark:focus:ring-sky-400/30 dark:focus:border-sky-400/50",
             "transition-colors"
           )}
         >
-          <span className={cn("truncate", !selected && "text-slate-300")}>
+          <span className={cn("truncate", !selected && "text-slate-300 dark:text-slate-500")}>
             {selected ? selected.label : placeholder}
           </span>
           <ChevronsUpDown size={10} className="shrink-0 text-slate-300 ml-1" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="w-[180px] p-0 shadow-md rounded-xl border-slate-200" align="start">
+      <PopoverContent className="w-[180px] p-0 shadow-md rounded-xl border-slate-200 dark:border-slate-700" align="start">
         <Command>
           <CommandInput
             placeholder="Search…"
@@ -249,7 +272,7 @@ function InlineCombobox({
                     >
                       <Check
                         size={10}
-                        className={cn("mr-1.5 shrink-0", value === opt.value ? "opacity-100 text-[#004687]" : "opacity-0")}
+                        className={cn("mr-1.5 shrink-0", value === opt.value ? "opacity-100 text-[#004687] dark:text-sky-400" : "opacity-0")}
                       />
                       {opt.label}
                     </CommandItem>
@@ -345,7 +368,7 @@ const RATE_OPTIONS: SelectOption[] = [
 function ColumnHeader({ label }: { label: string }) {
   return (
     <div className="flex flex-col gap-1 py-1 px-2 h-full justify-center">
-      <div className="text-[10px] font-semibold text-slate-500 uppercase tracking-wider whitespace-nowrap">
+      <div className="text-[10px] font-semibold text-slate-500 dark:text-slate-300 uppercase tracking-wider whitespace-nowrap">
         {label}
       </div>
     </div>
@@ -720,7 +743,7 @@ export default function PhysicalStock() {
         width: 66,
         renderHeaderCell: () => <ColumnHeader label="Sl.No." />,
         renderCell: ({ rowIdx }) => (
-          <span className="text-xs font-semibold text-slate-400">{rowIdx + 1}</span>
+          <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">{rowIdx + 1}</span>
         ),
       },
       {
@@ -818,8 +841,8 @@ export default function PhysicalStock() {
           />
         ),
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-600 px-2">
-            {row.unit || <span className="text-slate-300">—</span>}
+          <span className="text-xs text-slate-600 dark:text-slate-300 px-2">
+            {row.unit || <span className="text-slate-300 dark:text-slate-600">—</span>}
           </span>
         ),
       },
@@ -829,7 +852,7 @@ export default function PhysicalStock() {
         width: 80,
         renderHeaderCell: () => <ColumnHeader label="Stock" />,
         renderCell: ({ row }) => (
-          <span className="text-xs text-slate-500 px-2">
+          <span className="text-xs text-slate-500 dark:text-slate-400 px-2">
             {row.currentStock !== "" ? row.currentStock : "—"}
           </span>
         ),
@@ -846,9 +869,10 @@ export default function PhysicalStock() {
             onChange={(e) => updateRow(row.id, "physicalStock", e.target.value)}
             placeholder="Enter qty"
             className={cn(
-              "w-full h-6 rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-700",
+              "w-full h-6 rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-700 dark:text-slate-100",
               "hover:border-slate-200 hover:bg-white focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#004687]/40",
-              "placeholder:text-slate-300 transition-colors"
+              "dark:hover:border-slate-700 dark:hover:bg-[#0d1117] dark:focus:ring-sky-400/30 dark:focus:border-sky-400/50",
+              "placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-colors"
             )}
           />
         ),
@@ -879,9 +903,10 @@ export default function PhysicalStock() {
             onChange={(e) => updateRow(row.id, "remarks", e.target.value)}
             placeholder="Remarks"
             className={cn(
-              "w-full h-6 rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-600",
+              "w-full h-6 rounded-md border border-transparent bg-transparent px-2 text-xs text-slate-600 dark:text-slate-200",
               "hover:border-slate-200 hover:bg-white focus:outline-none focus:ring-1 focus:ring-[#004687]/30 focus:border-[#004687]/40",
-              "placeholder:text-slate-300 transition-colors"
+              "dark:hover:border-slate-700 dark:hover:bg-[#0d1117] dark:focus:ring-sky-400/30 dark:focus:border-sky-400/50",
+              "placeholder:text-slate-300 dark:placeholder:text-slate-600 transition-colors"
             )}
           />
         ),
@@ -894,7 +919,7 @@ export default function PhysicalStock() {
         renderCell: ({ row }) => (
           <button
             onClick={() => deleteRow(row.id)}
-            className="h-6 w-6 flex items-center justify-center rounded-md text-slate-300 hover:text-red-400 hover:bg-red-50 transition-colors"
+            className="h-6 w-6 flex items-center justify-center rounded-md text-slate-300 hover:text-red-400 hover:bg-red-50 dark:text-slate-600 dark:hover:text-red-400 dark:hover:bg-red-500/10 transition-colors"
           >
             <Trash2 size={12} />
           </button>
@@ -905,39 +930,25 @@ export default function PhysicalStock() {
   );
 
   return (
-    <div className="flex flex-col h-full bg-slate-50">
+    <>
       {/* ── Page Header ──────────────────────────────────────────────────── */}
       <PageHeader
-        title="Physical Stock"
-        subtitle="Inventory · Stock Adjustment"
-        icon={<Layers size={15} className="text-white" />}
+        title="PHYSICAL STOCK"
+        subtitle="Inventory — Stock Adjustment"
+        icon={<Layers size={16} className="text-white" />}
         showCreateButton={false}
       />
 
-      <div className="flex flex-col gap-4 p-4 flex-1 overflow-auto">
-        {/* ── Header Form Card ─────────────────────────────────────────── */}
-        <div className="bg-white rounded-xl border border-slate-100 shadow-sm">
-          {/* Card title bar */}
-          <div className="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-1 h-4 rounded-full bg-[#004687]" />
-              <span className="text-xs font-semibold text-slate-600 tracking-wide">
-                Document Details
-              </span>
-            </div>
-            <Badge
-              variant="outline"
-              className="text-[10px] font-semibold text-emerald-600 border-emerald-200 bg-emerald-50 px-2 py-0 h-5"
-            >
-              Draft
-            </Badge>
-          </div>
-
-          {/* Fields */}
-          <div className="px-4 py-3 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-x-4 gap-y-3">
+      <div className="min-h-screen bg-slate-50 p-6 space-y-6 dark:bg-[#0d1117]">
+        {/* ── Filter Card ──────────────────────────────────────────────── */}
+        <div className="bg-white border border-slate-200 rounded-xl px-5 py-4 shadow-sm dark:bg-[#161b22] dark:border-slate-800">
+          <div className="flex flex-wrap gap-4 items-end">
             {/* Document */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Document</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[180px] flex-1">
+              <FieldLabel>
+                <FileText size={12} className="text-slate-400" />
+                Document
+              </FieldLabel>
               <SearchableCombobox
                 options={documentOptions}
                 value={document_}
@@ -948,18 +959,24 @@ export default function PhysicalStock() {
             </div>
 
             {/* Physical Stock No. */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Physical Stock No.</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[160px] flex-1">
+              <FieldLabel>
+                <Hash size={12} className="text-slate-400" />
+                Physical Stock No.
+              </FieldLabel>
               <InputField
                 value={documentMastersLoading ? "Loading…" : stockNo}
                 readOnly
-                className="bg-slate-50 text-slate-500 cursor-default"
+                className="bg-slate-50 text-slate-500 cursor-default dark:bg-slate-900/60 dark:text-slate-400"
               />
             </div>
 
             {/* Date */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Date</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[160px] flex-1">
+              <FieldLabel>
+                <CalendarDays size={12} className="text-slate-400" />
+                Date
+              </FieldLabel>
               <InputField
                 type="date"
                 value={date}
@@ -968,8 +985,11 @@ export default function PhysicalStock() {
             </div>
 
             {/* Time */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Time</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[140px] flex-1">
+              <FieldLabel>
+                <Clock size={12} className="text-slate-400" />
+                Time
+              </FieldLabel>
               <InputField
                 type="time"
                 value={time}
@@ -978,8 +998,11 @@ export default function PhysicalStock() {
             </div>
 
             {/* Store */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Store</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[160px] flex-1">
+              <FieldLabel>
+                <Warehouse size={12} className="text-slate-400" />
+                Store
+              </FieldLabel>
               <SearchableCombobox
                 options={storeOptions}
                 value={store}
@@ -991,8 +1014,11 @@ export default function PhysicalStock() {
             </div>
 
             {/* Current Stock Type */}
-            <div className="flex flex-col gap-1">
-              <FieldLabel>Current Stock Type</FieldLabel>
+            <div className="flex flex-col gap-1.5 min-w-[160px] flex-1">
+              <FieldLabel>
+                <Boxes size={12} className="text-slate-400" />
+                Current Stock Type
+              </FieldLabel>
               <SearchableCombobox
                 options={stockTypeOptions}
                 value={stockType}
@@ -1002,71 +1028,52 @@ export default function PhysicalStock() {
                 onOpen={handleStockTypeOpen}
               />
             </div>
-          </div>
 
-          {/* Action bar */}
-          <div className="px-4 py-2.5 border-t border-slate-100 flex items-center justify-end gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleReset}
-              className="h-7 px-3 text-xs rounded-lg border-slate-200 text-slate-500 hover:text-slate-700 gap-1.5"
-            >
-              <RotateCcw size={11} />
-              Reset
-            </Button>
+            {/* Actions */}
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                onClick={handleReset}
+                className="h-9 px-4 bg-amber-500 hover:bg-amber-600 text-white text-[12px] font-semibold uppercase tracking-wider gap-1.5 cursor-pointer"
+              >
+                <RotateCcw size={13} />
+                Reset
+              </Button>
+            </div>
           </div>
         </div>
 
-        {/* ── Items Table Card ──────────────────────────────────────────── */}
-        <div className="flex flex-col gap-2 flex-1">
-          {/* Sub-header */}
+        {/* ── Stock Items ──────────────────────────────────────────────── */}
+        <div className="space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-1 h-4 rounded-full bg-[#004687]" />
-              <span className="text-xs font-semibold text-slate-600 tracking-wide">
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wide dark:text-slate-400">
                 Stock Items
-              </span>
-              <Badge
-                variant="outline"
-                className="text-[10px] font-medium text-[#004687] border-blue-200 bg-blue-50 px-2 py-0 h-5"
-              >
-                {rows.length} {rows.length === 1 ? "row" : "rows"}
-              </Badge>
+              </p>
             </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={addRow}
-              className="h-7 px-3 text-xs rounded-lg border-[#004687]/30 text-[#004687] hover:bg-blue-50 gap-1.5"
-            >
-              <Plus size={11} />
-              Add Row
-            </Button>
           </div>
 
-          {/* DataTable */}
           <DataTable
             columns={columns}
             rows={rows}
             rowKey="id"
-            rowHeight={36}
-            headerRowHeight={58}
+            rowHeight={40}
+            headerRowHeight={60}
           />
 
-          {/* Footer action */}
-          <div className="flex items-center justify-end pt-1">
+          <div className="flex items-center justify-end">
             <Button
+              size="sm"
               onClick={handleUpdate}
               disabled={saving || updatePhysicalStockLoading}
-              className="h-8 px-5 bg-[#004687] hover:bg-[#003a70] text-white text-xs font-semibold rounded-lg shadow-none gap-1.5 cursor-pointer"
+              className="h-9 px-4 bg-[#004687] hover:bg-[#003a73] text-white text-[12px] font-semibold uppercase tracking-wider gap-1.5 cursor-pointer dark:bg-[#60A5FA] dark:hover:bg-[#79b8ff] dark:text-black"
             >
-              <Save size={12} />
+              <Save size={13} />
               {saving ? "Saving…" : "Update"}
             </Button>
           </div>
         </div>
       </div>
-    </div>
+    </>
   );
 }
